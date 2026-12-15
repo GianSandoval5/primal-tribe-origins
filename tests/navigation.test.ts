@@ -1,0 +1,12 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {advanceRoute,createWorldGrid,findPath,gridPoint,type Grid} from '../src/world/navigation.ts';
+import {riverCenter} from '../src/world/terrain.ts';
+const grid=(blocked:string[]=[]):Grid=>({min:0,max:4,walkable:p=>!blocked.includes(`${p.x},${p.z}`)});
+test('shortest path around barrier without diagonal corner cutting',()=>{const g=grid(['1,0','1,1','1,2']);const p=findPath(g,{x:0,z:0},{x:2,z:0})!;assert.equal(p.length,9);for(let i=1;i<p.length;i++){assert.ok(g.walkable(p[i]!));assert.equal(Math.abs(p[i]!.x-p[i-1]!.x)+Math.abs(p[i]!.z-p[i-1]!.z),1);}});
+test('reject blocked, fractional and out-of-bounds endpoints',()=>{const g=grid(['1,1']);for(const end of [{x:1,z:1},{x:1.5,z:2},{x:5,z:1}])assert.equal(findPath(g,{x:0,z:0},end),null);assert.equal(findPath(g,{x:1,z:1},{x:0,z:0}),null);});
+test('unreachable goals return null, same position returns single point',()=>{const g=grid(['1,0','1,1','1,2','1,3','1,4']);assert.equal(findPath(g,{x:0,z:0},{x:2,z:0}),null);assert.deepEqual(findPath(g,{x:0,z:0},{x:0,z:0}),[{x:0,z:0}]);});
+test('world grid blocks river, outside map and nature, keeps clearing usable',()=>{const g=createWorldGrid([{kind:'tree',x:12,z:0,scale:1,rotation:0},{kind:'rock',x:-12,z:0,scale:1,rotation:0}]);assert.equal(g.walkable({x:0,z:0}),true);assert.equal(g.walkable({x:12,z:0}),false);assert.equal(g.walkable({x:-12,z:0}),false);assert.equal(g.walkable({x:48,z:0}),false);for(let z=-47;z<=47;z++)assert.equal(g.walkable(gridPoint({x:riverCenter(z),z})),false);assert.equal(findPath(g,{x:0,z:0},{x:35,z:0}),null);});
+test('seeded world routes are deterministic and avoid blocked cells',()=>{const g=createWorldGrid();const start={x:0,z:0},end={x:-8,z:9};const a=findPath(g,start,end)!;assert.ok(a.length>0);assert.deepEqual(a,findPath(g,start,end));assert.ok(a.every(p=>g.walkable(p)));});
+test('travel respects budget, turns at waypoints and arrives without overshooting',()=>{const route=[{x:0,z:0},{x:1,z:0},{x:1,z:1}];const a=advanceRoute(route[0]!,route,1,1.5);assert.deepEqual(a,{position:{x:1,z:.5},nextIndex:2,arrived:false});const b=advanceRoute(a.position,route,a.nextIndex,10);assert.deepEqual(b,{position:{x:1,z:1},nextIndex:3,arrived:true});});
+test('zero or negative movement budget and empty route are safe',()=>{const p={x:0,z:0},route=[p,{x:1,z:0}];assert.deepEqual(advanceRoute(p,route,0,-1),{position:p,nextIndex:1,arrived:false});assert.deepEqual(advanceRoute(p,[],0,3),{position:p,nextIndex:0,arrived:true});});
