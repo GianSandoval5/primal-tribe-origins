@@ -9,8 +9,8 @@ Hitos lógicos, no números obligatorios de PR. Actualizar estados y evidencia d
 | 05 | Modelos humanos, animación, navegación, obstáculos y destinos | Parcial: PR #6 integrado; PR #7 integrado por el propietario; PR #8 núcleo A* y #9 simulación espacial integrados; PR #10 integrado; conexión gráfica pendiente de validación visual |
 | 06 | IA de necesidades, órdenes, colas, reservas y reanudación | Parcial: PR #9 efectos condicionados a llegada; colas y reservas pendientes |
 | 07 | Recolección, inventario, transporte y almacén | Parcial: PR #11 inventarios, #12 nodos y #13 transporte integrados; PR #14 economía conectada a simulación espacial; almacén gráfico y HUD pendientes |
-| 08 | Planos, recursos y construcción visible por etapas | Parcial: PR #15 planos y seis etapas integrados; PR #16 colocación y geometría en borrador; colisiones dinámicas pendientes |
-| 09 | Interiores, techos, puertas, cupos y uso animado | Pendiente |
+| 08 | Planos, recursos y construcción visible por etapas | Parcial: PR #15 planos y seis etapas integrados; PR #16 integrado por el propietario; PR #17 colisiones lógicas de cabañas; validación visual pendiente |
+| 09 | Interiores, techos, puertas, cupos y uso animado | Parcial: PR #17 acceso por puerta y reserva de cama; ocultación de techo y ajuste visual pendientes |
 | 10 | Mejoras físicas, mantenimiento, cocina y descanso | Pendiente |
 | 11 | Fauna, caza, pesca, herramientas y artesanía | Pendiente |
 | 12 | Arquería, mazo, lanzas, guardias y defensa | Pendiente |
@@ -92,3 +92,9 @@ Hitos lógicos, no números obligatorios de PR. Actualizar estados y evidencia d
 - UI de colocación con toque en terreno, vista previa válida/inválida, rotación de 90°, confirmación y cancelación; revalida antes de confirmar. Cabaña procedural por seis etapas, puerta orientada al acceso, acopio visible, plataforma de depósito, contadores de materiales, carga representada en personajes y progreso por trabajo efectivo.
 - Copia local: Node 22.16.0, 81/81 pruebas con cobertura; reporte agregado 100% líneas/funciones y 97.86% ramas (incluye tests); TypeScript 5.8.3 estricto de módulos puros aprobado. Blobs probados y contrastados: construction-view.ts a4d08b3acd4bca1de30a5e452ceb73dd85a3cc8f; construction-view.test.ts 9805935c15de60a88e31226ba234b964acafca7a.
 - Revisión estática de main.ts y building.ts; build y prueba visual pendientes por EAI_AGAIN al consultar npm. PR en borrador, sin Actions. Depósito abierto provisional, no edificio cerrado; cargas y acopio son representaciones simbólicas. No se implementan aún colisiones dinámicas de edificios, interiores utilizables ni eliminación gráfica de recursos agotados.
+
+## Evidencia PR #17
+- PR #16 confirmado integrado por el propietario. Huella de obra bloqueada; cabaña terminada abre la celda de puerta y una celda central de descanso. A* evita paredes y recalcula al invalidar un siguiente paso; la colocación rechaza accesos desconectados del depósito y protege posiciones actuales/previas.
+- Reserva exclusiva de una cama por cabaña terminada; elección por longitud de ruta, rechazo de cama ocupada, descanso al llegar y liberación al cambiar de actividad. Si no hay cama accesible, conserva descanso exterior provisional. No hay asignación familiar permanente ni colisiones entre personas.
+- Copia local Node 22.16.0: 87/87 pruebas; interiors.ts 100% líneas/ramas/funciones; spatial.ts 100% líneas/funciones, 95.89% ramas. TypeScript 5.8.3 estricto de módulos puros aprobado. Blobs contrastados: interiors.ts 4e6225adf5af773fa95e46afe9ec23bd67e3fac3; spatial.ts 720f5854e67e4583d500cbcb11408abfb86ddedc; interiors.test.ts 7cf985f6319f0868f9dfa68e380b27f4b3f54592.
+- Sin Actions. No se ha ejecutado build web ni validación visual. Cama lógica central aún no coincide con el mueble 3D anterior; pendiente ocultación del techo, alineación de pose y visualización de ocupación. Las colisiones son discretas, no físicas continuas.
