@@ -6,7 +6,7 @@ import {placeHut,needsConstruction,sleepBonus,planBuild,executeBuild,type Buildi
 import {buildingGrid,reserveBed,releaseBed} from './interiors.ts';
 import {createKitchen,reserveSeat,releaseSeat,planFoodWork,executeFoodWork,type Kitchen} from './kitchen.ts';
 import {createWorkshop,hasTool,readyTool,collectTool,planCraft,executeCraft,type Workshop} from './workshop.ts';
-export interface AgentTravel { position:Point; previous:Point; destination:Point; route:Point[]|null; nextIndex:number; blocked:boolean; executing:boolean }
+export interface AgentTravel { position:Point; previous:Point; destination:Point; route:Point[]|null; nextIndex:number; blocked:boolean; executing:boolean; crafting?:boolean }
 export interface SpatialWorld { grid:Grid; agents:Map<string,AgentTravel>; slots:Map<string,number>; nodes:ResourceNode[]; depot:Depot; hauling:Map<string,HaulState>; buildings:Building[]; beds:Map<string,string>; kitchen:Kitchen|null; workshop:Workshop|null }
 const directions:Point[]=[{x:1,z:0},{x:1,z:1},{x:0,z:1},{x:-1,z:1},{x:-1,z:0},{x:-1,z:-1},{x:0,z:-1},{x:1,z:-1}];
 const radii:Record<Job,number>={recolector:8,cazador:7,constructor:5,cocinero:4,guardia:6,'sin asignar':3,leñador:8,cantero:8,artesano:4};
@@ -53,7 +53,7 @@ function harvestJob(job:Job):HarvestResource|null {return job==='leñador'?'made
 function arrive(world:World,spatial:SpatialWorld,v:Villager):boolean {
  const a=spatial.agents.get(v.id),slot=spatial.slots.get(v.id);
  if(!a||slot===undefined)return false;
- a.previous={...a.position};a.executing=false;
+ a.previous={...a.position};a.executing=false;a.crafting=false;
  const kitchen=spatial.kitchen;
  if(kitchen&&v.activity!=='comer')releaseSeat(kitchen,v.id);
  if(v.activity!=='dormir')releaseBed(spatial.beds,v.id);
@@ -89,7 +89,7 @@ function arrive(world:World,spatial:SpatialWorld,v:Villager):boolean {
  }
  a.blocked=a.route===null;
  if(a.blocked)return false;
- if(same(a.position,goal)){a.executing=collection&&workshop?collectTool(workshop,v.id,v.job,a.position):craft&&order&&workshop?executeCraft(workshop,order,v.inventory,spatial.depot,a.position,craft):foodAction&&kitchen?executeFoodWork(kitchen,world,v,source,spatial.depot,a.position,foodAction):building&&action?executeBuild(building,v.inventory,spatial.depot,a.position,action,hasTool(workshop,v.id,'martillo')?2:1):true;if(bed&&a.executing)v.energy=Math.min(100,v.energy+sleepBonus(bed));return a.executing;}
+ if(same(a.position,goal)){a.executing=collection&&workshop?collectTool(workshop,v.id,v.job,a.position):craft&&order&&workshop?executeCraft(workshop,order,v.inventory,spatial.depot,a.position,craft):foodAction&&kitchen?executeFoodWork(kitchen,world,v,source,spatial.depot,a.position,foodAction):building&&action?executeBuild(building,v.inventory,spatial.depot,a.position,action,hasTool(workshop,v.id,'martillo')?2:1):true;a.crafting=a.executing&&craft?.kind==='craft';if(bed&&a.executing)v.energy=Math.min(100,v.energy+sleepBonus(bed));return a.executing;}
  const travel=advanceRoute(a.position,a.route!,a.nextIndex,1);
  a.position=travel.position;a.nextIndex=travel.nextIndex;
  // Execute only on a later tick, after movement has reached the destination.
