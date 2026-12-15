@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {kitchenAction,diningPose,cookingPose,diningYaw} from '../src/render/kitchen-view.ts';
+import {createKitchen} from '../src/simulation/kitchen.ts';
+import {createWorld} from '../src/simulation/world.ts';
+import {createSpatialWorld,enableKitchen,stepSpatial} from '../src/simulation/spatial.ts';
+const setup=()=>{const w=createWorld(),v=w.villagers[0]!,s=createSpatialWorld(w),a=s.agents.get(v.id)!,k=createKitchen();return {w,v,s,a,k};};
+test('dining animation requires arrival, execution and own seat',()=>{const {v,a,k}=setup();v.activity='comer';a.position=k.seats[0]!;a.executing=true;assert.equal(kitchenAction(k,v,a,false),'none');k.reservations.set(0,v.id);assert.equal(kitchenAction(k,v,a,false),'dining');assert.equal(kitchenAction(k,v,a,true),'none');assert.equal(kitchenAction(null,v,a,false),'none');a.executing=false;assert.equal(kitchenAction(k,v,a,false),'none');});
+test('cooking animation only at hearth while working',()=>{const {v,a,k}=setup();v.job='cocinero';v.activity='trabajar';a.executing=true;assert.equal(kitchenAction(k,v,a,false),'none');a.position=k.hearth;assert.equal(kitchenAction(k,v,a,false),'cooking');v.job='guardia';assert.equal(kitchenAction(k,v,a,false),'none');});
+test('seated legs bend and face center; cooking and eating motions change over time',()=>{const p=diningPose(0);assert.equal(p.hip,-Math.PI/2);assert.equal(p.knee,Math.PI/2);assert.notEqual(p.rightArm,diningPose(.2).rightArm);assert.notEqual(cookingPose(0).rightArm,cookingPose(.2).rightArm);for(const seat of createKitchen().seats){const yaw=diningYaw(seat);assert.ok(Math.abs(seat.x+2*Math.sin(yaw))<1e-9);assert.ok(Math.abs(seat.z+2*Math.cos(yaw))<1e-9);}});
+test('initial world kitchen activates successfully and simulation advances',()=>{const {w,s}=setup();assert.equal(enableKitchen(s),true);for(let i=0;i<40;i++)stepSpatial(w,s);assert.equal(w.tick,40);assert.ok(w.food>=0);});

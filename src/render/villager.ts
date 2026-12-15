@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import type {Villager} from '../simulation/world.ts';
 import {villagerPose} from './pose.ts';
-export interface VillagerModel { root:THREE.Group; body:THREE.Group; leftArm:THREE.Group; rightArm:THREE.Group; leftLeg:THREE.Group; rightLeg:THREE.Group; ring:THREE.Mesh }
+import {diningPose,cookingPose,type KitchenAction} from './kitchen-view.ts';
+export interface VillagerModel { root:THREE.Group; body:THREE.Group; leftArm:THREE.Group; rightArm:THREE.Group; leftLeg:THREE.Group; rightLeg:THREE.Group; leftKnee:THREE.Group; rightKnee:THREE.Group; bowl:THREE.Mesh; ladle:THREE.Mesh; ring:THREE.Mesh }
 export function createVillagerModel(v:Villager):VillagerModel {
  const root=new THREE.Group();root.name=v.name;root.userData.villagerId=v.id;
  const body=new THREE.Group();root.add(body);
@@ -31,14 +32,29 @@ export function createVillagerModel(v:Villager):VillagerModel {
   return pivot;
  }
  const leftArm=limb(-shoulder-.035,1.23,.55,.075,false),rightArm=limb(shoulder+.035,1.23,.55,.075,false);
- const leftLeg=limb(-.11,.65,.61,.095,true),rightLeg=limb(.11,.65,.61,.095,true);
+ function leg(x:number){
+  const hip=new THREE.Group();hip.position.set(x,.65,0);body.add(hip);
+  part(hip,new THREE.CapsuleGeometry(.088,.13,3,6),skin,0,-.15);
+  const knee=new THREE.Group();knee.position.y=-.30;hip.add(knee);
+  part(knee,new THREE.CapsuleGeometry(.075,.15,3,6),skin,0,-.15);
+  part(knee,new THREE.BoxGeometry(.14,.09,.23),leather,0,-.28,.05);
+  return {hip,knee};
+ }
+ const l=leg(-.11),r=leg(.11),leftLeg=l.hip,rightLeg=r.hip;
+ const bowl=part(leftArm,new THREE.CylinderGeometry(.13,.095,.085,8),leather,0,-.55,.08);
+ const ladle=part(rightArm,new THREE.CapsuleGeometry(.028,.26,3,6),leather,0,-.68,.05);
+ bowl.visible=false;ladle.visible=false;
  body.scale.setScalar(v.appearance.height/1.75);
  const ring=new THREE.Mesh(new THREE.RingGeometry(.42,.49,32),new THREE.MeshBasicMaterial({color:0xfad66c,side:THREE.DoubleSide,depthWrite:false}));ring.rotation.x=-Math.PI/2;ring.position.y=.045;ring.visible=false;root.add(ring);
- return {root,body,leftArm,rightArm,leftLeg,rightLeg,ring};
+ return {root,body,leftArm,rightArm,leftLeg,rightLeg,leftKnee:l.knee,rightKnee:r.knee,bowl,ladle,ring};
 }
-export function animateVillager(model:VillagerModel,v:Villager,moving:boolean,time:number){
+export function animateVillager(model:VillagerModel,v:Villager,moving:boolean,time:number,kitchen:KitchenAction='none'){
  const p=villagerPose(v.activity,moving,time);
  model.leftArm.rotation.x=p.leftArm;model.rightArm.rotation.x=p.rightArm;
  model.leftLeg.rotation.x=p.leftLeg;model.rightLeg.rotation.x=p.rightLeg;
  model.body.rotation.x=p.tilt;model.body.position.y=p.lift;
+ model.leftKnee.rotation.x=0;model.rightKnee.rotation.x=0;
+ model.bowl.visible=!moving&&kitchen==='dining';model.ladle.visible=!moving&&kitchen==='cooking';
+ if(!moving&&kitchen==='dining'){const d=diningPose(time);model.leftArm.rotation.x=d.leftArm;model.rightArm.rotation.x=d.rightArm;model.leftLeg.rotation.x=d.hip;model.rightLeg.rotation.x=d.hip;model.leftKnee.rotation.x=d.knee;model.rightKnee.rotation.x=d.knee;model.body.position.y=d.lift-.27;}
+ if(!moving&&kitchen==='cooking'){const c=cookingPose(time);model.leftArm.rotation.x=c.leftArm;model.rightArm.rotation.x=c.rightArm;model.body.rotation.x=c.tilt;}
 }
