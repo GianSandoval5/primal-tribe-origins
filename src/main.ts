@@ -8,18 +8,28 @@ import {assignJob} from './simulation/orders.ts';
 import {lifeStage} from './simulation/identity.ts';
 import {createLandscape} from './render/landscape.ts';
 import {terrainHeight,WORLD_SIZE} from './world/terrain.ts';
-import {createSpatialWorld,stepSpatial,displayPosition} from './simulation/spatial.ts';
+import {createSpatialWorld,stepSpatial,displayPosition,placeSpatialHut} from './simulation/spatial.ts';
+import {gridPoint,type Point} from './world/navigation.ts';
+import {type Rotation} from './simulation/construction.ts';
+import {quantity} from './simulation/inventory.ts';
+import {constructionView} from './render/construction-view.ts';
+import {createHutModel,updateHutModel,createDepotModel,type HutModel} from './render/building.ts';
 const world=createWorld();
 const spatial=createSpatialWorld(world);
 function activityLabel(v:Villager):string {
  const a=spatial.agents.get(v.id);
  if(!a)return 'Sin destino';
- if(a.blocked)return 'Ruta bloqueada: '+v.activity;
+ const haul=spatial.hauling.get(v.id);
+ if(v.activity==='trabajar'&&(v.job==='leñador'||v.job==='cantero')&&haul){
+  const names={idle:'Buscando recurso','to-resource':'Hacia recurso',harvesting:'Recolectando','to-depot':'Transportando',depositing:'Descargando',blocked:'Recurso o ruta bloqueada','storage-full':'Depósito lleno'};
+  return names[haul.phase];
+ }
+ if(a.blocked)return 'Tarea bloqueada: '+v.activity;
  if(!a.executing)return 'En camino: '+v.activity;
  return v.activity;
 }
 const app=document.querySelector<HTMLDivElement>('#app')!;
-app.innerHTML='<main id="view"></main><header><strong>PRIMAL TRIBE: Origins</strong><span id="stats"></span><button id="reset-camera">Centrar aldea</button><button id="pause">Pausar</button></header><aside><h2>Tribu fundadora</h2><p>Toca a un habitante o selecciónalo de la lista.</p><section id="detail" aria-label="Habitante seleccionado" hidden><strong id="detail-name"></strong><p id="detail-status"></p><button id="follow" aria-pressed="false">Seguir con cámara</button><button id="clear-selection">Cerrar ficha</button></section><div id="people"></div></aside>';
+app.innerHTML='<main id="view"></main><header><strong>PRIMAL TRIBE: Origins</strong><span id="stats"></span><span id="materials"></span><button id="reset-camera">Centrar aldea</button><button id="pause">Pausar</button></header><aside><h2>Tribu fundadora</h2><p>Toca a un habitante o selecciónalo de la lista.</p><section id="detail" aria-label="Habitante seleccionado" hidden><strong id="detail-name"></strong><p id="detail-status"></p><button id="follow" aria-pressed="false">Seguir con cámara</button><button id="clear-selection">Cerrar ficha</button></section><section id="build-panel"><h2>Construcción</h2><p>Cabaña · 12 madera y 6 piedra</p><button id="build-hut" aria-pressed="false">Colocar cabaña</button><button id="rotate-hut" disabled>Girar 90°</button><button id="confirm-hut" disabled>Confirmar</button><p id="build-message" role="status">Selecciona un plano para comenzar.</p><div id="buildings"></div></section><div id="people"></div></aside>';
 const view=document.querySelector<HTMLElement>('#view')!;
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xaecbd2);scene.fog=new THREE.Fog(0xaecbd2,65,140);
 const camera=new THREE.PerspectiveCamera(50,1,.1,200);camera.position.set(26,25,30);
@@ -29,14 +39,74 @@ const resetCamera=document.querySelector<HTMLButtonElement>('#reset-camera')!;re
 scene.add(new THREE.HemisphereLight(0xfff6d4,0x617452,2));
 const sun=new THREE.DirectionalLight(0xffe3b1,2);sun.position.set(18,30,10);scene.add(sun);
 function mesh(geo:THREE.BufferGeometry,color:number,x:number,y:number,z:number,parent:THREE.Object3D=scene){const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color}));m.position.set(x,y,z);parent.add(m);return m;}
-scene.add(createLandscape());
+const landscape=createLandscape();scene.add(landscape);const ground=landscape.children[0]!;
 mesh(new THREE.CylinderGeometry(8,8,.04,32),0xb6a17b,0,.02,0);
 mesh(new THREE.CylinderGeometry(1,1,.2,10),0x66635a,0,.1,0);const fire=mesh(new THREE.ConeGeometry(.5,1.2,7),0xff8a36,0,.7,0);
+const depotModel=createDepotModel(spatial.depot.position);scene.add(depotModel.root);
+const hutModels=new Map<string,HutModel>();
+const preview=new THREE.Mesh(new THREE.PlaneGeometry(3,3),new THREE.MeshBasicMaterial({color:0x8ad08a,transparent:true,opacity:.45,side:THREE.DoubleSide,depthWrite:false}));
+preview.rotation.x=-Math.PI/2;preview.visible=false;scene.add(preview);
+const previewDoor=mesh(new THREE.BoxGeometry(.6,.09,.6),0xe7c36c,0,0,0);previewDoor.visible=false;
+const buildButton=document.querySelector<HTMLButtonElement>('#build-hut')!;
+const rotateButton=document.querySelector<HTMLButtonElement>('#rotate-hut')!;
+const confirmButton=document.querySelector<HTMLButtonElement>('#confirm-hut')!;
+const buildMessage=document.querySelector<HTMLElement>('#build-message')!;
+const buildingList=document.querySelector<HTMLElement>('#buildings')!;
+const materialStats=document.querySelector<HTMLElement>('#materials')!;
+let placing=false,rotation:Rotation=0,buildPoint:Point|null=null;
+function refreshPreview(){
+ preview.visible=false;previewDoor.visible=false;confirmButton.disabled=true;
+ if(!placing||!buildPoint)return;
+ const candidate=placeSpatialHut({...spatial,buildings:[...spatial.buildings]},'preview-hut',buildPoint,rotation);
+ const p=buildPoint;
+ preview.position.set(p.x,terrainHeight(p.x,p.z)+.09,p.z);
+ preview.material.color.setHex(candidate?0x8ad08a:0xe17863);
+ preview.visible=true;
+ const offsets=[{x:0,z:2},{x:2,z:0},{x:0,z:-2},{x:-2,z:0}];
+ const d=offsets[rotation]!,x=p.x+d.x,z=p.z+d.z;
+ previewDoor.position.set(x,terrainHeight(x,z)+.09,z);previewDoor.visible=true;
+ confirmButton.disabled=!candidate;
+ buildMessage.textContent=candidate?'Terreno disponible. Confirma el plano.':'Zona no disponible. Elige otro terreno.';
+}
+function setPlacement(active:boolean){
+ placing=active;buildPoint=null;buildButton.textContent=active?'Cancelar plano':'Colocar cabaña';
+ buildButton.setAttribute('aria-pressed',String(active));rotateButton.disabled=!active;
+ buildMessage.textContent=active?'Toca un punto del terreno.':'Selecciona un plano para comenzar.';
+ refreshPreview();
+}
+buildButton.onclick=()=>{setFollowing(false);setPlacement(!placing);};
+rotateButton.onclick=()=>{rotation=((rotation+1)%4) as Rotation;refreshPreview();};
+confirmButton.onclick=()=>{
+ if(!placing||!buildPoint)return;
+ const b=placeSpatialHut(spatial,'hut-'+(spatial.buildings.length+1),buildPoint,rotation);
+ if(!b){refreshPreview();return;}
+ setPlacement(false);buildMessage.textContent='Plano colocado. Asigna constructores, leñadores y canteros.';hud();
+};
+function syncBuildings(){
+ const rows:HTMLElement[]=[];
+ for(const b of spatial.buildings){
+  let model=hutModels.get(b.id);
+  if(!model){model=createHutModel(b);hutModels.set(b.id,model);scene.add(model.root);}
+  updateHutModel(model,b);
+  const v=constructionView(b),row=document.createElement('div');
+  row.className='building-row';const title=document.createElement('strong');
+  title.textContent='Cabaña '+b.id.split('-').at(-1)+' · '+v.stage+' · '+v.percent+'%';
+  const progress=document.createElement('progress');progress.max=100;progress.value=v.percent;progress.setAttribute('aria-label','Progreso '+b.id);
+  const stock=document.createElement('small');stock.textContent='Acopio: '+v.wood+' madera · '+v.stone+' piedra';row.append(title,progress,stock);rows.push(row);
+ }
+ buildingList.replaceChildren(...rows);
+ const wood=quantity(spatial.depot.inventory,'madera'),stone=quantity(spatial.depot.inventory,'piedra');
+ materialStats.textContent='Madera: '+wood+' · Piedra: '+stone;
+ depotModel.woodPile.children.forEach((m,i)=>{m.visible=i<Math.min(6,Math.ceil(wood/4));});
+ depotModel.stonePile.children.forEach((m,i)=>{m.visible=i<Math.min(6,Math.ceil(stone/4));});
+ if(placing)refreshPreview();
+}
 const avatars=world.villagers.map(v=>{
  const model=createVillagerModel(v);scene.add(model.root);
  const p=spatial.agents.get(v.id)!.position;
  model.root.position.set(p.x,terrainHeight(p.x,p.z),p.z);
- return model;
+ const cargo=new THREE.Group();model.body.add(cargo);const woodCargo=mesh(new THREE.BoxGeometry(.42,.22,.42),0x906139,0,1,-.33,cargo);const stoneCargo=mesh(new THREE.DodecahedronGeometry(.22),0x96928a,0,1,-.33,cargo);cargo.visible=false;
+ return {...model,cargo,woodCargo,stoneCargo};
 });
 const people=document.querySelector<HTMLElement>('#people')!;
 const detail=document.querySelector<HTMLElement>('#detail')!;
@@ -55,7 +125,7 @@ function updateDetail(){
  const v=world.villagers.find(v=>v.id===selectedId);detail.hidden=!v;
  if(!v)return;
  detailName.textContent=v.name+' · '+v.ageYears+' años';
- detailStatus.textContent=v.sex+' · '+lifeStage(v.ageYears)+' · '+v.job+' · '+activityLabel(v)+' · Hambre '+v.hunger+' · Energía '+v.energy;
+ detailStatus.textContent=v.sex+' · '+lifeStage(v.ageYears)+' · '+v.job+' · '+activityLabel(v)+' · Hambre '+v.hunger+' · Energía '+v.energy+' · Carga: '+quantity(v.inventory,'madera')+' madera / '+quantity(v.inventory,'piedra')+' piedra';
 }
 const labels=world.villagers.map(v=>{
  const row=document.createElement('div');row.className='person';
@@ -83,6 +153,11 @@ renderer.domElement.addEventListener('pointerup',e=>{
  const rect=renderer.domElement.getBoundingClientRect();
  pointer.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);
  raycaster.setFromCamera(pointer,camera);
+ if(placing){
+  const hit=raycaster.intersectObject(ground,false)[0];
+  if(hit){buildPoint=gridPoint(hit.point);refreshPreview();}
+  return;
+ }
  const hits=raycaster.intersectObjects(avatars.map(m=>m.body),true);
  let node:THREE.Object3D|null=hits[0]?.object??null;
  while(node&&!node.userData.villagerId)node=node.parent;
@@ -91,7 +166,7 @@ renderer.domElement.addEventListener('pointerup',e=>{
 let paused=false;const pause=document.querySelector<HTMLButtonElement>('#pause')!;pause.onclick=()=>{paused=!paused;pause.textContent=paused?'Continuar':'Pausar';};
 function resize(){const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}new ResizeObserver(resize).observe(view);resize();
 const stats=document.querySelector<HTMLElement>('#stats')!;
-function hud(){stats.textContent='Habitantes: '+world.villagers.length+' · Alimento: '+world.food+' · Tiempo: '+world.tick;world.villagers.forEach((v,i)=>{labels[i]!.status.textContent=activityLabel(v)+' · Hambre '+v.hunger+' · Energía '+v.energy+' · Trabajo '+v.work;});updateDetail();}hud();
+function hud(){stats.textContent='Habitantes: '+world.villagers.length+' · Alimento: '+world.food+' · Tiempo: '+world.tick;world.villagers.forEach((v,i)=>{labels[i]!.status.textContent=activityLabel(v)+' · Hambre '+v.hunger+' · Energía '+v.energy+' · Trabajo '+v.work;});updateDetail();syncBuildings();}hud();
 let last=performance.now(),acc=0,elapsed=0;
 renderer.setAnimationLoop(now=>{const delta=Math.min((now-last)/1000,.25);last=now;if(!paused){acc+=delta;elapsed+=delta;while(acc>=1){stepSpatial(world,spatial);acc-=1;hud();}avatars.forEach((m,i)=>{
  const v=world.villagers[i]!,g=m.root,a=spatial.agents.get(v.id)!;
@@ -101,5 +176,6 @@ renderer.setAnimationLoop(now=>{const delta=Math.min((now-last)/1000,.25);last=n
  g.position.set(p.x,terrainHeight(p.x,p.z),p.z);
  if(moving)g.rotation.y=Math.atan2(dx,dz);
  else if(a.executing&&v.activity==='comer')g.rotation.y=Math.atan2(-p.x,-p.z);
+ const wood=quantity(v.inventory,'madera'),stone=quantity(v.inventory,'piedra');m.cargo.visible=wood+stone>0;m.woodCargo.visible=wood>0;m.stoneCargo.visible=stone>0;m.stoneCargo.position.x=wood>0?.23:0;
  animateVillager(m,a.executing?v:{...v,activity:'descansar'},moving,elapsed+i*.25);
 });fire.scale.y=1+Math.sin(elapsed*10)*.1;}if(following){const m=avatars.find(a=>a.root.userData.villagerId===selectedId);if(m){const shift=m.root.position.clone().add(new THREE.Vector3(0,.8,0)).sub(controls.target);shift.multiplyScalar(Math.min(1,delta*5));controls.target.add(shift);camera.position.add(shift);}}controls.update();const half=WORLD_SIZE/2;const dx=Math.max(-half,Math.min(half,controls.target.x))-controls.target.x;const dz=Math.max(-half,Math.min(half,controls.target.z))-controls.target.z;if(dx||dz){controls.target.x+=dx;controls.target.z+=dz;camera.position.x+=dx;camera.position.z+=dz;}renderer.render(scene,camera);});
