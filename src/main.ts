@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import {createWorld,step,jobs,type Job} from './simulation/world.ts';
+import {createWorld,jobs,type Job,type Villager} from './simulation/world.ts';
 import './style.css';
 import {createVillagerModel,animateVillager} from './render/villager.ts';
 import {isSelectionTap} from './render/pose.ts';
@@ -8,7 +8,16 @@ import {assignJob} from './simulation/orders.ts';
 import {lifeStage} from './simulation/identity.ts';
 import {createLandscape} from './render/landscape.ts';
 import {terrainHeight,WORLD_SIZE} from './world/terrain.ts';
+import {createSpatialWorld,stepSpatial,displayPosition} from './simulation/spatial.ts';
 const world=createWorld();
+const spatial=createSpatialWorld(world);
+function activityLabel(v:Villager):string {
+ const a=spatial.agents.get(v.id);
+ if(!a)return 'Sin destino';
+ if(a.blocked)return 'Ruta bloqueada: '+v.activity;
+ if(!a.executing)return 'En camino: '+v.activity;
+ return v.activity;
+}
 const app=document.querySelector<HTMLDivElement>('#app')!;
 app.innerHTML='<main id="view"></main><header><strong>PRIMAL TRIBE: Origins</strong><span id="stats"></span><button id="reset-camera">Centrar aldea</button><button id="pause">Pausar</button></header><aside><h2>Tribu fundadora</h2><p>Toca a un habitante o selecciónalo de la lista.</p><section id="detail" aria-label="Habitante seleccionado" hidden><strong id="detail-name"></strong><p id="detail-status"></p><button id="follow" aria-pressed="false">Seguir con cámara</button><button id="clear-selection">Cerrar ficha</button></section><div id="people"></div></aside>';
 const view=document.querySelector<HTMLElement>('#view')!;
@@ -23,9 +32,10 @@ function mesh(geo:THREE.BufferGeometry,color:number,x:number,y:number,z:number,p
 scene.add(createLandscape());
 mesh(new THREE.CylinderGeometry(8,8,.04,32),0xb6a17b,0,.02,0);
 mesh(new THREE.CylinderGeometry(1,1,.2,10),0x66635a,0,.1,0);const fire=mesh(new THREE.ConeGeometry(.5,1.2,7),0xff8a36,0,.7,0);
-const avatars=world.villagers.map((v,i)=>{
+const avatars=world.villagers.map(v=>{
  const model=createVillagerModel(v);scene.add(model.root);
- model.root.position.set(Math.cos(i*Math.PI/4)*4,0,Math.sin(i*Math.PI/4)*4);
+ const p=spatial.agents.get(v.id)!.position;
+ model.root.position.set(p.x,terrainHeight(p.x,p.z),p.z);
  return model;
 });
 const people=document.querySelector<HTMLElement>('#people')!;
@@ -45,7 +55,7 @@ function updateDetail(){
  const v=world.villagers.find(v=>v.id===selectedId);detail.hidden=!v;
  if(!v)return;
  detailName.textContent=v.name+' · '+v.ageYears+' años';
- detailStatus.textContent=v.sex+' · '+lifeStage(v.ageYears)+' · '+v.job+' · '+v.activity+' · Hambre '+v.hunger+' · Energía '+v.energy;
+ detailStatus.textContent=v.sex+' · '+lifeStage(v.ageYears)+' · '+v.job+' · '+activityLabel(v)+' · Hambre '+v.hunger+' · Energía '+v.energy;
 }
 const labels=world.villagers.map(v=>{
  const row=document.createElement('div');row.className='person';
@@ -81,16 +91,15 @@ renderer.domElement.addEventListener('pointerup',e=>{
 let paused=false;const pause=document.querySelector<HTMLButtonElement>('#pause')!;pause.onclick=()=>{paused=!paused;pause.textContent=paused?'Continuar':'Pausar';};
 function resize(){const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}new ResizeObserver(resize).observe(view);resize();
 const stats=document.querySelector<HTMLElement>('#stats')!;
-function hud(){stats.textContent='Habitantes: '+world.villagers.length+' · Alimento: '+world.food+' · Tiempo: '+world.tick;world.villagers.forEach((v,i)=>{labels[i]!.status.textContent=v.activity+' · Hambre '+v.hunger+' · Energía '+v.energy+' · Trabajo '+v.work;});updateDetail();}hud();
+function hud(){stats.textContent='Habitantes: '+world.villagers.length+' · Alimento: '+world.food+' · Tiempo: '+world.tick;world.villagers.forEach((v,i)=>{labels[i]!.status.textContent=activityLabel(v)+' · Hambre '+v.hunger+' · Energía '+v.energy+' · Trabajo '+v.work;});updateDetail();}hud();
 let last=performance.now(),acc=0,elapsed=0;
-renderer.setAnimationLoop(now=>{const delta=Math.min((now-last)/1000,.25);last=now;if(!paused){acc+=delta;elapsed+=delta;while(acc>=1){step(world);acc-=1;hud();}avatars.forEach((m,i)=>{
- const v=world.villagers[i]!,g=m.root,a=i*Math.PI/4;
- const radius=v.activity==='comer'?1.7:v.activity==='dormir'?7:v.activity==='trabajar'?4+(i%3)*2:3;
- const target=new THREE.Vector3(Math.cos(a)*radius,0,Math.sin(a)*radius);
- const dx=target.x-g.position.x,dz=target.z-g.position.z;
- const distance=Math.hypot(dx,dz),moving=distance>.06;
- if(moving){const travel=Math.min(distance,delta*2);g.position.x+=dx/distance*travel;g.position.z+=dz/distance*travel;g.rotation.y=Math.atan2(dx,dz);}
- else {g.position.x=target.x;g.position.z=target.z;if(v.activity==='comer')g.rotation.y=Math.atan2(-g.position.x,-g.position.z);}
- g.position.y=terrainHeight(g.position.x,g.position.z);
- animateVillager(m,v,moving,elapsed+i*.25);
+renderer.setAnimationLoop(now=>{const delta=Math.min((now-last)/1000,.25);last=now;if(!paused){acc+=delta;elapsed+=delta;while(acc>=1){stepSpatial(world,spatial);acc-=1;hud();}avatars.forEach((m,i)=>{
+ const v=world.villagers[i]!,g=m.root,a=spatial.agents.get(v.id)!;
+ const p=displayPosition(a,acc);
+ const dx=a.position.x-a.previous.x,dz=a.position.z-a.previous.z;
+ const moving=dx!==0||dz!==0;
+ g.position.set(p.x,terrainHeight(p.x,p.z),p.z);
+ if(moving)g.rotation.y=Math.atan2(dx,dz);
+ else if(a.executing&&v.activity==='comer')g.rotation.y=Math.atan2(-p.x,-p.z);
+ animateVillager(m,a.executing?v:{...v,activity:'descansar'},moving,elapsed+i*.25);
 });fire.scale.y=1+Math.sin(elapsed*10)*.1;}if(following){const m=avatars.find(a=>a.root.userData.villagerId===selectedId);if(m){const shift=m.root.position.clone().add(new THREE.Vector3(0,.8,0)).sub(controls.target);shift.multiplyScalar(Math.min(1,delta*5));controls.target.add(shift);camera.position.add(shift);}}controls.update();const half=WORLD_SIZE/2;const dx=Math.max(-half,Math.min(half,controls.target.x))-controls.target.x;const dz=Math.max(-half,Math.min(half,controls.target.z))-controls.target.z;if(dx||dz){controls.target.x+=dx;controls.target.z+=dz;camera.position.x+=dx;camera.position.z+=dz;}renderer.render(scene,camera);});
