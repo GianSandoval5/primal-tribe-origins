@@ -10,9 +10,9 @@ import {createLandscape} from './render/landscape.ts';
 import {terrainHeight,WORLD_SIZE} from './world/terrain.ts';
 import {createSpatialWorld,stepSpatial,displayPosition,placeSpatialHut} from './simulation/spatial.ts';
 import {gridPoint,type Point} from './world/navigation.ts';
-import {type Rotation} from './simulation/construction.ts';
+import {requestUpgrade,type Rotation} from './simulation/construction.ts';
 import {quantity} from './simulation/inventory.ts';
-import {constructionView} from './render/construction-view.ts';
+import {constructionView,upgradeView,bedPose} from './render/construction-view.ts';
 import {createHutModel,updateHutModel,createDepotModel,type HutModel} from './render/building.ts';
 const world=createWorld();
 const spatial=createSpatialWorld(world);
@@ -44,6 +44,7 @@ mesh(new THREE.CylinderGeometry(8,8,.04,32),0xb6a17b,0,.02,0);
 mesh(new THREE.CylinderGeometry(1,1,.2,10),0x66635a,0,.1,0);const fire=mesh(new THREE.ConeGeometry(.5,1.2,7),0xff8a36,0,.7,0);
 const depotModel=createDepotModel(spatial.depot.position);scene.add(depotModel.root);
 const hutModels=new Map<string,HutModel>();
+const openedHuts=new Set<string>();
 const preview=new THREE.Mesh(new THREE.PlaneGeometry(3,3),new THREE.MeshBasicMaterial({color:0x8ad08a,transparent:true,opacity:.45,side:THREE.DoubleSide,depthWrite:false}));
 preview.rotation.x=-Math.PI/2;preview.visible=false;scene.add(preview);
 const previewDoor=mesh(new THREE.BoxGeometry(.6,.09,.6),0xe7c36c,0,0,0);previewDoor.visible=false;
@@ -82,17 +83,29 @@ confirmButton.onclick=()=>{
  if(!b){refreshPreview();return;}
  setPlacement(false);buildMessage.textContent='Plano colocado. Asigna constructores, leñadores y canteros.';hud();
 };
+function insideHut(b:typeof spatial.buildings[number],p:Point){return Math.abs(p.x-b.center.x)<1.45&&Math.abs(p.z-b.center.z)<1.45;}
 function syncBuildings(){
  const rows:HTMLElement[]=[];
  for(const b of spatial.buildings){
   let model=hutModels.get(b.id);
   if(!model){model=createHutModel(b);hutModels.set(b.id,model);scene.add(model.root);}
-  updateHutModel(model,b);
+  const occupied=[...spatial.agents.values()].some(a=>insideHut(b,a.position)||insideHut(b,a.previous));
+  updateHutModel(model,b,openedHuts.has(b.id),occupied);
   const v=constructionView(b),row=document.createElement('div');
   row.className='building-row';const title=document.createElement('strong');
-  title.textContent='Cabaña '+b.id.split('-').at(-1)+' · '+v.stage+' · '+v.percent+'%';
-  const progress=document.createElement('progress');progress.max=100;progress.value=v.percent;progress.setAttribute('aria-label','Progreso '+b.id);
-  const stock=document.createElement('small');stock.textContent='Acopio: '+v.wood+' madera · '+v.stone+' piedra';row.append(title,progress,stock);rows.push(row);
+  const upgrade=upgradeView(b);
+  title.textContent='Cabaña '+b.id.split('-').at(-1)+' · Nv. '+b.level+' · '+(upgrade.active?'Mejorando a '+b.upgrade:v.stage);
+  const progress=document.createElement('progress');progress.max=100;progress.value=upgrade.active?upgrade.percent:v.percent;progress.setAttribute('aria-label','Progreso '+b.id);
+  const stock=document.createElement('small');stock.textContent='Acopio: '+v.wood+' madera · '+v.stone+' piedra';row.append(title,progress,stock);
+  if(v.finished){
+   const owner=spatial.beds.get(b.id),occupancy=document.createElement('small');
+   occupancy.textContent=owner?'Cama reservada: '+(world.villagers.find(v=>v.id===owner)?.name??owner):'Cama disponible · 1 plaza';
+   const roof=document.createElement('button');roof.type='button';roof.textContent=openedHuts.has(b.id)?'Techo automático':'Ver interior';roof.setAttribute('aria-pressed',String(openedHuts.has(b.id)));
+   roof.onclick=()=>{if(openedHuts.has(b.id))openedHuts.delete(b.id);else openedHuts.add(b.id);syncBuildings();};
+   row.append(occupancy,roof);
+   if(upgrade.canRequest&&upgrade.next){const button=document.createElement('button');button.type='button';button.textContent='Mejorar a Nv. '+(b.level+1)+' · '+upgrade.next.madera+' madera / '+upgrade.next.piedra+' piedra';button.onclick=()=>{if(requestUpgrade(b))hud();};row.append(button);}
+  }
+  rows.push(row);
  }
  buildingList.replaceChildren(...rows);
  const wood=quantity(spatial.depot.inventory,'madera'),stone=quantity(spatial.depot.inventory,'piedra');
@@ -173,9 +186,12 @@ renderer.setAnimationLoop(now=>{const delta=Math.min((now-last)/1000,.25);last=n
  const p=displayPosition(a,acc);
  const dx=a.position.x-a.previous.x,dz=a.position.z-a.previous.z;
  const moving=dx!==0||dz!==0;
+ const sleeping=spatial.buildings.find(b=>spatial.beds.get(b.id)===v.id&&v.activity==='dormir'&&a.executing&&!moving&&a.position.x===b.center.x&&a.position.z===b.center.z);
  g.position.set(p.x,terrainHeight(p.x,p.z),p.z);
  if(moving)g.rotation.y=Math.atan2(dx,dz);
  else if(a.executing&&v.activity==='comer')g.rotation.y=Math.atan2(-p.x,-p.z);
  const wood=quantity(v.inventory,'madera'),stone=quantity(v.inventory,'piedra');m.cargo.visible=wood+stone>0;m.woodCargo.visible=wood>0;m.stoneCargo.visible=stone>0;m.stoneCargo.position.x=wood>0?.23:0;
  animateVillager(m,a.executing?v:{...v,activity:'descansar'},moving,elapsed+i*.25);
+ if(sleeping){const bed=bedPose(sleeping);g.position.set(bed.x,terrainHeight(sleeping.center.x,sleeping.center.z)+.46,bed.z);g.rotation.y=bed.yaw;m.body.position.y=.04;}
+ else if(spatial.buildings.some(b=>b.stage>=2&&insideHut(b,p)))g.position.y+=.24;
 });fire.scale.y=1+Math.sin(elapsed*10)*.1;}if(following){const m=avatars.find(a=>a.root.userData.villagerId===selectedId);if(m){const shift=m.root.position.clone().add(new THREE.Vector3(0,.8,0)).sub(controls.target);shift.multiplyScalar(Math.min(1,delta*5));controls.target.add(shift);camera.position.add(shift);}}controls.update();const half=WORLD_SIZE/2;const dx=Math.max(-half,Math.min(half,controls.target.x))-controls.target.x;const dz=Math.max(-half,Math.min(half,controls.target.z))-controls.target.z;if(dx||dz){controls.target.x+=dx;controls.target.z+=dz;camera.position.x+=dx;camera.position.z+=dz;}renderer.render(scene,camera);});
