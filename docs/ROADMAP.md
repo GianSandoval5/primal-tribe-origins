@@ -5,8 +5,8 @@ Hitos lógicos, no números obligatorios de PR. Actualizar estados y evidencia d
 | 01 | Vite/TS/Three, escena procedural, ocho fundadores, selector, hambre/sueño básicos | PR #1 integrado; CI verde; prototipo |
 | 02 | GDD, roadmap, persistencia y política de PR/CI | PR #2 integrado; revisión estática |
 | 03 | Lockfile, revisión de deuda inicial, motor modular y pruebas | Parcial: PR #3, núcleo validado; lockfile y build web pendientes |
-| 04 | Terreno/biomas, cámara, selección, HUD y controles táctiles | Parcial: PR #4, generación y biomas; render y controles pendientes |
-| 05 | Modelos humanos, animación, navegación, obstáculos y destinos | Pendiente |
+| 04 | Terreno/biomas, cámara, selección, HUD y controles táctiles | Parcial: PR #4 y #5 integrados; validación gráfica y selección pendientes |
+| 05 | Modelos humanos, animación, navegación, obstáculos y destinos | Parcial: PR #6 identidad y órdenes; modelos y navegación pendientes |
 | 06 | IA de necesidades, órdenes, colas, reservas y reanudación | Pendiente |
 | 07 | Recolección, inventario, transporte y almacén | Pendiente |
 | 08 | Planos, recursos y construcción visible por etapas | Pendiente |
@@ -35,3 +35,9 @@ Hitos lógicos, no números obligatorios de PR. Actualizar estados y evidencia d
 - Terreno determinista 96×96, río sinuoso, montaña, pradera, bosque y orilla; semilla inicial 42; 194 árboles y 179 rocas sin solapamiento de centros menores a 2.2 unidades.
 - 18/18 pruebas Node locales; 100% líneas/ramas/funciones en terrain.ts y world.ts; TypeScript estricto de ambos módulos sin errores.
 - Render Three.js todavía no conectado a este módulo; build completo pendiente por falta de dependencias npm. Sin Actions.
+
+## Evidencia PR #6
+- PR #5 confirmado integrado en main; no se ha verificado su render en navegador en esta sesión.
+- 26/26 pruebas locales en Node 22.16.0; cobertura 100% líneas, ramas y funciones de identity.ts, orders.ts, world.ts y terrain.ts. TypeScript 5.8.3 estricto de módulos puros aprobado.
+- Ocho fundadores con sexo, edad, apariencia, IDs de parentesco y pareja inicialmente vacíos. Órdenes por IDs individuales y grupales atómicas, rechazo de menores para trabajo adulto y preservación de actividad temporal. No implementa todavía envejecimiento, familias ni selección gráfica; UI aún utiliza asignación directa.
+- Blobs contrastados con archivos locales probados. Sin Actions; npm sigue inaccesible (EAI_AGAIN), lockfile, build web y validación gráfica pendientes.
