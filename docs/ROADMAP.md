@@ -7,7 +7,7 @@ Hitos lógicos, no números obligatorios de PR. Actualizar estados y evidencia d
 | 03 | Lockfile, revisión de deuda inicial, motor modular y pruebas | Parcial: PR #3, núcleo validado; lockfile y build web pendientes |
 | 04 | Terreno/biomas, cámara, selección, HUD y controles táctiles | Parcial: PR #4 y #5 integrados; validación gráfica y selección pendientes |
 | 05 | Modelos humanos, animación, navegación, obstáculos y destinos | Parcial: PR #6 integrado; PR #7 integrado por el propietario; PR #8 núcleo A* validado; integración y validación gráfica pendientes |
-| 06 | IA de necesidades, órdenes, colas, reservas y reanudación | Pendiente |
+| 06 | IA de necesidades, órdenes, colas, reservas y reanudación | Parcial: PR #9 efectos condicionados a llegada; colas y reservas pendientes |
 | 07 | Recolección, inventario, transporte y almacén | Pendiente |
 | 08 | Planos, recursos y construcción visible por etapas | Pendiente |
 | 09 | Interiores, techos, puertas, cupos y uso animado | Pendiente |
@@ -53,3 +53,8 @@ Hitos lógicos, no números obligatorios de PR. Actualizar estados y evidencia d
 - A* determinista de cuatro vecinos, cuadrícula transitable, obstáculos naturales, margen del río y límites; seguimiento de puntos con presupuesto de distancia, sin sobrepasar el destino. No hay puentes ni obstáculos dinámicos todavía.
 - Node 22.16.0: 38/38 pruebas locales, navegación 100% líneas/funciones y 97.87% ramas; TypeScript 5.8.3 estricto de módulos puros aprobado. Blobs probados: navigation.ts 2943521c4e196c1df8cec9fb6624ad526be14718 y navigation.test.ts 4f9e52582100b9b11d66e0d10b3328cda74d72a1.
 - Sin Actions; registro npm aún inaccesible (EAI_AGAIN). Núcleo independiente del renderer; conexión a habitantes y ejecución de tareas al llegar son siguientes pasos.
+
+## Evidencia PR #9
+- Simulación espacial separada del renderer: posiciones por ID, destinos provisionales individuales, A* y avance de una celda por tick. Bloqueo de fogata central. No consumir ni trabajar durante desplazamiento; conservar profesión y recalcular al cambiar de objetivo. Interpolación visual disponible; renderer todavía no conectado.
+- 45/45 pruebas locales en Node 22.16.0 con cobertura: spatial.ts 100% líneas/funciones y 96.15% ramas. TypeScript 5.8.3 estricto de módulos puros aprobado. Blobs contrastados con archivos probados: world.ts 048cb2b42a1f09d746cb917293f1e939e71d92c0, spatial.ts 47b9f8c767938759d9985a0597b4f90efecbe74e, spatial.test.ts 1835b582326c79b6d8b7c50fe7a5f5fe7b6940bd.
+- Sin Actions. Todavía no hay edificios funcionales, reservas, colisiones entre habitantes ni persistencia espacial. Destinos fijos de prototipo para los ocho fundadores.
