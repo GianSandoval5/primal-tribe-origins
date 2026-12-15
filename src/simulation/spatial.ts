@@ -2,7 +2,7 @@ import {step,type Villager,type World,type Activity,type Job} from './world.ts';
 import {createWorldGrid,findPath,advanceRoute,type Grid,type Point} from '../world/navigation.ts';
 import {createDepot,createHaulState,interruptHaul,tickHaul,type Depot,type HaulState} from './haul.ts';
 import {createResourceNodes,type ResourceNode,type HarvestResource} from './resources.ts';
-import {placeHut,completed,planBuild,executeBuild,type Building,type Rotation} from './construction.ts';
+import {placeHut,needsConstruction,sleepBonus,planBuild,executeBuild,type Building,type Rotation} from './construction.ts';
 import {buildingGrid,reserveBed,releaseBed} from './interiors.ts';
 export interface AgentTravel { position:Point; previous:Point; destination:Point; route:Point[]|null; nextIndex:number; blocked:boolean; executing:boolean }
 export interface SpatialWorld { grid:Grid; agents:Map<string,AgentTravel>; slots:Map<string,number>; nodes:ResourceNode[]; depot:Depot; hauling:Map<string,HaulState>; buildings:Building[]; beds:Map<string,string> }
@@ -51,7 +51,7 @@ function arrive(spatial:SpatialWorld,v:Villager):boolean {
   return a.executing;
  }
  if(state && state.phase!=='idle'){interruptHaul(state,v.id,spatial.nodes);a.route=null;}
- const building=v.job==='constructor'&&v.activity==='trabajar'?spatial.buildings.find(b=>!completed(b)):undefined;
+ const building=v.job==='constructor'&&v.activity==='trabajar'?spatial.buildings.find(needsConstruction):undefined;
  const action=building?planBuild(building,v.inventory,spatial.depot):null;
  if(action?.kind==='wait'){a.blocked=true;a.route=null;return false;}
  const bed=v.activity==='dormir'?reserveBed(spatial.buildings,spatial.beds,spatial.grid,v.id,a.position,[...spatial.agents.entries()].filter(([id])=>id!==v.id).map(([,other])=>other.position)):null;
@@ -61,7 +61,7 @@ function arrive(spatial:SpatialWorld,v:Villager):boolean {
  }
  a.blocked=a.route===null;
  if(a.blocked)return false;
- if(same(a.position,goal)){a.executing=building&&action?executeBuild(building,v.inventory,spatial.depot,a.position,action):true;return a.executing;}
+ if(same(a.position,goal)){a.executing=building&&action?executeBuild(building,v.inventory,spatial.depot,a.position,action):true;if(bed&&a.executing)v.energy=Math.min(100,v.energy+sleepBonus(bed));return a.executing;}
  const travel=advanceRoute(a.position,a.route!,a.nextIndex,1);
  a.position=travel.position;a.nextIndex=travel.nextIndex;
  // Execute only on a later tick, after movement has reached the destination.
