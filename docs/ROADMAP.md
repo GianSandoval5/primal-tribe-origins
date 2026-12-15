@@ -10,8 +10,8 @@ Hitos lógicos, no números obligatorios de PR. Actualizar estados y evidencia d
 | 06 | IA de necesidades, órdenes, colas, reservas y reanudación | Parcial: PR #9 efectos condicionados a llegada; colas y reservas pendientes |
 | 07 | Recolección, inventario, transporte y almacén | Parcial: PR #11 inventarios, #12 nodos y #13 transporte integrados; PR #14 economía conectada a simulación espacial; almacén gráfico y HUD pendientes |
 | 08 | Planos, recursos y construcción visible por etapas | Parcial: PR #15 planos y seis etapas integrados; PR #16 integrado por el propietario; PR #17 colisiones lógicas de cabañas; validación visual pendiente |
-| 09 | Interiores, techos, puertas, cupos y uso animado | Parcial: PR #17 acceso por puerta y reserva de cama; ocultación de techo y ajuste visual pendientes |
-| 10 | Mejoras físicas, mantenimiento, cocina y descanso | Parcial: PR #18 niveles 1–5 y beneficio de descanso; interfaz, cambios físicos, capacidad ampliada, mantenimiento y cocina pendientes |
+| 09 | Interiores, techos, puertas, cupos y uso animado | Parcial: PR #17 acceso por puerta y reserva de cama; PR #19 ocultación de techo y alineación visual en borrador |
+| 10 | Mejoras físicas, mantenimiento, cocina y descanso | Parcial: PR #18 niveles 1–5 y descanso integrados; PR #19 interfaz y cambios físicos en borrador; capacidad ampliada, mantenimiento y cocina pendientes |
 | 11 | Fauna, caza, pesca, herramientas y artesanía | Pendiente |
 | 12 | Arquería, mazo, lanzas, guardias y defensa | Pendiente |
 | 13 | Agricultura, corrales y domesticación | Pendiente |
@@ -103,3 +103,8 @@ Hitos lógicos, no números obligatorios de PR. Actualizar estados y evidencia d
 - Cabañas de nivel 1 a 5; orden de mejora solo sobre cabaña terminada, un nivel a la vez, sin duplicados. Costes incrementales provisionales de madera/piedra: 4/2, 6/3, 8/4, 12/6; trabajo efectivo: 4, 6, 8, 10 ticks. Constructor reutiliza ruta de recogida, entrega y trabajo; conserva progreso durante interrupciones. La cabaña sigue disponible para dormir durante la mejora y recibe el beneficio solo al completar el nivel. Recuperación en cama: 12/15/18/21/24 energía por tick, limitada a 100; una cama por cabaña.
 - Node 22.16.0: 92/92 pruebas locales mediante `node --experimental-strip-types --test --experimental-test-coverage tests/*.test.ts`; construction.ts 100% líneas/funciones, 95.71% ramas; spatial.ts 100% líneas/funciones, 95.95% ramas. TypeScript 5.8.3 estricto de módulos puros aprobado. Blobs nuevos contrastados: construction.ts dce285060aabf0179c1612fa953caf65f2790027, spatial.ts 8f5e65508316beb7935cfa4a73a5ea87fdfe846d, upgrades.test.ts 3c9ddab8eb48b5d23296e7e401a1e25803e42350.
 - Sin Actions; no se ejecutó build web. API de mejora aún sin botón ni cambio visual; pendiente techo ocultable y alineación de cama/pose. Capacidad, protección climática y mantenimiento no implementados.
+
+## Evidencia PR #19
+- Botón de mejora por cabaña terminada, coste, nivel y progreso de trabajo; ocupación de una cama por reserva. Refuerzos visibles acumulativos según nivel, cama central y orientación de pose de sueño. Techo ocultable manualmente o al detectar habitante dentro; conserva las paredes y las colisiones lógicas. No amplía capacidad ni huella.
+- Node 22.16.0: 95/95 pruebas locales con cobertura; construction-view.ts 100% líneas/ramas/funciones; TypeScript 5.8.3 estricto de módulos puros aprobado. Blobs verificados: construction-view.ts cb10b40a5f0f4ae332ad4d5d4a45f5c737726447 y upgrade-view.test.ts 05dfd031539d8e171c622e3672e0e655acc28a7a.
+- Revisión estática de cambios Three.js y DOM; no se ha ejecutado build web ni prueba de navegador. PR en borrador por esa limitación. Sin Actions. No se afirma que la representación gráfica ya esté validada.
