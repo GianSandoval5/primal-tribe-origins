@@ -18,13 +18,14 @@ export function reserveSeat(k:Kitchen,grid:Grid,id:string,from:Point,occupied:re
 }
 type Raw='carne'|'fruta';
 const raw=['carne','fruta'] as const;
+const rawSpace=(bag:Inventory)=>Math.max(0,Math.min(freeCapacity(bag),Math.floor(bag.capacity/4)-raw.reduce((n,r)=>n+quantity(bag,r),0)));
 export type FoodAction={kind:'gather'|'store'|'pickup'|'cook';resource:Raw;goal:Point};
 export function planFoodWork(k:Kitchen,v:Villager,source:Point,depot:{position:Point;inventory:Inventory},food:number):FoodAction|null {
  if(v.job==='recolector'||v.job==='cazador'){
   const resource=v.job==='recolector'?'fruta':'carne';
   const carried=raw.find(r=>quantity(v.inventory,r)>0);
-  if(carried)return {kind:'store',resource:carried,goal:depot.position};
-  if(freeCapacity(v.inventory)>0&&freeCapacity(depot.inventory)>0)return {kind:'gather',resource,goal:source};
+  if(carried)return rawSpace(depot.inventory)>0?{kind:'store',resource:carried,goal:depot.position}:null;
+  if(freeCapacity(v.inventory)>0&&rawSpace(depot.inventory)>0)return {kind:'gather',resource,goal:source};
  }
  if(v.job==='cocinero'&&food<k.capacity){
   const carried=raw.find(r=>quantity(v.inventory,r)>0);
@@ -39,7 +40,7 @@ export function executeFoodWork(k:Kitchen,w:World,v:Villager,source:Point,depot:
  if(!current||current.kind!==action.kind||current.resource!==action.resource||!same(position,current.goal))return false;
  switch(current.kind){
   case 'gather':return deposit(v.inventory,current.resource,Math.min(4,freeCapacity(v.inventory)));
-  case 'store':return transfer(v.inventory,depot.inventory,current.resource,Math.min(quantity(v.inventory,current.resource),freeCapacity(depot.inventory)));
+  case 'store':return transfer(v.inventory,depot.inventory,current.resource,Math.min(quantity(v.inventory,current.resource),rawSpace(depot.inventory)));
   case 'pickup':return transfer(depot.inventory,v.inventory,current.resource,Math.min(8,quantity(depot.inventory,current.resource),freeCapacity(v.inventory)));
   case 'cook':if(!withdraw(v.inventory,current.resource,1))return false;w.food++;return true;
  }
