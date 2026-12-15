@@ -6,9 +6,9 @@ Hitos lógicos, no números obligatorios de PR. Actualizar estados y evidencia d
 | 02 | GDD, roadmap, persistencia y política de PR/CI | PR #2 integrado; revisión estática |
 | 03 | Lockfile, revisión de deuda inicial, motor modular y pruebas | Parcial: PR #3, núcleo validado; lockfile y build web pendientes |
 | 04 | Terreno/biomas, cámara, selección, HUD y controles táctiles | Parcial: PR #4 y #5 integrados; validación gráfica y selección pendientes |
-| 05 | Modelos humanos, animación, navegación, obstáculos y destinos | Parcial: PR #6 integrado; PR #7 integrado por el propietario; PR #8 núcleo A* y #9 simulación espacial integrados; PR #10 conexión gráfica pendiente de validación |
+| 05 | Modelos humanos, animación, navegación, obstáculos y destinos | Parcial: PR #6 integrado; PR #7 integrado por el propietario; PR #8 núcleo A* y #9 simulación espacial integrados; PR #10 integrado; conexión gráfica pendiente de validación visual |
 | 06 | IA de necesidades, órdenes, colas, reservas y reanudación | Parcial: PR #9 efectos condicionados a llegada; colas y reservas pendientes |
-| 07 | Recolección, inventario, transporte y almacén | Pendiente |
+| 07 | Recolección, inventario, transporte y almacén | Parcial: PR #11 inventarios personales; recolección, transporte y almacén pendientes |
 | 08 | Planos, recursos y construcción visible por etapas | Pendiente |
 | 09 | Interiores, techos, puertas, cupos y uso animado | Pendiente |
 | 10 | Mejoras físicas, mantenimiento, cocina y descanso | Pendiente |
@@ -62,3 +62,8 @@ Hitos lógicos, no números obligatorios de PR. Actualizar estados y evidencia d
 ## Evidencia PR #10
 - Conexión del renderer a posiciones por ID y tick espacial; interpolación entre celdas consecutivas, orientación y animación de marcha; HUD distingue desplazamiento, ejecución y ruta bloqueada. Se elimina movimiento circular ilustrativo.
 - Revisión estática del cambio; las 45 pruebas del núcleo corresponden al PR #9, no validan el renderer. npm install --offline devuelve ENOTCACHED y npm view three@0.173.0 devuelve EAI_AGAIN en esta sesión. Build y prueba visual pendientes; no ejecutar Actions ni marcar como validado.
+
+## Evidencia PR #11
+- Cada fundador recibe inventario independiente y serializable, 12 unidades de capacidad provisional compartida entre 12 tipos de recurso; entradas, salidas y transferencias completas sin duplicación ni pérdida. El alimento global anterior permanece separado hasta integrar el ciclo económico. No hay interfaz de inventario ni recolección física todavía.
+- Node 22.16.0: `node --experimental-strip-types --test --experimental-test-coverage tests/inventory.test.ts` 8/8; inventory.ts 100% líneas/ramas/funciones. TypeScript 5.8.3 estricto de world, identity e inventory aprobado. Blobs verificados contra archivos probados: inventory.ts 188347c204b69ed18d5603d359425bfd526319f4, inventory.test.ts 8b18ba570c91d7bdf7744bed727d14dc771411c6, world.ts 889678388399a2951d9be50b25df89da2e989557.
+- No se ejecutó la suite acumulada completa en esta sesión ni el build gráfico. Sin Actions. PR #10 confirmado integrado, sin evidencia nueva de validación visual.
