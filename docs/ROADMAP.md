@@ -8,7 +8,7 @@ Hitos lógicos, no números obligatorios de PR. Actualizar estados y evidencia d
 | 04 | Terreno/biomas, cámara, selección, HUD y controles táctiles | Parcial: PR #4 y #5 integrados; validación gráfica y selección pendientes |
 | 05 | Modelos humanos, animación, navegación, obstáculos y destinos | Parcial: PR #6 integrado; PR #7 integrado por el propietario; PR #8 núcleo A* y #9 simulación espacial integrados; PR #10 integrado; conexión gráfica pendiente de validación visual |
 | 06 | IA de necesidades, órdenes, colas, reservas y reanudación | Parcial: PR #9 efectos condicionados a llegada; colas y reservas pendientes |
-| 07 | Recolección, inventario, transporte y almacén | Parcial: PR #11 inventarios integrado; PR #12 nodos y reservas; ciclo autónomo de recolección, transporte y almacén pendientes |
+| 07 | Recolección, inventario, transporte y almacén | Parcial: PR #11 inventarios y #12 nodos integrados; PR #13 ciclo de transporte probado; integración con simulación espacial y render pendiente |
 | 08 | Planos, recursos y construcción visible por etapas | Pendiente |
 | 09 | Interiores, techos, puertas, cupos y uso animado | Pendiente |
 | 10 | Mejoras físicas, mantenimiento, cocina y descanso | Pendiente |
@@ -72,3 +72,8 @@ Hitos lógicos, no números obligatorios de PR. Actualizar estados y evidencia d
 - Árboles y rocas con ID determinista, existencias finitas (base 24 madera/16 piedra ajustadas por escala), reserva exclusiva y búsqueda de celda de acceso mediante A*. Extracción atómica con capacidad y distancia limitadas; agotamiento libera la reserva. No se conecta aún al tick ni a la representación gráfica.
 - Suite acumulada local: 61/61 pruebas; resources.ts 100% líneas/funciones y 97.50% ramas. TypeScript estricto de módulos puros aprobado. Blobs contrastados: resources.ts 359dab52f72676aa98111ed1a5cc32e89aeb6769, resources.test.ts e4cfa492ebd03fb05ff213b2b0f0bae0b0ae7b68.
 - PR #11 confirmado integrado. Sin Actions. Build gráfico y lockfile no verificados en este PR. La cantidad y alcance de recolección son parámetros provisionales de balance.
+
+## Evidencia PR #13
+- Máquina de estados de recolección y transporte: ruta hacia recurso, reserva, extracción al llegar, traslado al depósito y entrega limitada por capacidad. Interrupción libera reserva y conserva carga; puede reanudar desde nueva posición. Materiales conservados aun con depósito lleno o destino inaccesible. Parámetros provisionales: 4 unidades por viaje y depósito de 240 unidades.
+- Node 22.16.0: 6/6 pruebas específicas de haul.test.ts; haul.ts 100% líneas/funciones y 87.69% ramas. TypeScript 5.8.3 estricto del módulo y dependencias aprobado. Archivos de dependencia contrastados con blobs de main; nuevos blobs probados: haul.ts 356bea5ab45ecb12827254dee1d13ecad8d0324f y haul.test.ts e24c1251d60004be3ffd05a2e55c8c2a649d3cf6.
+- Sin Actions. No se ejecutó la suite acumulada completa ni el build web. El ciclo es un módulo probado, todavía no conectado al tick de los habitantes ni a las animaciones. El depósito lógico no es todavía un edificio físico.
