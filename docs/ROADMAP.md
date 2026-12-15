@@ -5,7 +5,7 @@ Hitos lógicos, no números obligatorios de PR. Actualizar estados y evidencia d
 | 01 | Vite/TS/Three, escena procedural, ocho fundadores, selector, hambre/sueño básicos | PR #1 integrado; CI verde; prototipo |
 | 02 | GDD, roadmap, persistencia y política de PR/CI | PR #2 integrado; revisión estática |
 | 03 | Lockfile, revisión de deuda inicial, motor modular y pruebas | Parcial: PR #3, núcleo validado; lockfile y build web pendientes |
-| 04 | Terreno/biomas, cámara, selección, HUD y controles táctiles | Pendiente |
+| 04 | Terreno/biomas, cámara, selección, HUD y controles táctiles | Parcial: PR #4, generación y biomas; render y controles pendientes |
 | 05 | Modelos humanos, animación, navegación, obstáculos y destinos | Pendiente |
 | 06 | IA de necesidades, órdenes, colas, reservas y reanudación | Pendiente |
 | 07 | Recolección, inventario, transporte y almacén | Pendiente |
@@ -30,3 +30,8 @@ Hitos lógicos, no números obligatorios de PR. Actualizar estados y evidencia d
 - TypeScript 5.8.3: `tsc --noEmit --strict --target ES2022 --module ESNext --moduleResolution Bundler src/simulation/world.ts`: correcto.
 - Blobs verificados contra los archivos probados: world.ts faf3d9a6e90fdc6bbd633d7c02c2a2118968ffa2; world.test.ts a9961e765e918d99be62cc2063d715b07c1f9d6d.
 - Sin Actions. npm registry inaccesible (EAI_AGAIN); cache offline insuficiente. No se generó lockfile ni se verificó build web completo. UI existente intacta; la nueva actividad de espera se muestra como texto, sin navegación física todavía.
+
+## Evidencia PR #4
+- Terreno determinista 96×96, río sinuoso, montaña, pradera, bosque y orilla; semilla inicial 42; 194 árboles y 179 rocas sin solapamiento de centros menores a 2.2 unidades.
+- 18/18 pruebas Node locales; 100% líneas/ramas/funciones en terrain.ts y world.ts; TypeScript estricto de ambos módulos sin errores.
+- Render Three.js todavía no conectado a este módulo; build completo pendiente por falta de dependencias npm. Sin Actions.
