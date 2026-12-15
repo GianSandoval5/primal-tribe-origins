@@ -3,8 +3,8 @@ Hitos lógicos, no números obligatorios de PR. Actualizar estados y evidencia d
 | Hito | Entrega | Estado |
 |---|---|---|
 | 01 | Vite/TS/Three, escena procedural, ocho fundadores, selector, hambre/sueño básicos | PR #1 integrado; CI verde; prototipo |
-| 02 | GDD, roadmap, persistencia y política de PR/CI | PR documental |
-| 03 | Lockfile, revisión de deuda inicial, motor modular y pruebas | Pendiente |
+| 02 | GDD, roadmap, persistencia y política de PR/CI | PR #2 integrado; revisión estática |
+| 03 | Lockfile, revisión de deuda inicial, motor modular y pruebas | Parcial: PR #3, núcleo validado; lockfile y build web pendientes |
 | 04 | Terreno/biomas, cámara, selección, HUD y controles táctiles | Pendiente |
 | 05 | Modelos humanos, animación, navegación, obstáculos y destinos | Pendiente |
 | 06 | IA de necesidades, órdenes, colas, reservas y reanudación | Pendiente |
@@ -24,3 +24,9 @@ Hitos lógicos, no números obligatorios de PR. Actualizar estados y evidencia d
 | 20 | Misiones, modos, logros, estadísticas y personalización | Pendiente |
 | 21 | Rendimiento móvil, accesibilidad, PWA, pruebas integrales y publicación | Pendiente |
 | 22 | Firebase Auth/sincronización opcional y servidor multijugador futuro | Diferido; decisión del propietario |
+
+## Evidencia PR #3
+- Node 22.16.0: `node --experimental-strip-types --test --experimental-test-coverage tests/*.test.ts`: 12/12 pruebas; 100% líneas, ramas y funciones en world.ts.
+- TypeScript 5.8.3: `tsc --noEmit --strict --target ES2022 --module ESNext --moduleResolution Bundler src/simulation/world.ts`: correcto.
+- Blobs verificados contra los archivos probados: world.ts faf3d9a6e90fdc6bbd633d7c02c2a2118968ffa2; world.test.ts a9961e765e918d99be62cc2063d715b07c1f9d6d.
+- Sin Actions. npm registry inaccesible (EAI_AGAIN); cache offline insuficiente. No se generó lockfile ni se verificó build web completo. UI existente intacta; la nueva actividad de espera se muestra como texto, sin navegación física todavía.

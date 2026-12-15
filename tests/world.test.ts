@@ -1,7 +1,15 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createWorld,step} from '../src/simulation/world.ts';
+import {createWorld,decideActivity,step} from '../src/simulation/world.ts';
 test('eight unique founders',()=>{const w=createWorld();assert.equal(w.villagers.length,8);assert.equal(new Set(w.villagers.map(v=>v.id)).size,8);});
 test('hunger interrupts but preserves assigned job',()=>{const w=createWorld(),v=w.villagers[0]!;v.job='constructor';v.hunger=80;step(w);assert.equal(v.activity,'comer');assert.equal(v.job,'constructor');for(let i=0;i<4;i++)step(w);assert.equal(v.activity,'trabajar');assert.equal(v.job,'constructor');});
 test('rest resumes work automatically',()=>{const w=createWorld(),v=w.villagers[0]!;v.energy=10;v.job='guardia';step(w);assert.equal(v.activity,'dormir');for(let i=0;i<10;i++)step(w);assert.equal(v.activity,'trabajar');assert.ok(v.work>0);});
 test('same initial conditions produce same results',()=>{const a=createWorld(),b=createWorld();for(let i=0;i<100;i++){step(a);step(b);}assert.deepEqual(a,b);assert.ok(a.food>=0);});
+test('eating consumes exact portions and never adds work',()=>{const w=createWorld(),v=w.villagers[0]!;w.villagers=[v];v.job='constructor';v.hunger=80;step(w);step(w);assert.equal(w.food,58);assert.equal(v.work,0);assert.equal(v.hunger,10);step(w);assert.equal(v.work,1);});
+test('critical hunger interrupts sleep',()=>{const w=createWorld(),v=w.villagers[0]!;v.activity='dormir';v.energy=10;v.hunger=95;assert.equal(decideActivity(v,w.food),'comer');});
+test('food shortage pauses non-food work and resumes when food returns',()=>{const w=createWorld(),v=w.villagers[0]!;w.villagers=[v];w.food=0;v.job='constructor';v.hunger=75;v.work=12;step(w);assert.equal(v.activity,'esperar alimento');assert.equal(v.work,12);assert.equal(w.food,0);w.food=3;for(let i=0;i<3;i++)step(w);assert.equal(v.activity,'trabajar');assert.equal(v.work,13);});
+test('hungry food producers can replenish an empty stock',()=>{const w=createWorld(),v=w.villagers[0]!;w.villagers=[v];w.food=0;v.hunger=75;v.job='cazador';step(w);assert.equal(w.food,1);assert.equal(v.activity,'trabajar');step(w);assert.equal(v.activity,'comer');assert.equal(w.food,0);});
+test('new job assigned during rest is used when work resumes',()=>{const w=createWorld(),v=w.villagers[0]!;w.villagers=[v];v.energy=10;step(w);v.job='constructor';for(let i=0;i<10;i++)step(w);assert.equal(v.activity,'trabajar');assert.equal(v.job,'constructor');});
+test('scarce food rotates first actor and never goes negative',()=>{const w=createWorld();w.villagers=w.villagers.slice(0,2);for(const v of w.villagers){v.job='constructor';v.hunger=90;}w.food=1;step(w);assert.equal(w.villagers[0]!.activity,'comer');assert.equal(w.food,0);for(const v of w.villagers)v.hunger=90;w.food=1;step(w);assert.equal(w.villagers[1]!.activity,'comer');assert.equal(w.food,0);});
+test('empty tribe advances time safely',()=>{const w=createWorld();w.villagers=[];step(w);assert.equal(w.tick,1);assert.equal(w.food,60);});
+test('idle villagers do not accumulate work and meters stay bounded',()=>{const w=createWorld(),v=w.villagers[0]!;w.villagers=[v];v.job='sin asignar';w.food=0;for(let i=0;i<200;i++)step(w);assert.equal(v.work,0);assert.equal(v.hunger,100);assert.equal(v.energy,100);});

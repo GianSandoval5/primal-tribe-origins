@@ -1,22 +1,35 @@
 export type Job = 'recolector' | 'constructor' | 'cazador' | 'cocinero' | 'guardia' | 'sin asignar';
-export type Activity = 'trabajar' | 'comer' | 'dormir' | 'descansar';
+export type Activity = 'trabajar' | 'comer' | 'dormir' | 'descansar' | 'esperar alimento';
 export interface Villager { id: string; name: string; job: Job; activity: Activity; hunger: number; energy: number; work: number }
 export interface World { tick: number; food: number; villagers: Villager[] }
 export const jobs: Job[] = ['recolector','constructor','cazador','cocinero','guardia','sin asignar'];
+const clamp = (value: number) => Math.max(0, Math.min(100, value));
+const producesFood = (job: Job) => job === 'cazador' || job === 'recolector';
 export function createWorld(): World {
  const names = ['Akar','Naira','Tarek','Amara','Kiran','Luna','Doran','Maya'];
  return {tick:0,food:60,villagers:names.map((name,i)=>({id:'v'+i,name,job:jobs[i%jobs.length]!,activity:'descansar',hunger:0,energy:100,work:0}))};
 }
-export function step(world: World): void {
- world.tick++;
- for(const v of world.villagers){
-  if(v.activity==='dormir' && v.energy<100){v.energy=Math.min(100,v.energy+12);v.hunger=Math.min(100,v.hunger+1);continue;}
-  if(v.activity==='comer' && v.hunger>0 && world.food>0){world.food--;v.hunger=Math.max(0,v.hunger-35);continue;}
-  if(v.hunger>=65 && world.food>0){v.activity='comer';world.food--;v.hunger=Math.max(0,v.hunger-35);continue;}
-  if(v.energy<=20){v.activity='dormir';v.energy=Math.min(100,v.energy+12);continue;}
-  v.activity=v.job==='sin asignar'?'descansar':'trabajar';
-  v.hunger=Math.min(100,v.hunger+2);
-  if(v.activity==='trabajar'){v.energy=Math.max(0,v.energy-3);v.work++;if(v.job==='cazador'||v.job==='recolector')world.food++;}
-  else v.energy=Math.min(100,v.energy+2);
+// Work assignment is persistent; the activity is only the current action.
+export function decideActivity(v: Readonly<Villager>, food: number): Activity {
+ if(food>0 && (v.hunger>=90 || (v.activity==='comer' && v.hunger>30))) return 'comer';
+ if(v.energy<=20 || (v.activity==='dormir' && v.energy<100)) return 'dormir';
+ if(food>0 && v.hunger>=65) return 'comer';
+ if(v.hunger>=65 && !producesFood(v.job)) return 'esperar alimento';
+ return v.job==='sin asignar'?'descansar':'trabajar';
+}
+function performActivity(world: World, v: Villager): void {
+ v.activity=decideActivity(v,world.food);
+ switch(v.activity){
+  case 'comer': world.food--;v.hunger=clamp(v.hunger-35);break;
+  case 'dormir': v.energy=clamp(v.energy+12);v.hunger=clamp(v.hunger+1);break;
+  case 'trabajar': v.hunger=clamp(v.hunger+2);v.energy=clamp(v.energy-3);v.work++;if(producesFood(v.job))world.food++;break;
+  case 'descansar': case 'esperar alimento': v.hunger=clamp(v.hunger+2);v.energy=clamp(v.energy+2);break;
  }
+}
+export function step(world: World): void {
+ // Rotate the first actor so scarce food is not always allocated in founder order.
+ const count=world.villagers.length;
+ const start=count===0?0:world.tick%count;
+ world.tick++;
+ for(let i=0;i<count;i++) performActivity(world,world.villagers[(start+i)%count]!);
 }
