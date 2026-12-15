@@ -1,13 +1,14 @@
+import {founderIdentity,type Identity} from './identity.ts';
 export type Job = 'recolector' | 'constructor' | 'cazador' | 'cocinero' | 'guardia' | 'sin asignar';
 export type Activity = 'trabajar' | 'comer' | 'dormir' | 'descansar' | 'esperar alimento';
-export interface Villager { id: string; name: string; job: Job; activity: Activity; hunger: number; energy: number; work: number }
+export interface Villager extends Identity { id: string; name: string; job: Job; activity: Activity; hunger: number; energy: number; work: number }
 export interface World { tick: number; food: number; villagers: Villager[] }
 export const jobs: Job[] = ['recolector','constructor','cazador','cocinero','guardia','sin asignar'];
 const clamp = (value: number) => Math.max(0, Math.min(100, value));
 const producesFood = (job: Job) => job === 'cazador' || job === 'recolector';
 export function createWorld(): World {
  const names = ['Akar','Naira','Tarek','Amara','Kiran','Luna','Doran','Maya'];
- return {tick:0,food:60,villagers:names.map((name,i)=>({id:'v'+i,name,job:jobs[i%jobs.length]!,activity:'descansar',hunger:0,energy:100,work:0}))};
+ return {tick:0,food:60,villagers:names.map((name,i)=>({id:'v'+i,name,...founderIdentity(i),job:jobs[i%jobs.length]!,activity:'descansar',hunger:0,energy:100,work:0}))};
 }
 // Work assignment is persistent; the activity is only the current action.
 export function decideActivity(v: Readonly<Villager>, food: number): Activity {
