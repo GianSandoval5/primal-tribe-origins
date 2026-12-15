@@ -23,8 +23,8 @@ function move(state:HaulState,agent:HaulAgent,grid:Grid,goal:Point):'arrived'|'m
  agent.position=travel.position;state.nextIndex=travel.nextIndex;return 'moving';
 }
 // A tick moves one cell or performs one material operation, never both.
-export function tickHaul(state:HaulState,agent:HaulAgent,grid:Grid,nodes:readonly ResourceNode[],depot:Depot,resource:HarvestResource,batch=4):number {
- if(!Number.isSafeInteger(batch)||batch<=0)throw new RangeError('Invalid haul batch');
+export function tickHaul(state:HaulState,agent:HaulAgent,grid:Grid,nodes:readonly ResourceNode[],depot:Depot,resource:HarvestResource,batch=4,harvestRate=1):number {
+ if(!Number.isSafeInteger(harvestRate)||harvestRate<=0||!Number.isSafeInteger(batch)||batch<=0)throw new RangeError('Invalid haul batch');
  if(cargo(agent)===0)state.delivering=false;
  if(cargo(agent)>=batch||(cargo(agent)>0&&freeCapacity(agent.inventory)===0)||quantity(agent.inventory,resource==='madera'?'piedra':'madera')>0)state.delivering=true;
  if(state.target){const n=nodes.find(n=>n.id===state.target!.nodeId);if(!n||n.remaining===0||n.reservedBy!==agent.id||n.resource!==resource){interruptHaul(state,agent.id,nodes);if(cargo(agent)>0)state.delivering=true;}}
@@ -43,7 +43,7 @@ export function tickHaul(state:HaulState,agent:HaulAgent,grid:Grid,nodes:readonl
  const result=move(state,agent,grid,state.target.approach);
  if(result!=='arrived'){state.phase=result==='blocked'?'blocked':'to-resource';if(result==='blocked')interruptHaul(state,agent.id,nodes),state.phase='blocked';return 0;}
  const n=nodes.find(n=>n.id===state.target!.nodeId)!;
- const amount=harvest(n,agent.id,agent.position,agent.inventory,1);state.phase=amount>0?'harvesting':'blocked';
+ const amount=harvest(n,agent.id,agent.position,agent.inventory,Math.min(harvestRate,batch-cargo(agent)));state.phase=amount>0?'harvesting':'blocked';
  if(n.remaining===0||cargo(agent)>=batch||freeCapacity(agent.inventory)===0){releaseReservation(nodes,agent.id);state.target=null;state.delivering=cargo(agent)>0;resetRoute(state);}
  return amount;
 }

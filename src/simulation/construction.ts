@@ -48,9 +48,9 @@ export function planBuild(b:Building,bag:Inventory,depot:{position:Point;invento
  return {kind:'work',goal:b.access};
 }
 // Recheck the action against current stock and position: simultaneous builders cannot overdeliver or double-consume.
-export function executeBuild(b:Building,bag:Inventory,depot:{position:Point;inventory:Inventory},position:Point,action:BuildAction):boolean {
+export function executeBuild(b:Building,bag:Inventory,depot:{position:Point;inventory:Inventory},position:Point,action:BuildAction,workRate=1):boolean {
  const stage=workRequirement(b);
- if(!stage||action.kind==='wait')return false;
+ if(!stage||action.kind==='wait'||!Number.isSafeInteger(workRate)||workRate<=0)return false;
  if(action.kind==='pickup'||action.kind==='deliver'){
   const goal=action.kind==='pickup'?depot.position:b.access;
   if(!same(position,goal))return false;
@@ -59,7 +59,7 @@ export function executeBuild(b:Building,bag:Inventory,depot:{position:Point;inve
   return action.kind==='pickup'?transfer(depot.inventory,bag,action.resource,amount):transfer(bag,b.materials,action.resource,amount);
  }
  if(!same(position,b.access)||materials.some(r=>missing(b,r)>0))return false;
- b.work++;
+ b.work+=workRate;
  if(b.work>=stage.work){
   for(const r of materials)if(stage[r]>0)withdraw(b.materials,r,stage[r]);
   if(b.upgrade!==null){b.level=b.upgrade;b.upgrade=null;}else b.stage++;
