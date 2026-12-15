@@ -11,7 +11,7 @@ Hitos lógicos, no números obligatorios de PR. Actualizar estados y evidencia d
 | 07 | Recolección, inventario, transporte y almacén | Parcial: PR #11 inventarios, #12 nodos y #13 transporte integrados; PR #14 economía conectada a simulación espacial; almacén gráfico y HUD pendientes |
 | 08 | Planos, recursos y construcción visible por etapas | Parcial: PR #15 planos y seis etapas integrados; PR #16 integrado por el propietario; PR #17 colisiones lógicas de cabañas; validación visual pendiente |
 | 09 | Interiores, techos, puertas, cupos y uso animado | Parcial: PR #17 acceso por puerta y reserva de cama; ocultación de techo y ajuste visual pendientes |
-| 10 | Mejoras físicas, mantenimiento, cocina y descanso | Pendiente |
+| 10 | Mejoras físicas, mantenimiento, cocina y descanso | Parcial: PR #18 niveles 1–5 y beneficio de descanso; interfaz, cambios físicos, capacidad ampliada, mantenimiento y cocina pendientes |
 | 11 | Fauna, caza, pesca, herramientas y artesanía | Pendiente |
 | 12 | Arquería, mazo, lanzas, guardias y defensa | Pendiente |
 | 13 | Agricultura, corrales y domesticación | Pendiente |
@@ -98,3 +98,8 @@ Hitos lógicos, no números obligatorios de PR. Actualizar estados y evidencia d
 - Reserva exclusiva de una cama por cabaña terminada; elección por longitud de ruta, rechazo de cama ocupada, descanso al llegar y liberación al cambiar de actividad. Si no hay cama accesible, conserva descanso exterior provisional. No hay asignación familiar permanente ni colisiones entre personas.
 - Copia local Node 22.16.0: 87/87 pruebas; interiors.ts 100% líneas/ramas/funciones; spatial.ts 100% líneas/funciones, 95.89% ramas. TypeScript 5.8.3 estricto de módulos puros aprobado. Blobs contrastados: interiors.ts 4e6225adf5af773fa95e46afe9ec23bd67e3fac3; spatial.ts 720f5854e67e4583d500cbcb11408abfb86ddedc; interiors.test.ts 7cf985f6319f0868f9dfa68e380b27f4b3f54592.
 - Sin Actions. No se ha ejecutado build web ni validación visual. Cama lógica central aún no coincide con el mueble 3D anterior; pendiente ocultación del techo, alineación de pose y visualización de ocupación. Las colisiones son discretas, no físicas continuas.
+
+## Evidencia PR #18
+- Cabañas de nivel 1 a 5; orden de mejora solo sobre cabaña terminada, un nivel a la vez, sin duplicados. Costes incrementales provisionales de madera/piedra: 4/2, 6/3, 8/4, 12/6; trabajo efectivo: 4, 6, 8, 10 ticks. Constructor reutiliza ruta de recogida, entrega y trabajo; conserva progreso durante interrupciones. La cabaña sigue disponible para dormir durante la mejora y recibe el beneficio solo al completar el nivel. Recuperación en cama: 12/15/18/21/24 energía por tick, limitada a 100; una cama por cabaña.
+- Node 22.16.0: 92/92 pruebas locales mediante `node --experimental-strip-types --test --experimental-test-coverage tests/*.test.ts`; construction.ts 100% líneas/funciones, 95.71% ramas; spatial.ts 100% líneas/funciones, 95.95% ramas. TypeScript 5.8.3 estricto de módulos puros aprobado. Blobs nuevos contrastados: construction.ts dce285060aabf0179c1612fa953caf65f2790027, spatial.ts 8f5e65508316beb7935cfa4a73a5ea87fdfe846d, upgrades.test.ts 3c9ddab8eb48b5d23296e7e401a1e25803e42350.
+- Sin Actions; no se ejecutó build web. API de mejora aún sin botón ni cambio visual; pendiente techo ocultable y alineación de cama/pose. Capacidad, protección climática y mantenimiento no implementados.
