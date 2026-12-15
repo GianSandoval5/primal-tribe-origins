@@ -8,7 +8,7 @@ import {assignJob} from './simulation/orders.ts';
 import {lifeStage} from './simulation/identity.ts';
 import {createLandscape} from './render/landscape.ts';
 import {terrainHeight,WORLD_SIZE} from './world/terrain.ts';
-import {createSpatialWorld,stepSpatial,displayPosition,placeSpatialHut,enableKitchen} from './simulation/spatial.ts';
+import {createSpatialWorld,stepSpatial,displayPosition,placeSpatialHut,enableKitchen,enableWorkshop} from './simulation/spatial.ts';
 import {gridPoint,type Point} from './world/navigation.ts';
 import {requestUpgrade,type Rotation} from './simulation/construction.ts';
 import {quantity} from './simulation/inventory.ts';
@@ -16,10 +16,14 @@ import {constructionView,upgradeView,bedPose} from './render/construction-view.t
 import {createHutModel,updateHutModel,createDepotModel,type HutModel} from './render/building.ts';
 import {createKitchenModel,updateKitchenModel} from './render/kitchen.ts';
 import {kitchenAction,diningYaw} from './render/kitchen-view.ts';
+import {createToolModel,createWorkshopModel,updateWorkshopModel} from './render/workshop.ts';
+import {workerToolView,requestWorkerTool,toolOrderView,carriedTool,isCrafting} from './render/workshop-view.ts';
+import {recipes,type Tool} from './simulation/workshop.ts';
 const world=createWorld();
 const spatial=createSpatialWorld(world);
 // The initial camp has a communal open-air kitchen; no finished hut is granted.
 enableKitchen(spatial);
+enableWorkshop(spatial);
 function activityLabel(v:Villager):string {
  const a=spatial.agents.get(v.id);
  if(!a)return 'Sin destino';
@@ -29,6 +33,7 @@ function activityLabel(v:Villager):string {
   return names[haul.phase];
  }
  if(spatial.kitchen&&v.activity==='comer'&&a.blocked)return 'Esperando asiento accesible';
+ if(isCrafting(v,a,false))return 'Fabricando herramienta';
  if(a.blocked)return 'Tarea bloqueada: '+v.activity;
  const cooking=kitchenAction(spatial.kitchen,v,a,false);
  if(cooking==='cooking')return 'Cocinando';if(cooking==='dining')return 'Comiendo en el comedor';
@@ -36,7 +41,7 @@ function activityLabel(v:Villager):string {
  return v.activity;
 }
 const app=document.querySelector<HTMLDivElement>('#app')!;
-app.innerHTML='<main id="view"></main><header><strong>PRIMAL TRIBE: Origins</strong><span id="stats"></span><span id="materials"></span><button id="reset-camera">Centrar aldea</button><button id="pause">Pausar</button></header><aside><h2>Tribu fundadora</h2><p>Toca a un habitante o selecciónalo de la lista.</p><section id="detail" aria-label="Habitante seleccionado" hidden><strong id="detail-name"></strong><p id="detail-status"></p><button id="follow" aria-pressed="false">Seguir con cámara</button><button id="clear-selection">Cerrar ficha</button></section><section id="build-panel"><h2>Construcción</h2><p>Cabaña · 12 madera y 6 piedra</p><button id="build-hut" aria-pressed="false">Colocar cabaña</button><button id="rotate-hut" disabled>Girar 90°</button><button id="confirm-hut" disabled>Confirmar</button><p id="build-message" role="status">Selecciona un plano para comenzar.</p><div id="buildings"></div></section><section id="kitchen-panel"><h2>Cocina comunal</h2><p id="kitchen-status"></p><small id="kitchen-stock"></small></section><div id="people"></div></aside>';
+app.innerHTML='<main id="view"></main><header><strong>PRIMAL TRIBE: Origins</strong><span id="stats"></span><span id="materials"></span><button id="reset-camera">Centrar aldea</button><button id="pause">Pausar</button></header><aside><h2>Tribu fundadora</h2><p>Toca a un habitante o selecciónalo de la lista.</p><section id="detail" aria-label="Habitante seleccionado" hidden><strong id="detail-name"></strong><p id="detail-status"></p><button id="follow" aria-pressed="false">Seguir con cámara</button><button id="clear-selection">Cerrar ficha</button><p id="worker-tools"></p><button id="request-tool" hidden></button></section><section id="build-panel"><h2>Construcción</h2><p>Cabaña · 12 madera y 6 piedra</p><button id="build-hut" aria-pressed="false">Colocar cabaña</button><button id="rotate-hut" disabled>Girar 90°</button><button id="confirm-hut" disabled>Confirmar</button><p id="build-message" role="status">Selecciona un plano para comenzar.</p><div id="buildings"></div></section><section id="kitchen-panel"><h2>Cocina comunal</h2><p id="kitchen-status"></p><small id="kitchen-stock"></small></section><section id="workshop-panel"><h2>Taller comunal</h2><p id="workshop-status"></p><div id="tool-orders"></div></section><div id="people"></div></aside>';
 const view=document.querySelector<HTMLElement>('#view')!;
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xaecbd2);scene.fog=new THREE.Fog(0xaecbd2,65,140);
 const camera=new THREE.PerspectiveCamera(50,1,.1,200);camera.position.set(26,25,30);
@@ -51,6 +56,24 @@ mesh(new THREE.CylinderGeometry(8,8,.04,32),0xb6a17b,0,.02,0);
 mesh(new THREE.CylinderGeometry(1,1,.2,10),0x66635a,0,.1,0);const fire=mesh(new THREE.ConeGeometry(.5,1.2,7),0xff8a36,0,.7,0);
 const depotModel=createDepotModel(spatial.depot.position);scene.add(depotModel.root);
 const kitchenModel=spatial.kitchen?createKitchenModel(spatial.kitchen):null;if(kitchenModel)scene.add(kitchenModel.root);
+const workshopModel=spatial.workshop?createWorkshopModel(spatial.workshop):null;
+if(workshopModel)scene.add(workshopModel.root);
+const workshopStatus=document.querySelector<HTMLElement>('#workshop-status')!;
+const toolOrders=document.querySelector<HTMLElement>('#tool-orders')!;
+function syncWorkshop(){
+ const w=spatial.workshop;
+ if(!w){workshopStatus.textContent='Taller no disponible';return;}
+ const workers=world.villagers.filter(v=>v.job==='artesano').length;
+ workshopStatus.textContent='Artesanos: '+workers+' · Pendientes: '+w.orders.filter(o=>o.status==='pending').length+' · Listas: '+w.orders.filter(o=>o.status==='ready').length+(workers===0?' · Asigna un artesano.':'');
+ const rows=w.orders.map(o=>{const row=document.createElement('div');row.className='tool-order';
+  const view=toolOrderView(o),title=document.createElement('strong'),progress=document.createElement('progress');
+  title.textContent=o.tool+' · '+(world.villagers.find(v=>v.id===o.recipient)?.name??o.recipient)+' · '+view.label;
+  progress.max=100;progress.value=view.percent;progress.setAttribute('aria-label','Fabricación '+o.tool);
+  const cost=document.createElement('small');cost.textContent='Materiales: '+quantity(o.materials,'madera')+'/'+recipes[o.tool].madera+' madera · '+quantity(o.materials,'piedra')+'/'+recipes[o.tool].piedra+' piedra';
+  row.append(title,progress);if(o.status==='pending')row.append(cost);return row;});
+ toolOrders.replaceChildren(...rows);
+ if(workshopModel)updateWorkshopModel(workshopModel,w);
+}
 const kitchenStatus=document.querySelector<HTMLElement>('#kitchen-status')!;
 const kitchenStock=document.querySelector<HTMLElement>('#kitchen-stock')!;
 const hutModels=new Map<string,HutModel>();
@@ -129,12 +152,17 @@ const avatars=world.villagers.map(v=>{
  const p=spatial.agents.get(v.id)!.position;
  model.root.position.set(p.x,terrainHeight(p.x,p.z),p.z);
  const cargo=new THREE.Group();model.body.add(cargo);const woodCargo=mesh(new THREE.BoxGeometry(.42,.22,.42),0x906139,0,1,-.33,cargo);const stoneCargo=mesh(new THREE.DodecahedronGeometry(.22),0x96928a,0,1,-.33,cargo);cargo.visible=false;
- return {...model,cargo,woodCargo,stoneCargo};
+ const toolModels=(['hacha','pico','martillo'] as Tool[]).map(tool=>{const model3d=createToolModel(tool);model3d.position.set(.30,.95,-.29);model3d.rotation.z=.25;model3d.visible=false;model.body.add(model3d);return {tool,model3d};});
+ const craftHammer=createToolModel('martillo');craftHammer.position.set(0,-.55,.10);craftHammer.visible=false;model.rightArm.add(craftHammer);
+ return {...model,cargo,woodCargo,stoneCargo,toolModels,craftHammer};
 });
 const people=document.querySelector<HTMLElement>('#people')!;
 const detail=document.querySelector<HTMLElement>('#detail')!;
 const detailName=document.querySelector<HTMLElement>('#detail-name')!;
 const detailStatus=document.querySelector<HTMLElement>('#detail-status')!;
+const workerTools=document.querySelector<HTMLElement>('#worker-tools')!;
+const requestButton=document.querySelector<HTMLButtonElement>('#request-tool')!;
+requestButton.onclick=()=>{if(selectedId&&requestWorkerTool(spatial.workshop,world,selectedId)){updateDetail();syncWorkshop();}};
 const followButton=document.querySelector<HTMLButtonElement>('#follow')!;
 let selectedId:string|null=null,following=false;
 function setFollowing(value:boolean){following=value;followButton.textContent=value?'Dejar de seguir':'Seguir con cámara';followButton.setAttribute('aria-pressed',String(value));}
@@ -147,6 +175,10 @@ function selectVillager(id:string|null){
 function updateDetail(){
  const v=world.villagers.find(v=>v.id===selectedId);detail.hidden=!v;
  if(!v)return;
+ const info=workerToolView(spatial.workshop,v);
+ workerTools.textContent='Equipo: '+(spatial.workshop?.equipment.get(v.id)?.join(', ')||'ninguno')+(info.order&&!info.equipped?' · '+toolOrderView(info.order).label:'');
+ requestButton.hidden=!info.canRequest;
+ if(info.tool){const cost=recipes[info.tool];requestButton.textContent='Encargar '+info.tool+' · '+cost.madera+' madera / '+cost.piedra+' piedra';}
  detailName.textContent=v.name+' · '+v.ageYears+' años';
  detailStatus.textContent=v.sex+' · '+lifeStage(v.ageYears)+' · '+v.job+' · '+activityLabel(v)+' · Hambre '+v.hunger+' · Energía '+v.energy+' · Carga: '+quantity(v.inventory,'madera')+' madera / '+quantity(v.inventory,'piedra')+' piedra';
 }
@@ -155,7 +187,7 @@ const labels=world.villagers.map(v=>{
  const name=document.createElement('button');name.type='button';name.className='person-name';name.textContent=v.name+' · '+v.ageYears+' años';name.setAttribute('aria-pressed','false');name.onclick=()=>selectVillager(v.id);
  const select=document.createElement('select');select.setAttribute('aria-label','Profesión de '+v.name);
  for(const job of jobs){const option=document.createElement('option');option.value=job;option.textContent=job;select.append(option);}
- select.value=v.job;select.addEventListener('change',()=>{assignJob(world,[v.id],select.value as Job);select.value=v.job;updateDetail();});
+ select.value=v.job;select.addEventListener('change',()=>{assignJob(world,[v.id],select.value as Job);select.value=v.job;updateDetail();syncWorkshop();});
  const status=document.createElement('small');row.append(name,select,status);people.append(row);
  return {id:v.id,row,name,status};
 });
@@ -189,7 +221,7 @@ renderer.domElement.addEventListener('pointerup',e=>{
 let paused=false;const pause=document.querySelector<HTMLButtonElement>('#pause')!;pause.onclick=()=>{paused=!paused;pause.textContent=paused?'Continuar':'Pausar';};
 function resize(){const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}new ResizeObserver(resize).observe(view);resize();
 const stats=document.querySelector<HTMLElement>('#stats')!;
-function hud(){const k=spatial.kitchen;kitchenStatus.textContent=k?'Porciones: '+world.food+'/'+k.capacity+' · Asientos reservados: '+k.reservations.size+'/'+k.seats.length:'Cocina no disponible';kitchenStock.textContent='Carne cruda: '+quantity(spatial.depot.inventory,'carne')+' · Fruta: '+quantity(spatial.depot.inventory,'fruta');stats.textContent='Habitantes: '+world.villagers.length+' · Alimento: '+world.food+' · Tiempo: '+world.tick;world.villagers.forEach((v,i)=>{labels[i]!.status.textContent=activityLabel(v)+' · Hambre '+v.hunger+' · Energía '+v.energy+' · Trabajo '+v.work;});updateDetail();syncBuildings();}hud();
+function hud(){const k=spatial.kitchen;kitchenStatus.textContent=k?'Porciones: '+world.food+'/'+k.capacity+' · Asientos reservados: '+k.reservations.size+'/'+k.seats.length:'Cocina no disponible';kitchenStock.textContent='Carne cruda: '+quantity(spatial.depot.inventory,'carne')+' · Fruta: '+quantity(spatial.depot.inventory,'fruta');stats.textContent='Habitantes: '+world.villagers.length+' · Alimento: '+world.food+' · Tiempo: '+world.tick;world.villagers.forEach((v,i)=>{labels[i]!.status.textContent=activityLabel(v)+' · Hambre '+v.hunger+' · Energía '+v.energy+' · Trabajo '+v.work;});updateDetail();syncBuildings();syncWorkshop();}hud();
 let last=performance.now(),acc=0,elapsed=0;
 renderer.setAnimationLoop(now=>{const delta=Math.min((now-last)/1000,.25);last=now;if(!paused){acc+=delta;elapsed+=delta;while(acc>=1){stepSpatial(world,spatial);acc-=1;hud();}avatars.forEach((m,i)=>{
  const v=world.villagers[i]!,g=m.root,a=spatial.agents.get(v.id)!;
@@ -205,6 +237,10 @@ renderer.setAnimationLoop(now=>{const delta=Math.min((now-last)/1000,.25);last=n
  if(action==='dining')g.rotation.y=diningYaw(a.position);
  if(action==='cooking')g.rotation.y=Math.PI;
  animateVillager(m,a.executing?v:{...v,activity:'descansar'},moving,elapsed+i*.25,action);
+ const tool=carriedTool(spatial.workshop,v);
+ for(const item of m.toolModels)item.model3d.visible=item.tool===tool;
+ const crafting=isCrafting(v,a,moving);m.craftHammer.visible=crafting;
+ if(crafting){g.rotation.y=Math.PI;m.rightArm.rotation.x=-.85+Math.sin(elapsed*8)*.5;m.leftArm.rotation.x=-.6;}
  if(sleeping){const bed=bedPose(sleeping);g.position.set(bed.x,terrainHeight(sleeping.center.x,sleeping.center.z)+.46,bed.z);g.rotation.y=bed.yaw;m.body.position.y=.04;}
  else if(spatial.buildings.some(b=>b.stage>=2&&insideHut(b,p)))g.position.y+=.24;
 });if(kitchenModel&&spatial.kitchen)updateKitchenModel(kitchenModel,spatial.kitchen,world.food,world.villagers.some(v=>{const a=spatial.agents.get(v.id)!;return kitchenAction(spatial.kitchen,v,a,a.position.x!==a.previous.x||a.position.z!==a.previous.z)==='cooking';}),elapsed);fire.scale.y=1+Math.sin(elapsed*10)*.1;}if(following){const m=avatars.find(a=>a.root.userData.villagerId===selectedId);if(m){const shift=m.root.position.clone().add(new THREE.Vector3(0,.8,0)).sub(controls.target);shift.multiplyScalar(Math.min(1,delta*5));controls.target.add(shift);camera.position.add(shift);}}controls.update();const half=WORLD_SIZE/2;const dx=Math.max(-half,Math.min(half,controls.target.x))-controls.target.x;const dz=Math.max(-half,Math.min(half,controls.target.z))-controls.target.z;if(dx||dz){controls.target.x+=dx;controls.target.z+=dz;camera.position.x+=dx;camera.position.z+=dz;}renderer.render(scene,camera);});
