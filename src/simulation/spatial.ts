@@ -5,10 +5,11 @@ import {createResourceNodes,type ResourceNode,type HarvestResource} from './reso
 import {placeHut,needsConstruction,sleepBonus,planBuild,executeBuild,type Building,type Rotation} from './construction.ts';
 import {buildingGrid,reserveBed,releaseBed} from './interiors.ts';
 import {createKitchen,reserveSeat,releaseSeat,planFoodWork,executeFoodWork,type Kitchen} from './kitchen.ts';
+import {createWorkshop,hasTool,readyTool,collectTool,planCraft,executeCraft,type Workshop} from './workshop.ts';
 export interface AgentTravel { position:Point; previous:Point; destination:Point; route:Point[]|null; nextIndex:number; blocked:boolean; executing:boolean }
-export interface SpatialWorld { grid:Grid; agents:Map<string,AgentTravel>; slots:Map<string,number>; nodes:ResourceNode[]; depot:Depot; hauling:Map<string,HaulState>; buildings:Building[]; beds:Map<string,string>; kitchen:Kitchen|null }
+export interface SpatialWorld { grid:Grid; agents:Map<string,AgentTravel>; slots:Map<string,number>; nodes:ResourceNode[]; depot:Depot; hauling:Map<string,HaulState>; buildings:Building[]; beds:Map<string,string>; kitchen:Kitchen|null; workshop:Workshop|null }
 const directions:Point[]=[{x:1,z:0},{x:1,z:1},{x:0,z:1},{x:-1,z:1},{x:-1,z:0},{x:-1,z:-1},{x:0,z:-1},{x:1,z:-1}];
-const radii:Record<Job,number>={recolector:8,cazador:7,constructor:5,cocinero:4,guardia:6,'sin asignar':3,leñador:8,cantero:8};
+const radii:Record<Job,number>={recolector:8,cazador:7,constructor:5,cocinero:4,guardia:6,'sin asignar':3,leñador:8,cantero:8,artesano:4};
 const same=(a:Point,b:Point)=>a.x===b.x&&a.z===b.z;
 export function destinationFor(activity:Activity,job:Job,slot:number):Point {
  const d=directions[slot%directions.length]!;
@@ -23,7 +24,13 @@ export function createSpatialWorld(world:World,base:Grid=createWorldGrid(),nodes
   slots.set(v.id,i);const position=destinationFor('descansar',v.job,i);
   agents.set(v.id,{position,previous:{...position},destination:{...position},route:null,nextIndex:0,blocked:false,executing:false});
  });
- return {grid,agents,slots,nodes,depot,hauling:new Map(),buildings,beds:new Map(),kitchen:null};
+ return {grid,agents,slots,nodes,depot,hauling:new Map(),buildings,beds:new Map(),kitchen:null,workshop:null};
+}
+export function enableWorkshop(spatial:SpatialWorld):boolean {
+ if(spatial.workshop)return false;
+ const w=createWorkshop();
+ if(!findPath(spatial.grid,spatial.depot.position,w.position)||same(w.position,spatial.depot.position)||spatial.buildings.some(b=>b.footprint.some(p=>same(p,w.position))||same(b.access,w.position))||spatial.kitchen&&[spatial.kitchen.hearth,...spatial.kitchen.seats].some(p=>same(p,w.position)))return false;
+ spatial.workshop=w;return true;
 }
 export function enableKitchen(spatial:SpatialWorld):boolean {
  if(spatial.kitchen)return false;
@@ -34,6 +41,7 @@ export function enableKitchen(spatial:SpatialWorld):boolean {
 export function placeSpatialHut(spatial:SpatialWorld,id:string,center:Point,rotation:Rotation):Building|null {
  const protectedCells=[spatial.depot.position,...[...spatial.agents.values()].flatMap(a=>[a.position,a.previous])];
  for(const slot of spatial.slots.values())for(const activity of ['comer','dormir','descansar','esperar alimento'] as const)protectedCells.push(destinationFor(activity,'sin asignar',slot));
+ if(spatial.workshop)protectedCells.push(spatial.workshop.position);
  if(spatial.kitchen)protectedCells.push(spatial.kitchen.hearth,...spatial.kitchen.seats);
  const candidate=placeHut([...spatial.buildings],spatial.grid,id,center,rotation,protectedCells);
  if(!candidate)return null;
@@ -51,17 +59,22 @@ function arrive(world:World,spatial:SpatialWorld,v:Villager):boolean {
  if(v.activity!=='dormir')releaseBed(spatial.beds,v.id);
  const resource=harvestJob(v.job);
  let state=spatial.hauling.get(v.id);
- if(resource && v.activity==='trabajar'){
+ const workshop=spatial.workshop;
+ const collection=workshop&&v.activity==='trabajar'?readyTool(workshop,v.id,v.job):undefined;
+ if(resource && v.activity==='trabajar'&&!collection){
   if(!state){state=createHaulState();spatial.hauling.set(v.id,state);}
   const agent={id:v.id,position:a.position,inventory:v.inventory};
-  const amount=tickHaul(state,agent,spatial.grid,spatial.nodes,spatial.depot,resource);
+  const amount=tickHaul(state,agent,spatial.grid,spatial.nodes,spatial.depot,resource,4,hasTool(workshop,v.id,resource==='madera'?'hacha':'pico')?2:1);
   a.position=agent.position;a.route=null;a.nextIndex=0;
   a.destination=state.destination??state.target?.approach??a.position;
   a.blocked=state.phase==='blocked'||state.phase==='storage-full';a.executing=amount>0;
   return a.executing;
  }
  if(state && state.phase!=='idle'){interruptHaul(state,v.id,spatial.nodes);a.route=null;}
- const building=v.job==='constructor'&&v.activity==='trabajar'?spatial.buildings.find(needsConstruction):undefined;
+ const order=workshop&&v.job==='artesano'&&v.activity==='trabajar'?workshop.orders.find(o=>o.status==='pending'):undefined;
+ const craft=order&&workshop?planCraft(workshop,order,v.inventory,spatial.depot):null;
+ if(v.job==='artesano'&&v.activity==='trabajar'&&(!order||!craft)){a.blocked=true;a.route=null;return false;}
+ const building=!collection&&v.job==='constructor'&&v.activity==='trabajar'?spatial.buildings.find(needsConstruction):undefined;
  const action=building?planBuild(building,v.inventory,spatial.depot):null;
  if(action?.kind==='wait'){a.blocked=true;a.route=null;return false;}
  const bed=v.activity==='dormir'?reserveBed(spatial.buildings,spatial.beds,spatial.grid,v.id,a.position,[...spatial.agents.entries()].filter(([id])=>id!==v.id).map(([,other])=>other.position)):null;
@@ -70,13 +83,13 @@ function arrive(world:World,spatial:SpatialWorld,v:Villager):boolean {
  const foodAction=foodWorker?planFoodWork(kitchen!,v,source,spatial.depot,world.food):null;
  const seat=kitchen&&v.activity==='comer'?reserveSeat(kitchen,spatial.grid,v.id,a.position,[...spatial.agents.entries()].filter(([id])=>id!==v.id).map(([,other])=>other.position)):null;
  if((foodWorker&&!foodAction)||(kitchen&&v.activity==='comer'&&!seat)){a.blocked=true;a.route=null;return false;}
- const goal=seat??foodAction?.goal??(bed?bed.center:action?action.goal:destinationFor(v.activity,v.job,slot));
+ const goal=collection&&workshop?workshop.position:craft?.goal??seat??foodAction?.goal??(bed?bed.center:action?action.goal:destinationFor(v.activity,v.job,slot));
  if(!same(a.destination,goal)||a.route===null||!spatial.grid.walkable(a.route[a.nextIndex]??goal)){
   a.destination=goal;a.route=findPath(spatial.grid,a.position,goal);a.nextIndex=1;
  }
  a.blocked=a.route===null;
  if(a.blocked)return false;
- if(same(a.position,goal)){a.executing=foodAction&&kitchen?executeFoodWork(kitchen,world,v,source,spatial.depot,a.position,foodAction):building&&action?executeBuild(building,v.inventory,spatial.depot,a.position,action):true;if(bed&&a.executing)v.energy=Math.min(100,v.energy+sleepBonus(bed));return a.executing;}
+ if(same(a.position,goal)){a.executing=collection&&workshop?collectTool(workshop,v.id,v.job,a.position):craft&&order&&workshop?executeCraft(workshop,order,v.inventory,spatial.depot,a.position,craft):foodAction&&kitchen?executeFoodWork(kitchen,world,v,source,spatial.depot,a.position,foodAction):building&&action?executeBuild(building,v.inventory,spatial.depot,a.position,action,hasTool(workshop,v.id,'martillo')?2:1):true;if(bed&&a.executing)v.energy=Math.min(100,v.energy+sleepBonus(bed));return a.executing;}
  const travel=advanceRoute(a.position,a.route!,a.nextIndex,1);
  a.position=travel.position;a.nextIndex=travel.nextIndex;
  // Execute only on a later tick, after movement has reached the destination.
