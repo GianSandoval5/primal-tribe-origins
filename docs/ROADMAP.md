@@ -6,7 +6,7 @@ Hitos lógicos, no números obligatorios de PR. Actualizar estados y evidencia d
 | 02 | GDD, roadmap, persistencia y política de PR/CI | PR #2 integrado; revisión estática |
 | 03 | Lockfile, revisión de deuda inicial, motor modular y pruebas | Parcial: PR #3, núcleo validado; lockfile y build web pendientes |
 | 04 | Terreno/biomas, cámara, selección, HUD y controles táctiles | Parcial: PR #4 y #5 integrados; validación gráfica y selección pendientes |
-| 05 | Modelos humanos, animación, navegación, obstáculos y destinos | Parcial: PR #6 identidad y órdenes; modelos y navegación pendientes |
+| 05 | Modelos humanos, animación, navegación, obstáculos y destinos | Parcial: PR #6 integrado; PR #7 modelos y selección en borrador; navegación pendiente |
 | 06 | IA de necesidades, órdenes, colas, reservas y reanudación | Pendiente |
 | 07 | Recolección, inventario, transporte y almacén | Pendiente |
 | 08 | Planos, recursos y construcción visible por etapas | Pendiente |
@@ -41,3 +41,9 @@ Hitos lógicos, no números obligatorios de PR. Actualizar estados y evidencia d
 - 26/26 pruebas locales en Node 22.16.0; cobertura 100% líneas, ramas y funciones de identity.ts, orders.ts, world.ts y terrain.ts. TypeScript 5.8.3 estricto de módulos puros aprobado.
 - Ocho fundadores con sexo, edad, apariencia, IDs de parentesco y pareja inicialmente vacíos. Órdenes por IDs individuales y grupales atómicas, rechazo de menores para trabajo adulto y preservación de actividad temporal. No implementa todavía envejecimiento, familias ni selección gráfica; UI aún utiliza asignación directa.
 - Blobs contrastados con archivos locales probados. Sin Actions; npm sigue inaccesible (EAI_AGAIN), lockfile, build web y validación gráfica pendientes.
+
+## Evidencia PR #7
+- 31/31 pruebas locales (Node 22.16.0), 100% líneas, ramas y funciones de los módulos puros evaluados: pose, identity, orders, world y terrain. TypeScript 5.8.3 estricto de estos módulos aprobado con allowImportingTsExtensions.
+- Blobs probados y contrastados: pose.ts 3e564c5e707099eed62adda36e8eb790fe517652; pose.test.ts 6f3983266aa85a9115e760db869466d83a1df4f1.
+- Modelos humanos procedurales articulados, selección por raycast/lista, ficha, cámara de seguimiento y animaciones iniciales. Los destinos son puntos ilustrativos; todavía no hay navegación, consumo condicionado a llegada ni edificios funcionales.
+- PR en borrador: revisión estática de integración; TypeScript completo, Vite y prueba visual pendientes (npm registry EAI_AGAIN). Sin Actions; no marcar hito completo ni integrar antes de validación.
