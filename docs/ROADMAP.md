@@ -8,7 +8,7 @@ Hitos lógicos, no números obligatorios de PR. Actualizar estados y evidencia d
 | 04 | Terreno/biomas, cámara, selección, HUD y controles táctiles | Parcial: PR #4 y #5 integrados; validación gráfica y selección pendientes |
 | 05 | Modelos humanos, animación, navegación, obstáculos y destinos | Parcial: PR #6 integrado; PR #7 integrado por el propietario; PR #8 núcleo A* y #9 simulación espacial integrados; PR #10 integrado; conexión gráfica pendiente de validación visual |
 | 06 | IA de necesidades, órdenes, colas, reservas y reanudación | Parcial: PR #9 efectos condicionados a llegada; colas y reservas pendientes |
-| 07 | Recolección, inventario, transporte y almacén | Parcial: PR #11 inventarios y #12 nodos integrados; PR #13 ciclo de transporte probado; integración con simulación espacial y render pendiente |
+| 07 | Recolección, inventario, transporte y almacén | Parcial: PR #11 inventarios, #12 nodos y #13 transporte integrados; PR #14 economía conectada a simulación espacial; almacén gráfico y HUD pendientes |
 | 08 | Planos, recursos y construcción visible por etapas | Pendiente |
 | 09 | Interiores, techos, puertas, cupos y uso animado | Pendiente |
 | 10 | Mejoras físicas, mantenimiento, cocina y descanso | Pendiente |
@@ -77,3 +77,8 @@ Hitos lógicos, no números obligatorios de PR. Actualizar estados y evidencia d
 - Máquina de estados de recolección y transporte: ruta hacia recurso, reserva, extracción al llegar, traslado al depósito y entrega limitada por capacidad. Interrupción libera reserva y conserva carga; puede reanudar desde nueva posición. Materiales conservados aun con depósito lleno o destino inaccesible. Parámetros provisionales: 4 unidades por viaje y depósito de 240 unidades.
 - Node 22.16.0: 6/6 pruebas específicas de haul.test.ts; haul.ts 100% líneas/funciones y 87.69% ramas. TypeScript 5.8.3 estricto del módulo y dependencias aprobado. Archivos de dependencia contrastados con blobs de main; nuevos blobs probados: haul.ts 356bea5ab45ecb12827254dee1d13ecad8d0324f y haul.test.ts e24c1251d60004be3ffd05a2e55c8c2a649d3cf6.
 - Sin Actions. No se ejecutó la suite acumulada completa ni el build web. El ciclo es un módulo probado, todavía no conectado al tick de los habitantes ni a las animaciones. El depósito lógico no es todavía un edificio físico.
+
+## Evidencia PR #14
+- Oficios leñador y cantero seleccionables mediante la lista de profesiones existente; extracción, transporte y entrega al depósito lógico integrados al tick espacial. Hambre, sueño y cambios de oficio interrumpen el trabajo y liberan reservas sin perder carga; la marcha usa las posiciones del motor. Los oficios anteriores mantienen su comportamiento; comida todavía usa la economía provisional anterior.
+- 73/73 pruebas locales (Node 22.16.0), cobertura 100% líneas/funciones y 97.81% ramas en reporte agregado (incluye tests); spatial.ts 100% líneas/funciones y 95.24% ramas. TypeScript 5.8.3 estricto de módulos puros aprobado. Blobs contrastados: world.ts 605234d2bf158aa048113b4180058640bcf1abac, spatial.ts afc1cf9d5f35e2447c4d61dccbab1448b10095b8, economy.test.ts 85f77750913fb4fdc74c90794fae3008d91ef474.
+- Depósito provisional de 240 unidades en (0,8); viajes de 4 unidades. No hay edificio, HUD de materiales, representación de cargas o agotamiento visual de recursos todavía. Al cambiar a un oficio no recolector, se conserva la carga hasta volver a un oficio de materiales. Sin Actions; build web y validación visual pendientes.
