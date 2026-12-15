@@ -6,7 +6,7 @@ Hitos lógicos, no números obligatorios de PR. Actualizar estados y evidencia d
 | 02 | GDD, roadmap, persistencia y política de PR/CI | PR #2 integrado; revisión estática |
 | 03 | Lockfile, revisión de deuda inicial, motor modular y pruebas | Parcial: PR #3, núcleo validado; lockfile y build web pendientes |
 | 04 | Terreno/biomas, cámara, selección, HUD y controles táctiles | Parcial: PR #4 y #5 integrados; validación gráfica y selección pendientes |
-| 05 | Modelos humanos, animación, navegación, obstáculos y destinos | Parcial: PR #6 integrado; PR #7 modelos y selección en borrador; navegación pendiente |
+| 05 | Modelos humanos, animación, navegación, obstáculos y destinos | Parcial: PR #6 integrado; PR #7 integrado por el propietario; PR #8 núcleo A* validado; integración y validación gráfica pendientes |
 | 06 | IA de necesidades, órdenes, colas, reservas y reanudación | Pendiente |
 | 07 | Recolección, inventario, transporte y almacén | Pendiente |
 | 08 | Planos, recursos y construcción visible por etapas | Pendiente |
@@ -47,3 +47,9 @@ Hitos lógicos, no números obligatorios de PR. Actualizar estados y evidencia d
 - Blobs probados y contrastados: pose.ts 3e564c5e707099eed62adda36e8eb790fe517652; pose.test.ts 6f3983266aa85a9115e760db869466d83a1df4f1.
 - Modelos humanos procedurales articulados, selección por raycast/lista, ficha, cámara de seguimiento y animaciones iniciales. Los destinos son puntos ilustrativos; todavía no hay navegación, consumo condicionado a llegada ni edificios funcionales.
 - PR en borrador: revisión estática de integración; TypeScript completo, Vite y prueba visual pendientes (npm registry EAI_AGAIN). Sin Actions; no marcar hito completo ni integrar antes de validación.
+
+## Evidencia PR #8
+- PR #7 confirmado integrado por el propietario; no equivale a validación visual.
+- A* determinista de cuatro vecinos, cuadrícula transitable, obstáculos naturales, margen del río y límites; seguimiento de puntos con presupuesto de distancia, sin sobrepasar el destino. No hay puentes ni obstáculos dinámicos todavía.
+- Node 22.16.0: 38/38 pruebas locales, navegación 100% líneas/funciones y 97.87% ramas; TypeScript 5.8.3 estricto de módulos puros aprobado. Blobs probados: navigation.ts 2943521c4e196c1df8cec9fb6624ad526be14718 y navigation.test.ts 4f9e52582100b9b11d66e0d10b3328cda74d72a1.
+- Sin Actions; registro npm aún inaccesible (EAI_AGAIN). Núcleo independiente del renderer; conexión a habitantes y ejecución de tareas al llegar son siguientes pasos.
