@@ -6,7 +6,7 @@ Hitos lógicos, no números obligatorios de PR. Actualizar estados y evidencia d
 | 02 | GDD, roadmap, persistencia y política de PR/CI | PR #2 integrado; revisión estática |
 | 03 | Lockfile, revisión de deuda inicial, motor modular y pruebas | Parcial: PR #3, núcleo validado; lockfile y build web pendientes |
 | 04 | Terreno/biomas, cámara, selección, HUD y controles táctiles | Parcial: PR #4 y #5 integrados; validación gráfica y selección pendientes |
-| 05 | Modelos humanos, animación, navegación, obstáculos y destinos | Parcial: PR #6 integrado; PR #7 integrado por el propietario; PR #8 núcleo A* validado; integración y validación gráfica pendientes |
+| 05 | Modelos humanos, animación, navegación, obstáculos y destinos | Parcial: PR #6 integrado; PR #7 integrado por el propietario; PR #8 núcleo A* y #9 simulación espacial integrados; PR #10 conexión gráfica pendiente de validación |
 | 06 | IA de necesidades, órdenes, colas, reservas y reanudación | Parcial: PR #9 efectos condicionados a llegada; colas y reservas pendientes |
 | 07 | Recolección, inventario, transporte y almacén | Pendiente |
 | 08 | Planos, recursos y construcción visible por etapas | Pendiente |
@@ -58,3 +58,7 @@ Hitos lógicos, no números obligatorios de PR. Actualizar estados y evidencia d
 - Simulación espacial separada del renderer: posiciones por ID, destinos provisionales individuales, A* y avance de una celda por tick. Bloqueo de fogata central. No consumir ni trabajar durante desplazamiento; conservar profesión y recalcular al cambiar de objetivo. Interpolación visual disponible; renderer todavía no conectado.
 - 45/45 pruebas locales en Node 22.16.0 con cobertura: spatial.ts 100% líneas/funciones y 96.15% ramas. TypeScript 5.8.3 estricto de módulos puros aprobado. Blobs contrastados con archivos probados: world.ts 048cb2b42a1f09d746cb917293f1e939e71d92c0, spatial.ts 47b9f8c767938759d9985a0597b4f90efecbe74e, spatial.test.ts 1835b582326c79b6d8b7c50fe7a5f5fe7b6940bd.
 - Sin Actions. Todavía no hay edificios funcionales, reservas, colisiones entre habitantes ni persistencia espacial. Destinos fijos de prototipo para los ocho fundadores.
+
+## Evidencia PR #10
+- Conexión del renderer a posiciones por ID y tick espacial; interpolación entre celdas consecutivas, orientación y animación de marcha; HUD distingue desplazamiento, ejecución y ruta bloqueada. Se elimina movimiento circular ilustrativo.
+- Revisión estática del cambio; las 45 pruebas del núcleo corresponden al PR #9, no validan el renderer. npm install --offline devuelve ENOTCACHED y npm view three@0.173.0 devuelve EAI_AGAIN en esta sesión. Build y prueba visual pendientes; no ejecutar Actions ni marcar como validado.
