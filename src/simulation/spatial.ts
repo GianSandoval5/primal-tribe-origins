@@ -7,10 +7,11 @@ import {buildingGrid,reserveBed,releaseBed} from './interiors.ts';
 import {createKitchen,reserveSeat,releaseSeat,planFoodWork,executeFoodWork,type Kitchen} from './kitchen.ts';
 import {createWorkshop,hasTool,readyTool,collectTool,planCraft,executeCraft,type Workshop} from './workshop.ts';
 import {createArcheryRange,canTrain,reserveLane,releaseLane,trainingGoal,executeTraining,type ArcheryRange,type ArcheryAction} from './archery.ts';
-export interface AgentTravel { position:Point; previous:Point; destination:Point; route:Point[]|null; nextIndex:number; blocked:boolean; executing:boolean; crafting?:boolean; archeryAction?:ArcheryAction|null }
-export interface SpatialWorld { grid:Grid; agents:Map<string,AgentTravel>; slots:Map<string,number>; nodes:ResourceNode[]; depot:Depot; hauling:Map<string,HaulState>; buildings:Building[]; beds:Map<string,string>; kitchen:Kitchen|null; workshop:Workshop|null; archery:ArcheryRange|null }
+import {createMaceField,canPracticeMace,reserveStation,releaseStation,maceGoal,executeMace,type MaceField,type MaceAction} from './mace.ts';
+export interface AgentTravel { position:Point; previous:Point; destination:Point; route:Point[]|null; nextIndex:number; blocked:boolean; executing:boolean; crafting?:boolean; archeryAction?:ArcheryAction|null; maceAction?:MaceAction|null }
+export interface SpatialWorld { grid:Grid; agents:Map<string,AgentTravel>; slots:Map<string,number>; nodes:ResourceNode[]; depot:Depot; hauling:Map<string,HaulState>; buildings:Building[]; beds:Map<string,string>; kitchen:Kitchen|null; workshop:Workshop|null; archery:ArcheryRange|null; mace:MaceField|null }
 const directions:Point[]=[{x:1,z:0},{x:1,z:1},{x:0,z:1},{x:-1,z:1},{x:-1,z:0},{x:-1,z:-1},{x:0,z:-1},{x:1,z:-1}];
-const radii:Record<Job,number>={recolector:8,cazador:7,constructor:5,cocinero:4,guardia:6,'sin asignar':3,leñador:8,cantero:8,artesano:4,arquero:8};
+const radii:Record<Job,number>={recolector:8,cazador:7,constructor:5,cocinero:4,guardia:6,'sin asignar':3,leñador:8,cantero:8,artesano:4,arquero:8,'guerrero de mazo':8};
 const same=(a:Point,b:Point)=>a.x===b.x&&a.z===b.z;
 export function destinationFor(activity:Activity,job:Job,slot:number):Point {
  const d=directions[slot%directions.length]!;
@@ -25,7 +26,17 @@ export function createSpatialWorld(world:World,base:Grid=createWorldGrid(),nodes
   slots.set(v.id,i);const position=destinationFor('descansar',v.job,i);
   agents.set(v.id,{position,previous:{...position},destination:{...position},route:null,nextIndex:0,blocked:false,executing:false});
  });
- return {grid,agents,slots,nodes,depot,hauling:new Map(),buildings,beds:new Map(),kitchen:null,workshop:null,archery:null};
+ return {grid,agents,slots,nodes,depot,hauling:new Map(),buildings,beds:new Map(),kitchen:null,workshop:null,archery:null,mace:null};
+}
+export function enableMace(spatial:SpatialWorld):boolean {
+ if(spatial.mace)return false;
+ const field=createMaceField();
+ const protectedCells=[spatial.depot.position,...spatial.buildings.flatMap(b=>[...b.footprint,b.access])];
+ if(spatial.kitchen)protectedCells.push(spatial.kitchen.hearth,...spatial.kitchen.seats);
+ if(spatial.workshop)protectedCells.push(spatial.workshop.position);
+ if(spatial.archery)protectedCells.push(...spatial.archery.lanes.flatMap(l=>[l.stand,l.target]));
+ for(const s of field.stations){if([s.stand,s.dummy].some(p=>protectedCells.some(q=>same(p,q)))||!findPath(spatial.grid,spatial.depot.position,s.stand)||!findPath(spatial.grid,s.stand,s.dummy))return false;}
+ spatial.mace=field;return true;
 }
 export function enableArchery(spatial:SpatialWorld):boolean {
  if(spatial.archery)return false;
@@ -53,6 +64,7 @@ export function placeSpatialHut(spatial:SpatialWorld,id:string,center:Point,rota
  for(const slot of spatial.slots.values())for(const activity of ['comer','dormir','descansar','esperar alimento'] as const)protectedCells.push(destinationFor(activity,'sin asignar',slot));
  if(spatial.workshop)protectedCells.push(spatial.workshop.position);
  if(spatial.archery)protectedCells.push(...spatial.archery.lanes.flatMap(l=>[l.stand,l.target]));
+ if(spatial.mace)protectedCells.push(...spatial.mace.stations.flatMap(s=>[s.stand,s.dummy]));
  if(spatial.kitchen)protectedCells.push(spatial.kitchen.hearth,...spatial.kitchen.seats);
  const candidate=placeHut([...spatial.buildings],spatial.grid,id,center,rotation,protectedCells);
  if(!candidate)return null;
@@ -64,7 +76,8 @@ function harvestJob(job:Job):HarvestResource|null {return job==='leñador'?'made
 function arrive(world:World,spatial:SpatialWorld,v:Villager):boolean {
  const a=spatial.agents.get(v.id),slot=spatial.slots.get(v.id);
  if(!a||slot===undefined)return false;
- a.previous={...a.position};a.executing=false;a.crafting=false;a.archeryAction=null;
+ a.previous={...a.position};a.executing=false;a.crafting=false;a.archeryAction=null;a.maceAction=null;
+ if(spatial.mace&&!canPracticeMace(v))releaseStation(spatial.mace,v.id);
  if(spatial.archery&&!canTrain(v))releaseLane(spatial.archery,v.id);
  const kitchen=spatial.kitchen;
  if(kitchen&&v.activity!=='comer')releaseSeat(kitchen,v.id);
@@ -98,13 +111,16 @@ function arrive(world:World,spatial:SpatialWorld,v:Villager):boolean {
  const range=spatial.archery;
  const lane=range&&canTrain(v)?reserveLane(range,spatial.grid,v,a.position):null;
  if(v.job==='arquero'&&v.activity==='trabajar'&&!lane){a.blocked=true;a.route=null;return false;}
- const goal=lane?trainingGoal(lane):collection&&workshop?workshop.position:craft?.goal??seat??foodAction?.goal??(bed?bed.center:action?action.goal:destinationFor(v.activity,v.job,slot));
+ const field=spatial.mace;
+ const station=field&&canPracticeMace(v)?reserveStation(field,spatial.grid,v,a.position):null;
+ if(v.job==='guerrero de mazo'&&v.activity==='trabajar'&&!station){a.blocked=true;a.route=null;return false;}
+ const goal=station?maceGoal(station):lane?trainingGoal(lane):collection&&workshop?workshop.position:craft?.goal??seat??foodAction?.goal??(bed?bed.center:action?action.goal:destinationFor(v.activity,v.job,slot));
  if(!same(a.destination,goal)||a.route===null||!spatial.grid.walkable(a.route[a.nextIndex]??goal)){
   a.destination=goal;a.route=findPath(spatial.grid,a.position,goal);a.nextIndex=1;
  }
  a.blocked=a.route===null;
  if(a.blocked)return false;
- if(same(a.position,goal)){a.archeryAction=range&&lane?executeTraining(range,lane,v,a.position):null;a.executing=lane?a.archeryAction!==null:collection&&workshop?collectTool(workshop,v.id,v.job,a.position):craft&&order&&workshop?executeCraft(workshop,order,v.inventory,spatial.depot,a.position,craft):foodAction&&kitchen?executeFoodWork(kitchen,world,v,source,spatial.depot,a.position,foodAction):building&&action?executeBuild(building,v.inventory,spatial.depot,a.position,action,hasTool(workshop,v.id,'martillo')?2:1):true;a.crafting=a.executing&&craft?.kind==='craft';if(bed&&a.executing)v.energy=Math.min(100,v.energy+sleepBonus(bed));return a.executing;}
+ if(same(a.position,goal)){a.archeryAction=range&&lane?executeTraining(range,lane,v,a.position):null;a.maceAction=field&&station?executeMace(field,station,v,a.position):null;a.executing=station?a.maceAction!==null:lane?a.archeryAction!==null:collection&&workshop?collectTool(workshop,v.id,v.job,a.position):craft&&order&&workshop?executeCraft(workshop,order,v.inventory,spatial.depot,a.position,craft):foodAction&&kitchen?executeFoodWork(kitchen,world,v,source,spatial.depot,a.position,foodAction):building&&action?executeBuild(building,v.inventory,spatial.depot,a.position,action,hasTool(workshop,v.id,'martillo')?2:1):true;a.crafting=a.executing&&craft?.kind==='craft';if(bed&&a.executing)v.energy=Math.min(100,v.energy+sleepBonus(bed));return a.executing;}
  const travel=advanceRoute(a.position,a.route!,a.nextIndex,1);
  a.position=travel.position;a.nextIndex=travel.nextIndex;
  // Execute only on a later tick, after movement has reached the destination.
@@ -114,6 +130,7 @@ export function stepSpatial(world:World,spatial:SpatialWorld):void {
  for(const [id,owner] of spatial.beds)if(!world.villagers.some(v=>v.id===owner))spatial.beds.delete(id);
  if(spatial.kitchen)for(const [seat,owner] of spatial.kitchen.reservations)if(!world.villagers.some(v=>v.id===owner))spatial.kitchen.reservations.delete(seat);
  if(spatial.archery)for(const lane of spatial.archery.lanes)if(lane.owner!==null&&!world.villagers.some(v=>v.id===lane.owner))lane.owner=null;
+ if(spatial.mace)for(const s of spatial.mace.stations)if(s.owner!==null&&!world.villagers.some(v=>v.id===s.owner))s.owner=null;
  step(world,v=>arrive(world,spatial,v),spatial.kitchen!==null);
 }
 export function displayPosition(a:AgentTravel,fraction:number):Point {
