@@ -12,28 +12,28 @@ export function createWorld(): World {
  return {tick:0,food:60,villagers:names.map((name,i)=>({id:'v'+i,name,...founderIdentity(i),job:jobs[i%jobs.length]!,activity:'descansar',hunger:0,energy:100,work:0,inventory:createInventory(12)}))};
 }
 // Work assignment is persistent; the activity is only the current action.
-export function decideActivity(v: Readonly<Villager>, food: number): Activity {
+export function decideActivity(v: Readonly<Villager>, food: number, kitchen=false): Activity {
  if(food>0 && (v.hunger>=90 || (v.activity==='comer' && v.hunger>30))) return 'comer';
  if(v.energy<=20 || (v.activity==='dormir' && v.energy<100)) return 'dormir';
  if(food>0 && v.hunger>=65) return 'comer';
- if(v.hunger>=65 && !producesFood(v.job)) return 'esperar alimento';
+ if(v.hunger>=65 && !producesFood(v.job) && !(kitchen && v.job==='cocinero')) return 'esperar alimento';
  return v.job==='sin asignar'?'descansar':'trabajar';
 }
 export type ArrivalGate = (v: Villager) => boolean;
-function performActivity(world: World, v: Villager, gate?: ArrivalGate): void {
- v.activity=decideActivity(v,world.food);
+function performActivity(world: World, v: Villager, gate?: ArrivalGate, kitchen=false): void {
+ v.activity=decideActivity(v,world.food,kitchen);
  if(gate && !gate(v)){v.hunger=clamp(v.hunger+1);return;}
  switch(v.activity){
   case 'comer': world.food--;v.hunger=clamp(v.hunger-35);break;
   case 'dormir': v.energy=clamp(v.energy+12);v.hunger=clamp(v.hunger+1);break;
-  case 'trabajar': v.hunger=clamp(v.hunger+2);v.energy=clamp(v.energy-3);v.work++;if(producesFood(v.job))world.food++;break;
+  case 'trabajar': v.hunger=clamp(v.hunger+2);v.energy=clamp(v.energy-3);v.work++;if(!kitchen&&producesFood(v.job))world.food++;break;
   case 'descansar': case 'esperar alimento': v.hunger=clamp(v.hunger+2);v.energy=clamp(v.energy+2);break;
  }
 }
-export function step(world: World, gate?: ArrivalGate): void {
+export function step(world: World, gate?: ArrivalGate, kitchen=false): void {
  // Rotate the first actor so scarce food is not always allocated in founder order.
  const count=world.villagers.length;
  const start=count===0?0:world.tick%count;
  world.tick++;
- for(let i=0;i<count;i++) performActivity(world,world.villagers[(start+i)%count]!,gate);
+ for(let i=0;i<count;i++) performActivity(world,world.villagers[(start+i)%count]!,gate,kitchen);
 }
