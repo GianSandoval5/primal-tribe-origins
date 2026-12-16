@@ -61,6 +61,9 @@ import {exportBackup} from './persistence/backup.ts';
 import {importBackup,MAX_BACKUP_BYTES} from './persistence/import.ts';
 import {readCloudConfig,accountError} from './cloud/config.ts';
 import {mountTechnologyPanel} from './render/technology-panel.ts';
+import {enableCopper} from './simulation/spatial.ts';
+import {hasTechnology} from './simulation/technology.ts';
+import {createCopperModel,updateCopperModel} from './render/copper.ts';
 import {mountCouncilPanel} from './render/council-panel.ts';
 import {leadershipProfile,leadershipInterval} from './simulation/leadership.ts';
 import {patrolSites} from './simulation/patrol-spatial.ts';
@@ -114,6 +117,7 @@ function activityLabel(v:Villager):string {
  const a=spatial.agents.get(v.id);
  if(!a)return 'Sin destino';
  if(v.ageYears<3)return 'Descansando en la cuna';
+ if((v.job==='minero'||v.job==='fundidor')&&v.activity==='trabajar')return a.blocked?'Metalurgia: esperando insumos, ruta o espacio':a.executing?(v.job==='minero'?'Extrayendo o entregando mineral':'Fundiendo o transportando cobre'):'Transportando o buscando insumos';
  if(v.job==='pescador'&&v.activity==='trabajar')return a.blocked?'Esperando pesca o espacio':a.fishingAction==='catch'?'Pescando':a.fishingAction==='store'?'Entregando peces':quantity(v.inventory,'peces')>0?'Llevando peces al depósito':'Caminando a la ribera';
  if(a.infantCare==='feeding')return 'Alimentando al bebé';
  if(a.infantCare==='walking')return 'En camino al hogar para cuidar al bebé';
@@ -402,7 +406,7 @@ function createAvatar(v:Villager){
  }
  const p=spatial.agents.get(v.id)!.position;
  model.root.position.set(p.x,terrainHeight(p.x,p.z),p.z);
- const cargo=new THREE.Group();model.body.add(cargo);const woodCargo=mesh(new THREE.BoxGeometry(.42,.22,.42),0x906139,0,1,-.33,cargo);const stoneCargo=mesh(new THREE.DodecahedronGeometry(.22),0x96928a,0,1,-.33,cargo);const meatCargo=mesh(new THREE.DodecahedronGeometry(.18),0xa47955,.23,1.1,-.38,cargo);
+ const cargo=new THREE.Group();model.body.add(cargo);const woodCargo=mesh(new THREE.BoxGeometry(.42,.22,.42),0x906139,0,1,-.33,cargo);const stoneCargo=mesh(new THREE.DodecahedronGeometry(.22),0x96928a,0,1,-.33,cargo);const metalCargo=mesh(new THREE.DodecahedronGeometry(.19),0x649a82,.22,1.15,-.38,cargo);const meatCargo=mesh(new THREE.DodecahedronGeometry(.18),0xa47955,.23,1.1,-.38,cargo);
  const fruitCargo=mesh(new THREE.IcosahedronGeometry(.16),0xc28d44,-.23,1.1,-.38,cargo);
  const waterCargo=mesh(new THREE.CylinderGeometry(.13,.16,.24,8),0x668b9b,0,1.32,-.38,cargo);
  cargo.visible=false;
@@ -423,7 +427,7 @@ function createAvatar(v:Villager){
  const staff=new THREE.Group();staff.position.set(0,-.52,.08);model.rightArm.add(staff);
  mesh(new THREE.CylinderGeometry(.035,.045,.86,7),0x896d4e,0,-.13,0,staff);staff.visible=false;
  enableModelShadows(model.root);
- return {...model,cargo,woodCargo,stoneCargo,meatCargo,fruitCargo,waterCargo,toolModels,craftHammer,bow,mace,chiefEmblem,helmet,buildMallet,staff,stage};
+ return {...model,cargo,woodCargo,stoneCargo,metalCargo,meatCargo,fruitCargo,waterCargo,toolModels,craftHammer,bow,mace,chiefEmblem,helmet,buildMallet,staff,stage};
 }
 const avatars=world.villagers.map(createAvatar);
 const people=document.querySelector<HTMLElement>('#people')!;
@@ -796,8 +800,12 @@ function syncLife(){
  if(historyCount!==(spatial.lifecycle?.deceased.size??0)){historyCount=spatial.lifecycle?.deceased.size??0;lifeHistory.replaceChildren(...[...(spatial.lifecycle?.deceased.values()??[])].slice(-10).reverse().map(record=>{const row=document.createElement('small');row.className='chief-term';row.textContent=record.person.name+' · '+record.person.ageYears+' años · Fallecimiento natural · Tiempo '+record.tick;return row;}));}
 }
 const refreshTechnology=mountTechnologyPanel(management,world,spatial.depot.inventory,()=>hud());
+const copperPanel=document.createElement('section');copperPanel.id='copper-panel';copperPanel.innerHTML='<h2>Metalurgia del cobre</h2><p>Asigna mineros para extraer mineral y fundidores para convertir 2 minerales y 1 madera en 1 cobre en tres acciones de trabajo.</p><button type="button" id="enable-copper">Instalar veta y horno</button><p id="copper-status" role="status"></p>';management.insertBefore(copperPanel,management.querySelector('#chief-panel'));
+const copperButton=copperPanel.querySelector<HTMLButtonElement>('#enable-copper')!,copperStatus=copperPanel.querySelector<HTMLElement>('#copper-status')!;let copperModel:ReturnType<typeof createCopperModel>|undefined;
+copperButton.onclick=()=>{if(!enableCopper(world,spatial)){copperStatus.textContent='No hay dos puntos libres y alcanzables en territorio propio.';return;}hud();};
+function syncCopper(){copperPanel.hidden=!hasTechnology(world,'metalurgia');const c=spatial.copper;copperButton.hidden=!!c;if(!c)return;if(!copperModel){copperModel=createCopperModel(c);scene.add(copperModel.root);enableModelShadows(copperModel.root);}updateCopperModel(copperModel,c);copperStatus.textContent='Veta: '+c.remaining+'/48 · Mineral en almacén: '+quantity(spatial.depot.inventory,'minerales')+' · Cobre: '+quantity(spatial.depot.inventory,'cobre')+' · Fundición: '+c.progress+'/3';}
 const refreshCouncil=mountCouncilPanel(management,world,spatial,chief,()=>hud());
-function hud(){refreshTechnology();refreshCouncil();syncFishing();syncPopulation();syncLife();syncGenealogy();const k=spatial.kitchen;kitchenStatus.textContent=k?'Porciones: '+world.food+'/'+k.capacity+' · Asientos reservados: '+k.reservations.size+'/'+k.seats.length:'Cocina no disponible';kitchenStock.textContent='Carne cruda: '+quantity(spatial.depot.inventory,'carne')+' · Fruta: '+quantity(spatial.depot.inventory,'fruta')+' · Peces: '+quantity(spatial.depot.inventory,'peces')+' · Reservas del río: '+(spatial.fishing?.sites.reduce((n,s)=>n+s.stock,0)??0);stats.textContent='Habitantes: '+world.villagers.length+' · Alimento: '+world.food+' · Tiempo: '+world.tick;world.villagers.forEach((v,i)=>{labels[i]!.select.disabled=v.ageYears<18;labels[i]!.select.value=v.job;labels[i]!.name.textContent=(chief.id===v.id?'Líder · ':'')+v.name+' · '+v.ageYears+' años';labels[i]!.status.textContent=activityLabel(v)+' · Hambre '+v.hunger+' · Energía '+v.energy+' · Trabajo '+v.work;});updateDetail();syncBuildings();syncWorkshop();syncArchery();syncMace();syncFauna();syncFarm();syncPen();syncChief();syncTerritory();}hud();
+function hud(){refreshTechnology();syncCopper();refreshCouncil();syncFishing();syncPopulation();syncLife();syncGenealogy();const k=spatial.kitchen;kitchenStatus.textContent=k?'Porciones: '+world.food+'/'+k.capacity+' · Asientos reservados: '+k.reservations.size+'/'+k.seats.length:'Cocina no disponible';kitchenStock.textContent='Carne cruda: '+quantity(spatial.depot.inventory,'carne')+' · Fruta: '+quantity(spatial.depot.inventory,'fruta')+' · Peces: '+quantity(spatial.depot.inventory,'peces')+' · Reservas del río: '+(spatial.fishing?.sites.reduce((n,s)=>n+s.stock,0)??0);stats.textContent='Habitantes: '+world.villagers.length+' · Alimento: '+world.food+' · Tiempo: '+world.tick;world.villagers.forEach((v,i)=>{labels[i]!.select.disabled=v.ageYears<18;labels[i]!.select.value=v.job;labels[i]!.name.textContent=(chief.id===v.id?'Líder · ':'')+v.name+' · '+v.ageYears+' años';labels[i]!.status.textContent=activityLabel(v)+' · Hambre '+v.hunger+' · Energía '+v.energy+' · Trabajo '+v.work;});updateDetail();syncBuildings();syncWorkshop();syncArchery();syncMace();syncFauna();syncFarm();syncPen();syncChief();syncTerritory();}hud();
 let last=performance.now(),acc=0,elapsed=0;
 renderer.setAnimationLoop(now=>{const delta=Math.min((now-last)/1000,.25);last=now;if(!paused){acc+=delta;elapsed+=delta;while(acc>=1){const before=spatial.territory?.history.length;stepSpatial(world,spatial,chief);reconcileChief(world,chief);if(before!==spatial.territory?.history.length)offeringMessage.textContent='Ceremonia completada. Nuevo territorio disponible.';acc-=1;hud();void maybeAutosave();}avatars.forEach((m,i)=>{
  const v=world.villagers[i]!,g=m.root,a=spatial.agents.get(v.id)!;
@@ -811,7 +819,7 @@ renderer.setAnimationLoop(now=>{const delta=Math.min((now-last)/1000,.25);last=n
  if(moving)g.rotation.y=Math.atan2(dx,dz);
  else if(a.executing&&v.activity==='comer')g.rotation.y=Math.atan2(-p.x,-p.z);
  const ritual=spatial.territory?.ritual,carried=ritual?.chiefId===v.id?ritual.carried:null;
- const wood=quantity(v.inventory,'madera')+(carried?.madera??0),stone=quantity(v.inventory,'piedra')+(carried?.piedra??0);const meat=quantity(v.inventory,'carne')+quantity(v.inventory,'peces'),fruit=quantity(v.inventory,'fruta')+(carried?.fruta??0);const water=quantity(v.inventory,'agua');m.cargo.visible=wood+stone+meat+fruit+water>0;m.waterCargo.visible=water>0;m.meatCargo.visible=meat>0;m.fruitCargo.visible=fruit>0;m.woodCargo.visible=wood>0;m.stoneCargo.visible=stone>0;m.stoneCargo.position.x=wood>0?.23:0;
+ const wood=quantity(v.inventory,'madera')+(carried?.madera??0),stone=quantity(v.inventory,'piedra')+(carried?.piedra??0);const meat=quantity(v.inventory,'carne')+quantity(v.inventory,'peces'),fruit=quantity(v.inventory,'fruta')+(carried?.fruta??0);const water=quantity(v.inventory,'agua');const mineral=quantity(v.inventory,'minerales'),copper=quantity(v.inventory,'cobre');m.metalCargo.visible=mineral+copper>0;m.cargo.visible=wood+stone+meat+fruit+water+mineral+copper>0;m.waterCargo.visible=water>0;m.meatCargo.visible=meat>0;m.fruitCargo.visible=fruit>0;m.woodCargo.visible=wood>0;m.stoneCargo.visible=stone>0;m.stoneCargo.position.x=wood>0?.23:0;
  const action=kitchenAction(spatial.kitchen,v,a,moving);
  if(action==='dining')g.rotation.y=diningYaw(a.position);
  if(action==='cooking')g.rotation.y=Math.PI;

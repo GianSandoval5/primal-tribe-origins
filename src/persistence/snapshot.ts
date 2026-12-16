@@ -10,6 +10,7 @@ import type {ChiefState} from '../simulation/chief.ts';
 import {validCouncil} from '../simulation/council.ts';
 import {validRaids} from '../simulation/incursions.ts';
 import {validRivals} from '../simulation/rivals.ts';
+import {validCopper} from '../simulation/copper.ts';
 import {relation} from '../simulation/diplomacy.ts';
 import {validTrade,tradeOffers,MARKET_LIMIT} from '../simulation/trade.ts';
 import {MAX_WATCHTOWERS} from '../simulation/watchtower.ts';
@@ -66,6 +67,7 @@ export function validateSnapshot(s:Snapshot):void{
  if(d.mace)check(d.mace.experience instanceof Map&&Array.isArray(d.mace.stations),'mazo');
  if(d.pen)check(d.pen.tasks instanceof Map&&Array.isArray(d.pen.slots),'corral');
  if(d.fishing){const sites=d.fishing.sites;check(Array.isArray(sites)&&sites.length>0&&sites.length<=MAX_FISH_SITES,'pesca');const owners=new Set<string>();const positions=new Set<string>();for(const s of sites){check(point(s.position)&&riverFishingCell(s.position)&&integer(s.stock,0,FISH_STOCK)&&(s.owner===null||w.villagers.some(v=>v.id===s.owner&&v.job==='pescador'))&&!d.buildings.some(b=>b.footprint.some(p=>same(p,s.position))||same(b.access,s.position)),'puesto de pesca');const key=s.position.x+','+s.position.z;check(!positions.has(key),'puesto de pesca duplicado');positions.add(key);if(s.owner!==null){check(!owners.has(s.owner),'reserva de pesca duplicada');owners.add(s.owner);}}}
+ if(d.copper!==undefined){check(validCopper(d.copper)&&hasTechnology(w,'metalurgia')&&!!d.territory&&owns(d.territory,d.copper.vein)&&owns(d.territory,d.copper.furnace),'metalurgia del cobre');}
  if(d.trade!==undefined){const task=d.trade,camp=d.territory?.rivals?.find(c=>c.id===task.campId);check(validTrade(task)&&!!camp?.market&&relation(camp,w.tick)==='allied','expedición comercial');if(task.phase==='outbound')check(camp!.market![tradeOffers[task.offer].give]+tradeOffers[task.offer].giveAmount<=MARKET_LIMIT,'reserva comercial');}
  if(d.raids!==undefined){check(!!d.territory&&validRaids(d.raids,w.tick),'incursiones');if(d.raids.active)check(point(d.raids.active.position)&&owns(d.territory!,d.raids.active.position)&&(d.raids.active.rivalId===undefined||d.territory!.rivals?.some(c=>c.id===d.raids!.active!.rivalId&&relation(c,w.tick)==='hostile')),'posición u origen de incursión');}
  if(d.social)check(d.social.bonds instanceof Map,'relaciones');

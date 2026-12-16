@@ -104,3 +104,6 @@ Nuevo tipo de edificio `torre de vigilancia` en snapshot v1, nivel único, seis 
 
 ## Comercio tribal (PR #78 candidato)
 `RivalCamp.market` opcional, tres existencias enteras 0–100, valor inicial derivado 24 por recurso; se materializa al reservar. `SpatialWorld.trade` opcional contiene campamento aliado, oferta fija, fase, posición/anterior. La oferta define carga de ida y vuelta. Ambas mercancías se reservan al inicio, la entrega al aliado ocurre al llegar y la recepción solo al volver al depósito con capacidad; se borra la expedición al completar. No se avanza al restaurar. Si se bloquea la ruta o falta espacio, conserva carga. Sin cancelación/refund ni regeneración de mercado en esta versión.
+
+## Cobre (PR #79 candidato)
+Tecnología metalurgia requiere irrigación; recurso cobre, profesiones minero/fundidor y `SpatialWorld.copper` opcional con veta/horno, mineral restante 0–48 y progreso 0–2. Se valida tecnología, puntos distintos y propiedad. Mineral/combustible en bolsas existentes, se consumen al iniciar lote y progreso conserva el lote al guardar. Clientes antiguos pueden rechazar nuevos tipos. No se activa durante restauración.
