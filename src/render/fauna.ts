@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import type {Animal,Fauna} from '../simulation/fauna.ts';
 import {terrainHeight} from '../world/terrain.ts';
 import {animalView,animalGait} from './fauna-view.ts';
+import {escortedPosition} from './pen-view.ts';
+import type {Pen} from '../simulation/pen.ts';
 function part(g:THREE.Group,geo:THREE.BufferGeometry,color:number,x:number,y:number,z:number){
  const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color,flatShading:true}));m.position.set(x,y,z);g.add(m);return m;
 }
@@ -41,13 +43,13 @@ export function createFaunaModel(f:Fauna){
  const models=new Map(f.animals.map(a=>{const m=createAnimalModel(a);root.add(m.root);return [a.id,m] as const;}));
  return {root,models};
 }
-export function updateFaunaModel(model:ReturnType<typeof createFaunaModel>,f:Fauna,fraction:number,time:number){
+export function updateFaunaModel(model:ReturnType<typeof createFaunaModel>,f:Fauna,fraction:number,time:number,pen:Pen|null=null){
  for(const a of f.animals){const m=model.models.get(a.id);if(!m)continue;const v=animalView(a,fraction),gait=animalGait(a.species,v.moving,time);
-  m.root.visible=v.alive||v.remains;m.root.position.set(v.x,terrainHeight(v.x,v.z),v.z);
+  const pos=escortedPosition(a,pen,fraction);m.root.visible=v.alive||v.remains;m.root.position.set(pos.x,terrainHeight(pos.x,pos.z),pos.z);
   if(v.yaw!==null)m.root.rotation.y=v.yaw;
   m.body.visible=v.alive;m.body.position.y=gait.bounce;
   m.legs.forEach((leg,i)=>{leg.rotation.x=gait.stride*(i===0||i===3?1:-1);});
   m.bundle.visible=v.remains;m.bundle.scale.set(.27*Math.max(.25,v.stock),.17,.35*Math.max(.25,v.stock));
-  m.ring.visible=v.reserved&&(v.alive||v.remains);
+  m.ring.visible=(v.reserved||!!a.domesticated)&&(v.alive||v.remains);m.ring.material.color.setHex(a.domesticated?0x65b887:0xe5cb77);
  }
 }
