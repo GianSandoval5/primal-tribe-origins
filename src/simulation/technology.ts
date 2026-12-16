@@ -1,0 +1,40 @@
+import {quantity,withdraw,type Inventory,type Resource} from './inventory.ts';
+export const technologyIds=['almacenaje','herramientas','irrigacion'] as const;
+export type TechnologyId=typeof technologyIds[number];
+export interface TechnologyWorld {technologies?:TechnologyId[]}
+interface Technology {name:string;description:string;requires:readonly TechnologyId[];cost:readonly (readonly [Resource,number])[]}
+export const technologies:Readonly<Record<TechnologyId,Technology>>={
+ almacenaje:{name:'Almacenaje organizado',description:'Amplía el depósito comunal en 60 unidades.',requires:[],cost:[['madera',12],['piedra',6]]},
+ herramientas:{name:'Herramientas perfeccionadas',description:'Los recolectores de madera y piedra equipados extraen una unidad adicional por acción.',requires:[],cost:[['madera',8],['piedra',12]]},
+ irrigacion:{name:'Agricultura organizada',description:'Una unidad adicional de crecimiento cuando el clima permite crecer. Inicia la era agrícola.',requires:['almacenaje','herramientas'],cost:[['madera',12],['piedra',8],['fruta',6]]}
+};
+export const STORAGE_BONUS=60;
+const isTechnology=(id:unknown):id is TechnologyId=>typeof id==='string'&&(technologyIds as readonly string[]).includes(id);
+export function validTechnologies(value:unknown):boolean {
+ if(value===undefined)return true;
+ if(!Array.isArray(value)||value.length>technologyIds.length)return false;
+ const seen=new Set<TechnologyId>();
+ for(const id of value){if(!isTechnology(id)||seen.has(id)||!technologies[id].requires.every(r=>seen.has(r)))return false;seen.add(id);}
+ return true;
+}
+export function hasTechnology(world:Readonly<TechnologyWorld>,id:TechnologyId):boolean{return world.technologies?.includes(id)??false;}
+export function currentEra(world:Readonly<TechnologyWorld>):'Edad de Piedra'|'Agricultura'{return hasTechnology(world,'irrigacion')?'Agricultura':'Edad de Piedra';}
+export type ResearchStatus='available'|'learned'|'prerequisites'|'materials'|'invalid';
+export function researchStatus(world:Readonly<TechnologyWorld>,bag:Readonly<Inventory>,id:unknown):ResearchStatus {
+ if(!isTechnology(id)||!validTechnologies(world.technologies)||!Number.isSafeInteger(bag.capacity)||bag.capacity<0||bag.capacity>1000000)return 'invalid';
+ if(hasTechnology(world,id))return 'learned';
+ const tech=technologies[id];
+ if(!tech.requires.every(r=>hasTechnology(world,r)))return 'prerequisites';
+ if(id==='almacenaje'&&bag.capacity>1000000-STORAGE_BONUS)return 'invalid';
+ if(!tech.cost.every(([r,n])=>Number.isSafeInteger(quantity(bag,r))&&quantity(bag,r)>=n))return 'materials';
+ return 'available';
+}
+export function researchTechnology(world:TechnologyWorld,bag:Inventory,id:unknown):boolean {
+ if(!isTechnology(id)||researchStatus(world,bag,id)!=='available')return false;
+ for(const [r,n] of technologies[id].cost)withdraw(bag,r,n);
+ if(id==='almacenaje')bag.capacity+=STORAGE_BONUS;
+ world.technologies=[...(world.technologies??[]),id];
+ return true;
+}
+export function harvestResearchBonus(world:Readonly<TechnologyWorld>,equipped:boolean):number{return equipped&&hasTechnology(world,'herramientas')?1:0;}
+export function farmResearchBonus(world:Readonly<TechnologyWorld>):number{return hasTechnology(world,'irrigacion')?1:0;}
