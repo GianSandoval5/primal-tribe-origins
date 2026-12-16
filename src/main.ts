@@ -59,6 +59,7 @@ import {exportBackup} from './persistence/backup.ts';
 import {importBackup,MAX_BACKUP_BYTES} from './persistence/import.ts';
 import {readCloudConfig,accountError} from './cloud/config.ts';
 import {mountTechnologyPanel} from './render/technology-panel.ts';
+import {mountCouncilPanel} from './render/council-panel.ts';
 
 async function boot(){
 const app=document.querySelector<HTMLDivElement>('#app')!;
@@ -727,7 +728,8 @@ function syncLife(){
  if(historyCount!==(spatial.lifecycle?.deceased.size??0)){historyCount=spatial.lifecycle?.deceased.size??0;lifeHistory.replaceChildren(...[...(spatial.lifecycle?.deceased.values()??[])].slice(-10).reverse().map(record=>{const row=document.createElement('small');row.className='chief-term';row.textContent=record.person.name+' · '+record.person.ageYears+' años · Fallecimiento natural · Tiempo '+record.tick;return row;}));}
 }
 const refreshTechnology=mountTechnologyPanel(management,world,spatial.depot.inventory,()=>hud());
-function hud(){refreshTechnology();syncPopulation();syncLife();syncGenealogy();const k=spatial.kitchen;kitchenStatus.textContent=k?'Porciones: '+world.food+'/'+k.capacity+' · Asientos reservados: '+k.reservations.size+'/'+k.seats.length:'Cocina no disponible';kitchenStock.textContent='Carne cruda: '+quantity(spatial.depot.inventory,'carne')+' · Fruta: '+quantity(spatial.depot.inventory,'fruta');stats.textContent='Habitantes: '+world.villagers.length+' · Alimento: '+world.food+' · Tiempo: '+world.tick;world.villagers.forEach((v,i)=>{labels[i]!.select.disabled=v.ageYears<18;labels[i]!.name.textContent=(chief.id===v.id?'Líder · ':'')+v.name+' · '+v.ageYears+' años';labels[i]!.status.textContent=activityLabel(v)+' · Hambre '+v.hunger+' · Energía '+v.energy+' · Trabajo '+v.work;});updateDetail();syncBuildings();syncWorkshop();syncArchery();syncMace();syncFauna();syncFarm();syncPen();syncChief();syncTerritory();}hud();
+const refreshCouncil=mountCouncilPanel(management,world,spatial,chief,()=>hud());
+function hud(){refreshTechnology();refreshCouncil();syncPopulation();syncLife();syncGenealogy();const k=spatial.kitchen;kitchenStatus.textContent=k?'Porciones: '+world.food+'/'+k.capacity+' · Asientos reservados: '+k.reservations.size+'/'+k.seats.length:'Cocina no disponible';kitchenStock.textContent='Carne cruda: '+quantity(spatial.depot.inventory,'carne')+' · Fruta: '+quantity(spatial.depot.inventory,'fruta');stats.textContent='Habitantes: '+world.villagers.length+' · Alimento: '+world.food+' · Tiempo: '+world.tick;world.villagers.forEach((v,i)=>{labels[i]!.select.disabled=v.ageYears<18;labels[i]!.select.value=v.job;labels[i]!.name.textContent=(chief.id===v.id?'Líder · ':'')+v.name+' · '+v.ageYears+' años';labels[i]!.status.textContent=activityLabel(v)+' · Hambre '+v.hunger+' · Energía '+v.energy+' · Trabajo '+v.work;});updateDetail();syncBuildings();syncWorkshop();syncArchery();syncMace();syncFauna();syncFarm();syncPen();syncChief();syncTerritory();}hud();
 let last=performance.now(),acc=0,elapsed=0;
 renderer.setAnimationLoop(now=>{const delta=Math.min((now-last)/1000,.25);last=now;if(!paused){acc+=delta;elapsed+=delta;while(acc>=1){const before=spatial.territory?.history.length;stepSpatial(world,spatial,chief);reconcileChief(world,chief);if(before!==spatial.territory?.history.length)offeringMessage.textContent='Ceremonia completada. Nuevo territorio disponible.';acc-=1;hud();void maybeAutosave();}avatars.forEach((m,i)=>{
  const v=world.villagers[i]!,g=m.root,a=spatial.agents.get(v.id)!;

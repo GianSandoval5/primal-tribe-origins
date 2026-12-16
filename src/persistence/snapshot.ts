@@ -7,6 +7,7 @@ import {validExpandedPen} from '../simulation/pen-expansion.ts';
 import {storageBonus,MAX_STORAGE_BUILDINGS} from '../simulation/storage.ts';
 import {createTerritory,adjacentSectors,offeringCost,owns} from '../simulation/territory.ts';
 import type {ChiefState} from '../simulation/chief.ts';
+import {validCouncil} from '../simulation/council.ts';
 import {createWorldGrid,type Grid,type Point} from '../world/navigation.ts';
 export const SAVE_VERSION=1;
 export type SpatialData=Omit<SpatialWorld,'grid'>;
@@ -29,7 +30,7 @@ export function captureSnapshot(world:World,spatial:SpatialWorld,chief:ChiefStat
 export function validateSnapshot(s:Snapshot):void{
  check(s&&s.version===SAVE_VERSION&&s.terrain==='default-42','versión o terreno no compatible');
  const {world:w,chief,spatial:d}=s;check(w&&d&&chief&&integer(w.tick)&&integer(w.food)&&Array.isArray(w.villagers)&&w.villagers.length<=1000,'mundo');
- check(validTechnologies(w.technologies),'tecnologías');
+ check(validTechnologies(w.technologies),'tecnologías');check(validCouncil(w.council),'consejo tribal');
  w.villagers.forEach(person);unique(w.villagers.map(v=>v.id),'IDs de habitantes');const ids=new Set(w.villagers.map(v=>v.id));
  check(d.agents instanceof Map&&d.slots instanceof Map&&d.hauling instanceof Map&&d.beds instanceof Map&&d.crews instanceof Map,'mapas espaciales');
  check(d.agents.size===ids.size&&d.slots.size===ids.size&&new Set(d.slots.values()).size===ids.size,'registro espacial');
