@@ -83,3 +83,6 @@ Rango, atributos y frecuencia de revisión se derivan del historial de mandatos,
 
 ## Patrullas territoriales (PR #71 candidato)
 Los puntos fronterizos se derivan de los sectores propios y la cuadrícula; no se duplican en la partida. `AgentTravel.patrolAction` opcional (walking/watching/null), ruta y destino ya existentes permiten retomar una patrulla sin generar avance al restaurar. Se aceptan snapshots antiguos sin el campo.
+
+## Incursiones de frontera (PR #72 candidato)
+`SpatialWorld.raids` es opcional y se activa por elección del jugador. Conserva próximo tick, incidente activo, progreso de defensa y contadores, sin añadir campos a Firestore ni simular tiempo offline. Se valida posición propia, plazo, progreso y resultado. Partidas anteriores sin el campo siguen sin incursiones. Restaurar no repite pérdidas.
