@@ -11,10 +11,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-audit --no-fund
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --no-audit --no-fund
+          else
+            npm install --no-audit --no-fund
+          fi
       - run: npm run check
-      - run: npm test
+      - name: Run full unit suite and report coverage
+        run: npm run test:coverage
       - run: npm run build
+      - name: Verify web entry
+        run: test -s dist/index.html
       - uses: actions/upload-artifact@v4
         with:
           name: web-build
