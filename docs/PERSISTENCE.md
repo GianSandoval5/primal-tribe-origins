@@ -19,3 +19,6 @@ Persistir Territory.ritual con sector, líder responsable, coste reservado, cant
 
 ## Relaciones sociales
 Persistir Social.bonds como pares de clave canónica e IDs de habitantes, afinidades recíprocas, encuentros completos y último tick; Social.meeting con IDs, puntos, inicio y conversación acumulada, nextMeeting y partnerId recíproco. Validar referencias, rangos, relación exclusiva y parentesco antes de restaurar; cancelar encuentros inválidos sin otorgar afinidad. Las poses de conversación se derivan del estado de ejecución, no de datos gráficos. Para genealogía futura conservar registros de familiares fallecidos a fin de validar parentescos.
+
+## Hogares familiares
+Persistir SpatialWorld.homes como mapa de ID de cabaña a Home (ID de edificio y dos IDs de adultos con pareja recíproca). Comprobar cabaña terminada de nivel >=2, exclusividad de residentes y referencias; no duplicar reservas individuales en hogar asignado. Derivar coordenadas y poses de camas a partir de rotación, índice de miembro y geometría; reconstruir restricciones de aristas de navegación. Liberar hogar inválido sin alterar inventario ni crear edificios. Futuras ampliaciones para menores necesitan capacidad real y migración del esquema.
