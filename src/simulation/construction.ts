@@ -40,25 +40,25 @@ export function workRequirement(b:Building):{madera:number;piedra:number;work:nu
 export function missing(b:Building,r:Material):number {const requirement=workRequirement(b);return requirement?Math.max(0,requirement[r]-quantity(b.materials,r)):0;}
 export function sleepBonus(b:Building):number {return completed(b)?(b.level-1)*3:0;}
 export type BuildAction={kind:'pickup'|'deliver';resource:Material;amount:number;goal:Point}|{kind:'work';goal:Point}|{kind:'wait'};
-export function planBuild(b:Building,bag:Inventory,depot:{position:Point;inventory:Inventory}):BuildAction {
+export function planBuild(b:Building,bag:Inventory,depot:{position:Point;inventory:Inventory},site:Point=b.access):BuildAction {
  if(!needsConstruction(b))return {kind:'wait'};
- for(const r of materials){const amount=Math.min(missing(b,r),quantity(bag,r));if(amount>0)return {kind:'deliver',resource:r,amount,goal:b.access};}
+ for(const r of materials){const amount=Math.min(missing(b,r),quantity(bag,r));if(amount>0)return {kind:'deliver',resource:r,amount,goal:site};}
  for(const r of materials){const amount=Math.min(missing(b,r),quantity(depot.inventory,r),freeCapacity(bag));if(amount>0)return {kind:'pickup',resource:r,amount,goal:depot.position};}
  if(materials.some(r=>missing(b,r)>0))return {kind:'wait'};
- return {kind:'work',goal:b.access};
+ return {kind:'work',goal:site};
 }
 // Recheck the action against current stock and position: simultaneous builders cannot overdeliver or double-consume.
-export function executeBuild(b:Building,bag:Inventory,depot:{position:Point;inventory:Inventory},position:Point,action:BuildAction,workRate=1):boolean {
+export function executeBuild(b:Building,bag:Inventory,depot:{position:Point;inventory:Inventory},position:Point,action:BuildAction,workRate=1,site:Point=b.access):boolean {
  const stage=workRequirement(b);
  if(!stage||action.kind==='wait'||!Number.isSafeInteger(workRate)||workRate<=0)return false;
  if(action.kind==='pickup'||action.kind==='deliver'){
-  const goal=action.kind==='pickup'?depot.position:b.access;
+  const goal=action.kind==='pickup'?depot.position:site;
   if(!same(position,goal))return false;
   const amount=Math.min(action.amount,missing(b,action.resource));
   if(amount<=0)return false;
   return action.kind==='pickup'?transfer(depot.inventory,bag,action.resource,amount):transfer(bag,b.materials,action.resource,amount);
  }
- if(!same(position,b.access)||materials.some(r=>missing(b,r)>0))return false;
+ if(!same(position,site)||materials.some(r=>missing(b,r)>0))return false;
  b.work+=workRate;
  if(b.work>=stage.work){
   for(const r of materials)if(stage[r]>0)withdraw(b.materials,r,stage[r]);
