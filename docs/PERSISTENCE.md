@@ -80,3 +80,6 @@ Rango, atributos y frecuencia de revisión se derivan del historial de mandatos,
 
 ## Pesca de ribera (PR #70 candidato)
 `SpatialWorld.fishing` opcional contiene puestos, stock y reserva por habitante; peces se guardan en inventarios existentes. Agentes tienen `fishingAction` opcional. Snapshots v1 previos se aceptan sin campos nuevos; arranque de UI o primera profesión pescador crea puestos si falta el sistema, no repone puestos existentes al cargar. Se valida máximo de tres, ribera, stock, unicidad y titular. Versiones anteriores del cliente podrían rechazar el recurso y oficio nuevos.
+
+## Patrullas territoriales (PR #71 candidato)
+Los puntos fronterizos se derivan de los sectores propios y la cuadrícula; no se duplican en la partida. `AgentTravel.patrolAction` opcional (walking/watching/null), ruta y destino ya existentes permiten retomar una patrulla sin generar avance al restaurar. Se aceptan snapshots antiguos sin el campo.

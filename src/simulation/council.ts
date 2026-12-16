@@ -5,8 +5,8 @@ export type CouncilPriority=typeof councilPriorities[number];
 export interface CouncilSettings {mode:CouncilMode;priority:CouncilPriority}
 export interface CouncilPerson {id:string;name:string;ageYears:number;job:string;activity:string;hunger:number;energy:number;work:number}
 export interface CouncilWorld {tick:number;food:number;villagers:readonly CouncilPerson[];council?:CouncilSettings}
-export interface CouncilNeeds {kitchen:boolean;rawFood:number;farm:boolean;construction:number;woodMissing:number;stoneMissing:number;woodAvailable:boolean;stoneAvailable:boolean;archery:boolean;busy:readonly string[]}
-export type CouncilJob='recolector'|'cocinero'|'agricultor'|'constructor'|'leñador'|'cantero'|'arquero';
+export interface CouncilNeeds {kitchen:boolean;rawFood:number;farm:boolean;construction:number;woodMissing:number;stoneMissing:number;woodAvailable:boolean;stoneAvailable:boolean;archery:boolean;territorialDefense?:boolean;busy:readonly string[]}
+export type CouncilJob='recolector'|'cocinero'|'agricultor'|'constructor'|'leñador'|'cantero'|'arquero'|'guardia';
 export interface CouncilAdvice {id:string;job:CouncilJob;reason:string}
 import {BASE_COUNCIL_INTERVAL} from './leadership.ts';
 export const COUNCIL_INTERVAL=BASE_COUNCIL_INTERVAL;
@@ -50,7 +50,7 @@ export function recommendCouncil(world:CouncilWorld,chiefId:string|null,needs:Co
  const priority=councilSettings(world).priority;
  if(priority==='alimento')return food()??construction();
  if(priority==='construcción')return construction()??food();
- if(priority==='defensa')return needs.archery&&workers('arquero')===0?advice('arquero','Entrenar en el campo de arquería'):food()??construction();
+ if(priority==='defensa')return needs.territorialDefense&&workers('guardia')===0?advice('guardia','Vigilar las fronteras del territorio'):needs.archery&&workers('arquero')===0?advice('arquero','Entrenar en el campo de arquería'):food()??construction();
  // Wellbeing avoids assigning nonessential work while provisions are adequate.
  return null;
 }
