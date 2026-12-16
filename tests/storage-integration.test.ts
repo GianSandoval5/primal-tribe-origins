@@ -24,7 +24,7 @@ test('constructors complete storage and upgrade, research remains additive, save
  stepSpatial(r.world,r.spatial,r.chief);assert.equal(r.spatial.depot.inventory.capacity,480);
 });
 test('physical delivery uses nearby completed storage and transfers into the shared inventory only on arrival',()=>{
- const w=createWorld(),s=createSpatialWorld(w,grid,[]);const b=placeSpatialBuilding(s,'store','almacén',{x:-5,z:0},3)!;assert.ok(b);b.stage=6;
+ const w=createWorld();w.villagers=w.villagers.slice(0,1);const s=createSpatialWorld(w,grid,[]);const b=placeSpatialBuilding(s,'store','almacén',{x:-5,z:0},3)!;assert.ok(b);b.stage=6;
  const depot=createDepot({x:0,z:8},360),bag=createInventory(12);deposit(bag,'madera',4);
  const agent={id:'worker',position:{...b.access},inventory:bag},state=createHaulState(),nav=buildingGrid(grid,[b]);
  const points=deliveryPoints([b]);assert.equal(tickHaul(state,agent,nav,[],depot,'madera',4,1,points),0);assert.equal(quantity(depot.inventory,'madera'),0);
