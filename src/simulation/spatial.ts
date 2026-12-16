@@ -22,6 +22,7 @@ import type {ChiefState} from './chief.ts';
 import {applySpatialCouncil} from './council-spatial.ts';
 import {tickPatrol} from './patrol-spatial.ts';
 import {stepRaids} from './raid-spatial.ts';
+import {stepRivalResidents} from './rivals-spatial.ts';
 import {canPlaceWatchtower} from './watchtower.ts';
 import type {RaidState} from './incursions.ts';
 import {canFish,releaseFishing,regenerateFish,type Fishery,type FishingAction} from './fishing.ts';
@@ -324,6 +325,7 @@ export function stepSpatial(world:World,spatial:SpatialWorld,chief?:ChiefState):
  const oldStorage=storageBonus(spatial.buildings);
  step(world,v=>arrive(world,spatial,v,chief),spatial.kitchen!==null);
  applyStorageGrowth(spatial.depot.inventory,oldStorage,spatial.buildings);
+ stepRivalResidents(spatial);
  stepRaids(world,spatial);
  if(spatial.pen)for(const b of spatial.buildings)activatePenExtension(spatial.pen,b);
  if(spatial.social?.meeting){const ids=spatial.social.meeting.ids;const ready=new Set(ids.filter(id=>spatial.agents.get(id)?.socialAction==='waiting'));

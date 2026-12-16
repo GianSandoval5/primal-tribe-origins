@@ -92,3 +92,6 @@ Nuevo tipo de edificio `torre de vigilancia` en snapshot v1, nivel único, seis 
 
 ## Campamentos rivales (PR #74 candidato)
 `Territory.rivals` opcional, 1–2 campamentos descubiertos voluntariamente, IDs deterministas, sector no propio y centro entero con huella 3x3 dentro de su sector. No se genera al restaurar ni se ocupa el sector de una ofrenda en curso. `Raid.rivalId` opcional referencia un campamento existente; antiguas incursiones genéricas siguen siendo válidas. Modelos de centinelas derivados del campamento, no son habitantes simulados ni datos adicionales.
+
+## Habitantes rivales (PR #75 candidato)
+`RivalCamp.residents` opcional en v1: dos IDs estables, posición y posición anterior enteras, índice de destino 0–4 y descanso 0–2. Se valida sector, zona de campamento, desplazamiento máximo de una celda y posiciones actuales distintas. Campamentos anteriores sin habitantes se conservan al importar e inicializan en el siguiente tick; las rutas se recalculan, sin progreso offline. No se mezclan con World.villagers ni se duplican modelos al guardar.
