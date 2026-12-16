@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createFauna} from '../src/simulation/fauna.ts';
+import {createWorld} from '../src/simulation/world.ts';
+import {createSpatialWorld,enableKitchen,enableWorkshop,enableArchery,enableMace,enableFauna,stepSpatial} from '../src/simulation/spatial.ts';
+import {animalView,faunaSummary,huntView,animalGait} from '../src/render/fauna-view.ts';
+const grid={min:-20,max:20,walkable:()=>true};
+test('interpolation clamps and captured animals remain stationary',()=>{const a=createFauna(grid,{x:0,z:8}).animals[0]!;a.previous={x:0,z:0};a.position={x:1,z:0};assert.equal(animalView(a,.5).x,.5);assert.equal(animalView(a,-2).x,0);assert.equal(animalView(a,2).x,1);assert.equal(animalView(a,.5).yaw,Math.PI/2);a.alive=false;assert.equal(animalView(a,.5).x,1);assert.equal(animalView(a,.5).moving,false);assert.equal(animalView(a,.5).remains,true);a.meat=0;assert.equal(animalView(a,.5).remains,false);});
+test('population HUD and stock reflect capture and collection',()=>{const f=createFauna(grid,{x:0,z:8}),a=f.animals[0]!,initial=faunaSummary(f);a.owner='v';a.alive=false;assert.equal(faunaSummary(f).total,initial.total-1);assert.equal(faunaSummary(f).remaining,initial.remaining);assert.equal(faunaSummary(f).reserved,1);a.meat=0;assert.equal(faunaSummary(f).reserved,0);assert.equal(faunaSummary(f).remaining,initial.remaining-4);});
+test('gait is stationary at rest and differs by species',()=>{assert.deepEqual(animalGait('ciervo',false,1),{stride:0,bounce:0});assert.notEqual(animalGait('conejo',true,.1).bounce,animalGait('jabalí',true,.1).bounce);});
+test('actual initial terrain supports all facilities and wildlife; capture and collection drive hunt view',()=>{const w=createWorld(),s=createSpatialWorld(w),v=w.villagers[2]!;assert.ok(enableKitchen(s));assert.ok(enableWorkshop(s));assert.ok(enableArchery(s));assert.ok(enableMace(s));assert.ok(enableFauna(s));let capture=false,collect=false;for(let i=0;i<400;i++){w.food=60;stepSpatial(w,s);const a=s.agents.get(v.id)!,action=huntView(v,a,false);if(action==='capture')capture=true;if(action==='collect')collect=true;assert.equal(huntView(v,a,true),null);if(capture&&collect)break;}assert.ok(capture&&collect);});
