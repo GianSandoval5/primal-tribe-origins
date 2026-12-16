@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createWorld} from '../src/simulation/world.ts';
+import {createChief} from '../src/simulation/chief.ts';
+import {createSpatialWorld,placeSpatialBuilding,stepSpatial,enableWellbeing} from '../src/simulation/spatial.ts';
+import {createTerritory} from '../src/simulation/territory.ts';
+import {captureSnapshot,restoreSnapshot} from '../src/persistence/snapshot.ts';
+import {exportBackup} from '../src/persistence/backup.ts';
+import {importBackup} from '../src/persistence/import.ts';
+const grid={min:-47,max:47,walkable:()=>true};
+test('wellbeing is opt-in, villager walks to well and backup retains consumption',()=>{const w=createWorld();w.villagers=w.villagers.slice(0,1);const v=w.villagers[0]!,chief=createChief(w),s=createSpatialWorld(w,grid,[]);v.job='recolector';assert.equal(enableWellbeing(s),false);s.territory=createTerritory(s.grid,[])!;const well=placeSpatialBuilding(s,'well','pozo',{x:-5,z:0},3);assert.ok(well);assert.equal(enableWellbeing(s),false);well.stage=6;assert.ok(enableWellbeing(s));const a=s.agents.get(v.id)!;a.position={x:well.access.x-1,z:well.access.z};a.previous={...a.position};a.destination={...a.position};v.thirst=70;stepSpatial(w,s,chief);assert.equal(a.wellbeingAction,'water');assert.deepEqual(a.position,well.access);stepSpatial(w,s,chief);assert.equal(a.wellbeingAction,'drinking');assert.equal(v.thirst,24);assert.equal(s.wellbeing!.stock.get(well.id),11);assert.equal(v.job,'recolector');const snap=captureSnapshot(w,s,chief),r=restoreSnapshot(importBackup(exportBackup(snap)),grid);assert.deepEqual(captureSnapshot(r.world,r.spatial,r.chief),snap);});
