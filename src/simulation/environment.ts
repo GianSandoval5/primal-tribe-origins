@@ -31,6 +31,15 @@ export function environmentAt(tick:number,fraction=0):Environment{
  const lightning=weather==='tormenta'?Math.max(0,1-Math.abs(offset-flashAt)/1.6):0;
  return {day,hour,season:seasonAt(tick),weather,daylight,twilight,cloud:blend(a.cloud,b.cloud,smooth),rain:blend(a.rain,b.rain,smooth),wind,windAngle,lightning,sunAngle:angle};
 }
+// Advisory only: uses the same rain thresholds as natural irrigation and crop slowdown.
+// The renderer receives fractional time, so the next simulation tick can still differ.
+export function environmentAdvisories(e:Pick<Environment,'season'|'rain'>):string[]{
+ const messages:string[]=[];
+ if(e.rain>=.85)messages.push('Visibilidad reducida');
+ if(e.rain>=.55)messages.push('Riego natural');
+ if(e.season==='invierno'||e.rain>=.85)messages.push('Cultivos lentos');
+ return messages;
+}
 export function environmentLabel(e:Environment):string{
- const hours=Math.floor(e.hour),minutes=Math.floor((e.hour-hours)*60+1e-7);return 'Día '+e.day+' · '+String(hours).padStart(2,'0')+':'+String(Math.min(59,minutes)).padStart(2,'0')+' · '+e.season+' · '+e.weather;
+ const hours=Math.floor(e.hour),minutes=Math.floor((e.hour-hours)*60+1e-7);return 'Día '+e.day+' · '+String(hours).padStart(2,'0')+':'+String(Math.min(59,minutes)).padStart(2,'0')+' · '+e.season+' · '+e.weather+environmentAdvisories(e).map(message=>' · '+message).join('');
 }
