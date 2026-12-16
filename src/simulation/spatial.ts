@@ -273,7 +273,7 @@ export function stepSpatial(world:World,spatial:SpatialWorld,chief?:ChiefState):
  if(spatial.kitchen)for(const [seat,owner] of spatial.kitchen.reservations)if(!world.villagers.some(v=>v.id===owner))spatial.kitchen.reservations.delete(seat);
  if(spatial.archery)for(const lane of spatial.archery.lanes)if(lane.owner!==null&&!world.villagers.some(v=>v.id===lane.owner))lane.owner=null;
  if(spatial.mace)for(const s of spatial.mace.stations)if(s.owner!==null&&!world.villagers.some(v=>v.id===s.owner))s.owner=null;
- if(spatial.farm){for(const p of spatial.farm.plots)if(p.owner!==null&&!world.villagers.some(v=>v.id===p.owner&&v.job==='agricultor'))p.owner=null;growFarm(spatial.farm);}
+ if(spatial.farm){for(const p of spatial.farm.plots)if(p.owner!==null&&!world.villagers.some(v=>v.id===p.owner&&v.job==='agricultor'))p.owner=null;growFarm(spatial.farm,world.tick);}
  if(spatial.fauna){
   if(spatial.pen)for(const id of spatial.pen.tasks.keys())if(!world.villagers.some(v=>v.id===id&&v.job==='domador'))releaseTame(spatial.pen,spatial.fauna,id);
   for(const a of spatial.fauna.animals)if(a.owner!==null&&!world.villagers.some(v=>v.id===a.owner&&(v.job==='cazador'||(v.job==='domador'&&spatial.pen?.tasks.get(v.id)?.animalId===a.id))))a.owner=null;
