@@ -8,7 +8,7 @@ function box(group:THREE.Group,color:number,x:number,y:number,z:number,w:number,
  const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color,flatShading:true}));
  mesh.position.set(x,y,z);group.add(mesh);return mesh;
 }
-export interface HutModel {root:THREE.Group;stages:THREE.Group[];woodStock:THREE.Group;stoneStock:THREE.Group;outline:THREE.Mesh; improvements:THREE.Group[]}
+export interface HutModel {root:THREE.Group;stages:THREE.Group[];woodStock:THREE.Group;stoneStock:THREE.Group;outline:THREE.Mesh; improvements:THREE.Group[];singleBed:THREE.Group;familyBeds:THREE.Group;singleCover:THREE.Mesh}
 export function createHutModel(b:Building):HutModel {
  const root=new THREE.Group();root.position.set(b.center.x,terrainHeight(b.center.x,b.center.z),b.center.z);root.rotation.y=b.rotation*Math.PI/2;
  const outline=new THREE.Mesh(new THREE.PlaneGeometry(3,3),new THREE.MeshBasicMaterial({color:0xe6cb7a,transparent:true,opacity:.25,side:THREE.DoubleSide,depthWrite:false}));outline.rotation.x=-Math.PI/2;outline.position.y=.06;root.add(outline);
@@ -29,9 +29,15 @@ export function createHutModel(b:Building):HutModel {
  for(const z of [-1.28,1.14]){const gable=new THREE.Mesh(new THREE.ExtrudeGeometry(gableShape,{depth:.14,bevelEnabled:false}),new THREE.MeshStandardMaterial({color:wall,flatShading:true}));gable.position.z=z;roof!.add(gable);}
  box(roof!,wood,0,3.16,0,.18,.18,3.25);
  for(const sign of [-1,1])for(const z of [-1.15,-.55,.05,.65,1.25]){const rib=box(roof!,0xa98449,sign*.83,2.83,z,1.98,.045,.055);rib.rotation.z=-sign*.48;}
- box(finish!,wood,0,.32,0,.85,.16,1.9);
- box(finish!,0xc9bc91,0,.43,0,.8,.06,1.84);
- box(finish!,0xe6d6af,0,.49,.68,.66,.06,.28);
+ const singleBed=new THREE.Group(),familyBeds=new THREE.Group();finish!.add(singleBed,familyBeds);
+ function bed(parent:THREE.Group,x:number){
+  box(parent,wood,x,.32,0,.85,.16,1.9);
+  box(parent,0xc9bc91,x,.43,0,.8,.06,1.84);
+  box(parent,0xe6d6af,x,.49,.68,.66,.06,.28);
+ }
+ bed(singleBed,0);
+ bed(familyBeds,-.63);bed(familyBeds,.63);
+ for(const x of [-.63,.63])box(familyBeds,0x9d8a61,x,.48,-.15,.77,.06,1.05);
  box(finish!,0xb7a07a,0,.13,1.48,.9,.12,.46);
  const woodStock=new THREE.Group(),stoneStock=new THREE.Group();root.add(woodStock,stoneStock);
  for(let i=0;i<4;i++)box(woodStock,wood,-1.05+i*.18,.18,1.63,.14,.15,.65);
@@ -43,13 +49,14 @@ export function createHutModel(b:Building):HutModel {
  for(const x of [-1.34,1.34])box(improvements[2]!,wood,x,1.55,0,.13,.18,2.76);
  box(improvements[2]!,wood,0,1.55,-1.34,2.7,.18,.13);
  for(const x of [-1.31,1.31])for(const z of [-1.31,1.31])box(improvements[3]!,wood,x,1.32,z,.22,2.2,.22);
- box(improvements[3]!,0xc0a56a,0,.48,0,.77,.08,1.7);
- const model={root,stages,woodStock,stoneStock,outline,improvements};updateHutModel(model,b);return model;
+ const singleCover=box(improvements[3]!,0xc0a56a,0,.48,0,.77,.08,1.7);
+ const model={root,stages,woodStock,stoneStock,outline,improvements,singleBed,familyBeds,singleCover};updateHutModel(model,b);return model;
 }
-export function updateHutModel(model:HutModel,b:Building,opened=false,occupied=false){
+export function updateHutModel(model:HutModel,b:Building,opened=false,occupied=false,family=false){
  const v=constructionView(b);
  [v.marked,v.base,v.posts,v.walls,roofVisible(b,opened,occupied),v.finished].forEach((visible,i)=>{model.stages[i]!.visible=visible;});
  model.improvements.forEach((g,i)=>{g.visible=v.finished&&b.level>=i+2;});
+ model.singleBed.visible=!family;model.familyBeds.visible=family;model.singleCover.visible=!family;
  model.outline.visible=!v.finished||b.upgrade!==null;model.woodStock.visible=v.wood>0;model.stoneStock.visible=v.stone>0;
  model.woodStock.children.forEach((m,i)=>{m.visible=i<v.wood;});model.stoneStock.children.forEach((m,i)=>{m.visible=i<v.stone;});
 }
