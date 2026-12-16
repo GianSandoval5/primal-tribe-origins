@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createWorld} from '../src/simulation/world.ts';
+import {createSpatialWorld,enableKitchen,enableFarm,enableWorkshop,enableArchery,enableMace,enableFauna,stepSpatial} from '../src/simulation/spatial.ts';
+import {createFarm,GROW_TICKS,YIELD} from '../src/simulation/farm.ts';
+import {plotView,farmSummary,farmView} from '../src/render/farm-view.ts';
+const grid={min:-20,max:20,walkable:()=>true};
+test('plot geometry follows planting, growth and finite ripe stock',()=>{const f=createFarm(grid,{x:0,z:8},[])!,p=f.plots[0]!;assert.equal(plotView(p).scale,0);p.stage='sown';assert.ok(plotView(p).seeds);p.stage='growing';p.growth=GROW_TICKS/2;assert.ok(Math.abs(plotView(p).scale-.6)<1e-9);assert.equal(plotView(p).fruit,0);p.stage='ripe';p.fruit=YIELD;assert.equal(plotView(p).scale,1);assert.equal(plotView(p).fruit,YIELD);p.fruit=3;assert.equal(plotView(p).fruit,3);p.owner='v';assert.ok(plotView(p).reserved);assert.deepEqual(farmSummary(f),{total:3,reserved:1,ripe:1,fruit:3});});
+test('farm action is visible only during effective work, not travel or needs',()=>{const w=createWorld(),v=w.villagers[0]!,s=createSpatialWorld(w,grid,[]),a=s.agents.get(v.id)!;v.job='agricultor';v.activity='trabajar';a.farmAction='harvest';assert.equal(farmView(v,a,false),null);a.executing=true;assert.equal(farmView(v,a,false),'harvest');assert.equal(farmView(v,a,true),null);v.activity='comer';assert.equal(farmView(v,a,false),null);});
+test('all initial facilities coexist and actual farm actions appear',()=>{const w=createWorld(),s=createSpatialWorld(w),v=w.villagers[4]!;v.job='agricultor';assert.ok(enableKitchen(s));assert.ok(enableWorkshop(s));assert.ok(enableArchery(s));assert.ok(enableMace(s));assert.ok(enableFauna(s));assert.ok(enableFarm(s));const actions=new Set<string>();for(let i=0;i<600;i++){w.food=60;stepSpatial(w,s);const a=farmView(v,s.agents.get(v.id)!,false);if(a)actions.add(a);if(actions.size===5)break;}assert.equal(actions.size,5);});
