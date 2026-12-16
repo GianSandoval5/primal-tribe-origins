@@ -36,7 +36,7 @@ export function validateSnapshot(s:Snapshot):void{
  w.villagers.forEach(person);unique(w.villagers.map(v=>v.id),'IDs de habitantes');const ids=new Set(w.villagers.map(v=>v.id));
  check(d.agents instanceof Map&&d.slots instanceof Map&&d.hauling instanceof Map&&d.beds instanceof Map&&d.crews instanceof Map,'mapas espaciales');
  check(d.agents.size===ids.size&&d.slots.size===ids.size&&new Set(d.slots.values()).size===ids.size,'registro espacial');
- for(const [id,a] of d.agents){check(ids.has(id)&&integer(d.slots.get(id))&&point(a.position)&&point(a.previous)&&point(a.destination)&&typeof a.blocked==='boolean'&&typeof a.executing==='boolean','agente');route(a.route,a.nextIndex);}
+ for(const [id,a] of d.agents){check(ids.has(id)&&integer(d.slots.get(id))&&point(a.position)&&point(a.previous)&&point(a.destination)&&typeof a.blocked==='boolean'&&typeof a.executing==='boolean','agente');route(a.route,a.nextIndex);check(a.patrolAction===undefined||a.patrolAction===null||a.patrolAction==='walking'||a.patrolAction==='watching','patrulla');}
  for(const [id,h] of d.hauling){check(ids.has(id)&&(!h.destination||point(h.destination)),'transporte');route(h.route,h.nextIndex);}
  check(d.depot&&point(d.depot.position),'almacén');inventory(d.depot.inventory);if(hasTechnology(w,'almacenaje'))check(d.depot.inventory.capacity>=STORAGE_BONUS,'capacidad de tecnología');
  check(Array.isArray(d.nodes)&&Array.isArray(d.buildings),'recursos y edificios');unique(d.nodes.map(n=>n.id),'IDs de recursos');unique(d.buildings.map(b=>b.id),'IDs de edificios');
