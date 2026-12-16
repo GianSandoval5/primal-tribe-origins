@@ -22,10 +22,13 @@ export function createHutModel(b:Building):HutModel {
  for(const x of [-.91,.91])box(walls!,wall,x,1.15,1.28,.68,1.9,.14);
  box(walls!,wood,0,2.1,1.28,2.5,.2,.2);
  for(const sign of [-1,1]){
-  const panel=box(roof!,thatch,sign*.83,2.7,0,2.02,.19,3.15);
+  const panel=box(roof!,thatch,sign*.83,2.7,0,2.02,.26,3.15);
   panel.rotation.z=-sign*.48;
  }
- box(roof!,wood,0,3.16,0,.14,.14,3.18);
+ const gableShape=new THREE.Shape();gableShape.moveTo(-1.35,2.10);gableShape.lineTo(1.35,2.10);gableShape.lineTo(1.35,2.36);gableShape.lineTo(0,3.08);gableShape.lineTo(-1.35,2.36);gableShape.closePath();
+ for(const z of [-1.28,1.14]){const gable=new THREE.Mesh(new THREE.ExtrudeGeometry(gableShape,{depth:.14,bevelEnabled:false}),new THREE.MeshStandardMaterial({color:wall,flatShading:true}));gable.position.z=z;roof!.add(gable);}
+ box(roof!,wood,0,3.16,0,.18,.18,3.25);
+ for(const sign of [-1,1])for(const z of [-1.15,-.55,.05,.65,1.25]){const rib=box(roof!,0xa98449,sign*.83,2.83,z,1.98,.045,.055);rib.rotation.z=-sign*.48;}
  box(finish!,wood,0,.32,0,.85,.16,1.9);
  box(finish!,0xc9bc91,0,.43,0,.8,.06,1.84);
  box(finish!,0xe6d6af,0,.49,.68,.66,.06,.28);
