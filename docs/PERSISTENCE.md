@@ -113,3 +113,6 @@ Nuevos recursos estaño/bronce, tecnología bronce, seis herramientas de metal c
 
 ## Hierro (PR #81 candidato)
 Tecnología hierro, recursos mineral de hierro/hierro y tres herramientas nuevas. CopperWorks admite veta ferrífera opcional (40), ironProgress 0–4 y modo hierro; posiciones distintas, propias, investigación previa y progreso coherente con modo. Guardados anteriores conservan su estado. Máximo doce herramientas por persona en importación; las órdenes y equipos siguen ligados a investigación. Sin cambiar versión ni envoltorio Firestore.
+
+## Fortificaciones y refugios (PR #82 candidato)
+Tres nuevos tipos de edificio v1 con seis etapas y huella 3x3, nivel único, territorio propio, límites 40 murallas/10 puertas/10 refugios. No son hogares. `AgentTravel.refugeAction` opcional walking/sheltered/null, estado derivado de alerta y destino; no se activa al restaurar. Pasos aliados de puerta y restricciones hostiles derivadas de edificios terminados. Guardados anteriores compatibles.
