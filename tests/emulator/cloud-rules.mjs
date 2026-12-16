@@ -26,6 +26,13 @@ try{
  await denied(setDoc(ref(a,uid,'2'),{...record,slot:'2',uid:other}));
  await denied(setDoc(ref(a,uid,'2'),{...record,slot:'2',population:-1}));
  await denied(setDoc(ref(a,uid,'2'),{...record,slot:'2',unexpected:true}));
+ await denied(setDoc(ref(guest,uid,'2'),{...record,slot:'2'}));
+ await denied(setDoc(ref(a,uid,'2'),{...record,slot:'2',revision:'bad'}));
+ await denied(setDoc(ref(a,uid,'2'),{...record,slot:'2',version:2}));
+ await denied(setDoc(ref(a,uid,'2'),{...record,slot:'2',tick:-1}));
+ await denied(setDoc(ref(a,uid,'2'),{...record,slot:'2',payload:''}));
+ const {payload,...missing}=record;
+ await denied(setDoc(ref(a,uid,'2'),{...missing,slot:'2'}));
  await denied(setDoc(ref(a,uid,'1'),{...record,tick:6}));
  await setDoc(ref(a,uid,'1'),{...record,revision:'b'.repeat(32),tick:6});
  assert.equal((await getDocFromServer(ref(a,uid,'1'))).data().tick,6);
