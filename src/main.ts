@@ -33,7 +33,10 @@ import {createPenModel,updatePenModel} from './render/pen.ts';
 import {penSlots,penSummary,tameView} from './render/pen-view.ts';
 import {enableHusbandry} from './simulation/husbandry.ts';
 import {growthView,careView} from './render/husbandry-view.ts';
+import {createChief,currentChief,eligibleChief,chooseChief,renameChief,reconcileChief} from './simulation/chief.ts';
+import {createChiefEmblem} from './render/chief.ts';
 const world=createWorld();
+const chief=createChief(world);
 const spatial=createSpatialWorld(world);
 // The initial camp has a communal open-air kitchen; no finished hut is granted.
 enableKitchen(spatial);
@@ -96,7 +99,7 @@ function activityLabel(v:Villager):string {
  return v.activity;
 }
 const app=document.querySelector<HTMLDivElement>('#app')!;
-app.innerHTML='<main id="view"></main><header><strong>PRIMAL TRIBE: Origins</strong><span id="stats"></span><span id="materials"></span><button id="reset-camera">Centrar</button><button id="pause">Pausar</button><select id="camera-mode" aria-label="Vista de cámara"></select><button id="toggle-management" aria-controls="management" aria-expanded="true">Gestión</button></header><aside id="management"><h2>Tribu fundadora</h2><p>Toca a un habitante o selecciónalo de la lista.</p><section id="detail" aria-label="Habitante seleccionado" hidden><strong id="detail-name"></strong><p id="detail-status"></p><button id="follow" aria-pressed="false">Seguir con cámara</button><button id="clear-selection">Cerrar ficha</button><p id="worker-tools"></p><p id="archery-skill"></p><p id="mace-skill"></p><button id="request-tool" hidden></button></section><section id="build-panel"><h2>Construcción</h2><p>Cabaña · 12 madera y 6 piedra</p><button id="build-hut" aria-pressed="false">Colocar cabaña</button><button id="rotate-hut" disabled>Girar 90°</button><button id="confirm-hut" disabled>Confirmar</button><p id="build-message" role="status">Selecciona un plano para comenzar.</p><div id="buildings"></div></section><section id="kitchen-panel"><h2>Cocina comunal</h2><p id="kitchen-status"></p><small id="kitchen-stock"></small></section><section id="workshop-panel"><h2>Taller comunal</h2><p id="workshop-status"></p><div id="tool-orders"></div></section><section id="archery-panel"><h2>Campo de arquería</h2><p id="archery-status"></p><div id="archery-lanes"></div></section><section id="mace-panel"><h2>Campo de mazo</h2><p id="mace-status"></p><div id="mace-stations"></div></section><section id="fauna-panel"><h2>Fauna silvestre</h2><p id="fauna-status"></p><small id="fauna-stock"></small></section><section id="farm-panel"><h2>Agricultura</h2><p id="farm-status"></p><div id="farm-plots"></div></section><section id="pen-panel"><h2>Corral comunal</h2><p id="pen-status"></p><button id="focus-pen" type="button">Ver corral</button><div id="pen-slots"></div></section><div id="people"></div></aside>';
+app.innerHTML='<main id="view"></main><header><strong>PRIMAL TRIBE: Origins</strong><span id="stats"></span><span id="materials"></span><button id="reset-camera">Centrar</button><button id="pause">Pausar</button><select id="camera-mode" aria-label="Vista de cámara"></select><button id="toggle-management" aria-controls="management" aria-expanded="true">Gestión</button></header><aside id="management"><h2>Tribu fundadora</h2><p>Toca a un habitante o selecciónalo de la lista.</p><section id="chief-panel"><h2>Liderazgo de la tribu</h2><p id="chief-status"></p><button id="focus-chief" type="button">Seguir líder</button><form id="chief-rename"><label for="chief-name">Nombre del líder</label><input id="chief-name" maxlength="32" minlength="2" required><button type="submit">Guardar nombre</button></form><small id="chief-message" role="status"></small><div id="chief-history"></div></section><section id="detail" aria-label="Habitante seleccionado" hidden><strong id="detail-name"></strong><p id="detail-status"></p><button id="follow" aria-pressed="false">Seguir con cámara</button><button id="clear-selection">Cerrar ficha</button><button id="appoint-chief" type="button" hidden>Nombrar líder</button><p id="worker-tools"></p><p id="archery-skill"></p><p id="mace-skill"></p><button id="request-tool" hidden></button></section><section id="build-panel"><h2>Construcción</h2><p>Cabaña · 12 madera y 6 piedra</p><button id="build-hut" aria-pressed="false">Colocar cabaña</button><button id="rotate-hut" disabled>Girar 90°</button><button id="confirm-hut" disabled>Confirmar</button><p id="build-message" role="status">Selecciona un plano para comenzar.</p><div id="buildings"></div></section><section id="kitchen-panel"><h2>Cocina comunal</h2><p id="kitchen-status"></p><small id="kitchen-stock"></small></section><section id="workshop-panel"><h2>Taller comunal</h2><p id="workshop-status"></p><div id="tool-orders"></div></section><section id="archery-panel"><h2>Campo de arquería</h2><p id="archery-status"></p><div id="archery-lanes"></div></section><section id="mace-panel"><h2>Campo de mazo</h2><p id="mace-status"></p><div id="mace-stations"></div></section><section id="fauna-panel"><h2>Fauna silvestre</h2><p id="fauna-status"></p><small id="fauna-stock"></small></section><section id="farm-panel"><h2>Agricultura</h2><p id="farm-status"></p><div id="farm-plots"></div></section><section id="pen-panel"><h2>Corral comunal</h2><p id="pen-status"></p><button id="focus-pen" type="button">Ver corral</button><div id="pen-slots"></div></section><div id="people"></div></aside>';
 const view=document.querySelector<HTMLElement>('#view')!;
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xaecbd2);scene.fog=new THREE.Fog(0xaecbd2,65,140);
 const camera=new THREE.PerspectiveCamera(52,1,.1,200);
@@ -283,7 +286,8 @@ const avatars=world.villagers.map(v=>{
  const craftHammer=createToolModel('martillo');craftHammer.position.set(0,-.55,.10);craftHammer.visible=false;model.rightArm.add(craftHammer);
  const bow=createPracticeBow();bow.position.set(0,-.55,.08);bow.visible=false;model.leftArm.add(bow);
  const mace=createPracticeMace();mace.position.set(0,-.55,.08);mace.visible=false;model.rightArm.add(mace);
- return {...model,cargo,woodCargo,stoneCargo,meatCargo,fruitCargo,waterCargo,toolModels,craftHammer,bow,mace};
+ const chiefEmblem=createChiefEmblem();model.body.add(chiefEmblem);
+ return {...model,cargo,woodCargo,stoneCargo,meatCargo,fruitCargo,waterCargo,toolModels,craftHammer,bow,mace,chiefEmblem};
 });
 const people=document.querySelector<HTMLElement>('#people')!;
 const detail=document.querySelector<HTMLElement>('#detail')!;
@@ -296,6 +300,25 @@ const requestButton=document.querySelector<HTMLButtonElement>('#request-tool')!;
 requestButton.onclick=()=>{if(selectedId&&requestWorkerTool(spatial.workshop,world,selectedId)){updateDetail();syncWorkshop();}};
 const followButton=document.querySelector<HTMLButtonElement>('#follow')!;
 let selectedId:string|null=null,following=false;
+const chiefStatus=document.querySelector<HTMLElement>('#chief-status')!;
+const chiefHistory=document.querySelector<HTMLElement>('#chief-history')!;
+const chiefName=document.querySelector<HTMLInputElement>('#chief-name')!;
+const chiefMessage=document.querySelector<HTMLElement>('#chief-message')!;
+const chiefRename=document.querySelector<HTMLFormElement>('#chief-rename')!;
+const focusChief=document.querySelector<HTMLButtonElement>('#focus-chief')!;
+const appointChief=document.querySelector<HTMLButtonElement>('#appoint-chief')!;
+let shownChiefId:string|null=null;
+function syncChief(){
+ const leader=currentChief(world,chief);
+ chiefStatus.textContent=leader?(leader.sex==='mujer'?'Jefa: ':'Jefe: ')+leader.name+' · '+leader.ageYears+' años · '+leader.job:'Sin líder adulto disponible';
+ chiefRename.hidden=!leader;focusChief.disabled=!leader;
+ if(shownChiefId!==chief.id){shownChiefId=chief.id;chiefName.value=leader?.name??'';chiefMessage.textContent='';}
+ chiefHistory.replaceChildren(...chief.history.slice(-5).reverse().map(term=>{const row=document.createElement('small');row.className='chief-term';row.textContent=term.name+' · '+(term.reason==='founder'?'Fundación':term.reason==='chosen'?'Elección':'Sucesión')+' · '+term.startTick+'–'+(term.endTick??'actualidad');return row;}));
+ for(const m of avatars)m.chiefEmblem.visible=!!leader&&m.root.userData.villagerId===leader.id;
+}
+chiefRename.onsubmit=e=>{e.preventDefault();if(renameChief(world,chief,chiefName.value)){chiefName.value=currentChief(world,chief)!.name;chiefMessage.textContent='Nombre actualizado';hud();}else chiefMessage.textContent='Escribe un nombre válido de 2 a 32 caracteres.';};
+focusChief.onclick=()=>{const leader=currentChief(world,chief);if(leader){selectVillager(leader.id);setFollowing(true);}};
+appointChief.onclick=()=>{if(selectedId&&chooseChief(world,chief,selectedId)){chiefMessage.textContent='Líder elegido';hud();}};
 function setFollowing(value:boolean){following=value;followButton.textContent=value?'Dejar de seguir':'Seguir con cámara';followButton.setAttribute('aria-pressed',String(value));}
 function selectVillager(id:string|null){
  selectedId=id;setFollowing(false);if(id){setPanelOpen(true);management.scrollTop=0;}
@@ -317,7 +340,8 @@ function updateDetail(){
  workerTools.textContent='Equipo: '+(spatial.workshop?.equipment.get(v.id)?.join(', ')||'ninguno')+(info.order&&!info.equipped?' · '+toolOrderView(info.order).label:'');
  requestButton.hidden=!info.canRequest;
  if(info.tool){const cost=recipes[info.tool];requestButton.textContent='Encargar '+info.tool+' · '+cost.madera+' madera / '+cost.piedra+' piedra';}
- detailName.textContent=v.name+' · '+v.ageYears+' años';
+ appointChief.hidden=!eligibleChief(v)||chief.id===v.id;
+ detailName.textContent=(chief.id===v.id?(v.sex==='mujer'?'Jefa · ':'Jefe · '):'')+v.name+' · '+v.ageYears+' años';
  detailStatus.textContent=v.sex+' · '+lifeStage(v.ageYears)+' · '+v.job+' · '+activityLabel(v)+' · Hambre '+v.hunger+' · Energía '+v.energy+' · Carga: '+quantity(v.inventory,'madera')+' madera / '+quantity(v.inventory,'piedra')+' piedra / '+quantity(v.inventory,'carne')+' carne / '+quantity(v.inventory,'fruta')+' fruta';
 }
 const labels=world.villagers.map(v=>{
@@ -360,9 +384,9 @@ let paused=false;const pause=document.querySelector<HTMLButtonElement>('#pause')
 function resize(){const w=view.clientWidth,h=view.clientHeight;if(w<=0||h<=0)return;renderer.setPixelRatio(renderQuality(w,devicePixelRatio).pixelRatio);renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}new ResizeObserver(resize).observe(view);resize();
 enableModelShadows(scene);if(ground instanceof THREE.Mesh)ground.castShadow=false;
 const stats=document.querySelector<HTMLElement>('#stats')!;
-function hud(){const k=spatial.kitchen;kitchenStatus.textContent=k?'Porciones: '+world.food+'/'+k.capacity+' · Asientos reservados: '+k.reservations.size+'/'+k.seats.length:'Cocina no disponible';kitchenStock.textContent='Carne cruda: '+quantity(spatial.depot.inventory,'carne')+' · Fruta: '+quantity(spatial.depot.inventory,'fruta');stats.textContent='Habitantes: '+world.villagers.length+' · Alimento: '+world.food+' · Tiempo: '+world.tick;world.villagers.forEach((v,i)=>{labels[i]!.status.textContent=activityLabel(v)+' · Hambre '+v.hunger+' · Energía '+v.energy+' · Trabajo '+v.work;});updateDetail();syncBuildings();syncWorkshop();syncArchery();syncMace();syncFauna();syncFarm();syncPen();}hud();
+function hud(){const k=spatial.kitchen;kitchenStatus.textContent=k?'Porciones: '+world.food+'/'+k.capacity+' · Asientos reservados: '+k.reservations.size+'/'+k.seats.length:'Cocina no disponible';kitchenStock.textContent='Carne cruda: '+quantity(spatial.depot.inventory,'carne')+' · Fruta: '+quantity(spatial.depot.inventory,'fruta');stats.textContent='Habitantes: '+world.villagers.length+' · Alimento: '+world.food+' · Tiempo: '+world.tick;world.villagers.forEach((v,i)=>{labels[i]!.name.textContent=(chief.id===v.id?'Líder · ':'')+v.name+' · '+v.ageYears+' años';labels[i]!.status.textContent=activityLabel(v)+' · Hambre '+v.hunger+' · Energía '+v.energy+' · Trabajo '+v.work;});updateDetail();syncBuildings();syncWorkshop();syncArchery();syncMace();syncFauna();syncFarm();syncPen();syncChief();}hud();
 let last=performance.now(),acc=0,elapsed=0;
-renderer.setAnimationLoop(now=>{const delta=Math.min((now-last)/1000,.25);last=now;if(!paused){acc+=delta;elapsed+=delta;while(acc>=1){stepSpatial(world,spatial);acc-=1;hud();}avatars.forEach((m,i)=>{
+renderer.setAnimationLoop(now=>{const delta=Math.min((now-last)/1000,.25);last=now;if(!paused){acc+=delta;elapsed+=delta;while(acc>=1){stepSpatial(world,spatial);reconcileChief(world,chief);acc-=1;hud();}avatars.forEach((m,i)=>{
  const v=world.villagers[i]!,g=m.root,a=spatial.agents.get(v.id)!;
  const p=displayPosition(a,acc);
  const dx=a.position.x-a.previous.x,dz=a.position.z-a.previous.z;
