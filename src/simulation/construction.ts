@@ -20,8 +20,16 @@ export const chiefHouseStages=[
  {name:'techo',madera:4,piedra:0,work:5},
  {name:'acabados',madera:0,piedra:2,work:4}
 ] as const;
-export type BuildingKind='cabaña'|'casa del jefe';
-export function buildingStages(kind:BuildingKind){return kind==='casa del jefe'?chiefHouseStages:hutStages;}
+export const penStages=[
+ {name:'marcado',madera:0,piedra:0,work:1},
+ {name:'base',madera:0,piedra:2,work:2},
+ {name:'postes',madera:4,piedra:0,work:3},
+ {name:'cercado',madera:6,piedra:0,work:4},
+ {name:'acceso',madera:2,piedra:0,work:2},
+ {name:'bebedero',madera:2,piedra:2,work:2}
+] as const;
+export type BuildingKind='cabaña'|'casa del jefe'|'corral';
+export function buildingStages(kind:BuildingKind){return kind==='corral'?penStages:kind==='casa del jefe'?chiefHouseStages:hutStages;}
 export function buildingCost(kind:BuildingKind){return buildingStages(kind).reduce((total,s)=>({madera:total.madera+s.madera,piedra:total.piedra+s.piedra,work:total.work+s.work}),{madera:0,piedra:0,work:0});}
 export type HutLevel=1|2|3|4|5;
 export const hutUpgrades={2:{madera:4,piedra:2,work:4},3:{madera:6,piedra:3,work:6},4:{madera:8,piedra:4,work:8},5:{madera:12,piedra:6,work:10}} as const;
@@ -32,7 +40,7 @@ export function placeHut(buildings:Building[],grid:Grid,id:string,center:Point,r
  return placeBuilding(buildings,grid,id,'cabaña',center,rotation,protectedCells);
 }
 export function placeBuilding(buildings:Building[],grid:Grid,id:string,kind:BuildingKind,center:Point,rotation:Rotation,protectedCells:readonly Point[]=[]):Building|null {
- if(kind!=='cabaña'&&kind!=='casa del jefe')return null;
+ if(kind!=='cabaña'&&kind!=='casa del jefe'&&kind!=='corral')return null;
  if(kind==='casa del jefe'&&buildings.some(b=>b.kind===kind))return null;
  if(!id||buildings.some(b=>b.id===id)||!Number.isInteger(center.x)||!Number.isInteger(center.z)||![0,1,2,3].includes(rotation))return null;
  const footprint:Point[]=[];
@@ -54,7 +62,7 @@ export function workRequirement(b:Building):{madera:number;piedra:number;work:nu
  return !completed(b)?buildingStages(b.kind)[b.stage]!:b.upgrade===null?null:hutUpgrades[b.upgrade];
 }
 export function missing(b:Building,r:Material):number {const requirement=workRequirement(b);return requirement?Math.max(0,requirement[r]-quantity(b.materials,r)):0;}
-export function sleepBonus(b:Building):number {return completed(b)?(b.kind==='casa del jefe'?6:(b.level-1)*3):0;}
+export function sleepBonus(b:Building):number {return completed(b)&&b.kind!=='corral'?(b.kind==='casa del jefe'?6:(b.level-1)*3):0;}
 export type BuildAction={kind:'pickup'|'deliver';resource:Material;amount:number;goal:Point}|{kind:'work';goal:Point}|{kind:'wait'};
 export function planBuild(b:Building,bag:Inventory,depot:{position:Point;inventory:Inventory},site:Point=b.access):BuildAction {
  if(!needsConstruction(b))return {kind:'wait'};

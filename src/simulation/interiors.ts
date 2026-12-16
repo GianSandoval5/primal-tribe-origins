@@ -11,10 +11,10 @@ export function familyBedPoints(b:Building):[Point,Point]{
 }
 export function nurseryPoint(b:Building):Point {return {x:b.center.x-(b.access.x-b.center.x)/2,z:b.center.z-(b.access.z-b.center.z)/2};}
 export function buildingGrid(base:Grid,buildings:readonly Building[],family:(b:Building)=>boolean=()=>false):Grid {
- return {...base,walkable:p=>base.walkable(p)&&buildings.every(b=>!b.footprint.some(q=>same(p,q))||(completed(b)&&(same(p,b.center)||same(p,doorway(b))||(family(b)&&(familyBedPoints(b).some(q=>same(p,q))||(b.level>=3&&same(p,nurseryPoint(b)))))))),
+ return {...base,walkable:p=>base.walkable(p)&&buildings.every(b=>!b.footprint.some(q=>same(p,q))||(completed(b)&&(b.kind==='corral'||same(p,b.center)||same(p,doorway(b))||(family(b)&&(familyBedPoints(b).some(q=>same(p,q))||(b.level>=3&&same(p,nurseryPoint(b)))))))),
  canStep:(from,to)=>base.canStep?.(from,to)!==false&&buildings.every(b=>{
   const inside=(p:Point)=>b.footprint.some(q=>same(p,q));
-  if(inside(from)===inside(to))return true;
+  if(inside(from)===inside(to)||b.kind==='corral'&&completed(b))return true;
   return completed(b)&&((same(from,doorway(b))&&same(to,b.access))||(same(to,doorway(b))&&same(from,b.access)));
  })};
 }
@@ -25,7 +25,7 @@ export function reserveBed(buildings:readonly Building[],beds:Map<string,string>
  let best:Building|null=null,length=Infinity;
  for(const b of buildings){
   const owner=beds.get(b.id);
-  if(!completed(b)||(owner!==undefined&&owner!==agentId)||occupied.some(p=>same(p,b.center)))continue;
+  if(b.kind!=='cabaña'||!completed(b)||(owner!==undefined&&owner!==agentId)||occupied.some(p=>same(p,b.center)))continue;
   const path=findPath(grid,from,b.center);
   if(!path)continue;
   if(owner===agentId)return b;
