@@ -5,3 +5,6 @@ Firebase opcional cuando se necesite sincronización/cuentas o publicación en F
 
 ## Territorio y ofrendas
 Incluir sectores reclamados (IDs deterministas), historial de ofrendas/expansiones, estado de solicitudes y recursos reservados cuando se implemente el ritual físico. Validar que el territorio fundador y sectores reclamados existan y sean contiguos; la compra debe ser atómica con el inventario y no repetirse al recargar. Guardar en la misma instantánea/transacción del mundo, sin dinero real ni dependencia de Firebase.
+
+## Crianza animal
+Persistir identidad de todos los animales, estado doméstico, sexo, edad, nutrición, descanso reproductivo, IDs de padres y contador Husbandry.nextBirth junto a plazas y tareas. Reconstruir modelos gráficos por ID tras cargar; no generar una nueva cría por reconstrucción de escena. Validar capacidad y unicidad de IDs. Los modelos y escalas visuales se derivan del estado, no son datos de guardado.
