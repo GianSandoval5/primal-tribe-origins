@@ -1,10 +1,10 @@
 import {createInventory,type Inventory} from './inventory.ts';
 import {founderIdentity,type Identity} from './identity.ts';
-export type Job = 'recolector' | 'constructor' | 'cazador' | 'cocinero' | 'guardia' | 'sin asignar' | 'leñador' | 'cantero' | 'artesano' | 'arquero' | 'guerrero de mazo';
+export type Job = 'recolector' | 'constructor' | 'cazador' | 'cocinero' | 'guardia' | 'sin asignar' | 'leñador' | 'cantero' | 'artesano' | 'arquero' | 'guerrero de mazo' | 'agricultor';
 export type Activity = 'trabajar' | 'comer' | 'dormir' | 'descansar' | 'esperar alimento';
 export interface Villager extends Identity { id: string; name: string; job: Job; activity: Activity; hunger: number; energy: number; work: number; inventory: Inventory }
 export interface World { tick: number; food: number; villagers: Villager[] }
-export const jobs: Job[] = ['recolector','constructor','cazador','cocinero','guardia','sin asignar','leñador','cantero','artesano','arquero','guerrero de mazo'];
+export const jobs: Job[] = ['recolector','constructor','cazador','cocinero','guardia','sin asignar','leñador','cantero','artesano','arquero','guerrero de mazo','agricultor'];
 const clamp = (value: number) => Math.max(0, Math.min(100, value));
 const producesFood = (job: Job) => job === 'cazador' || job === 'recolector';
 export function createWorld(): World {
@@ -16,7 +16,7 @@ export function decideActivity(v: Readonly<Villager>, food: number, kitchen=fals
  if(food>0 && (v.hunger>=90 || (v.activity==='comer' && v.hunger>30))) return 'comer';
  if(v.energy<=20 || (v.activity==='dormir' && v.energy<100)) return 'dormir';
  if(food>0 && v.hunger>=65) return 'comer';
- if(v.hunger>=65 && !producesFood(v.job) && !(kitchen && v.job==='cocinero')) return 'esperar alimento';
+ if(v.hunger>=65 && !producesFood(v.job) && !(kitchen && (v.job==='cocinero'||v.job==='agricultor'))) return 'esperar alimento';
  return v.job==='sin asignar'?'descansar':'trabajar';
 }
 export type ArrivalGate = (v: Villager) => boolean;
