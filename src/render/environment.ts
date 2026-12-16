@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import {environmentAt,environmentLabel,type Season} from '../simulation/environment.ts';
 import {ambientView,foliageColor,rainCount,rainDrop} from './environment-view.ts';
-import {terrainHeight} from '../world/terrain.ts';
 
 export function createEnvironmentScene(scene:THREE.Scene,sun:THREE.DirectionalLight,landscape:THREE.Group,hearth:THREE.Vector3|null){
  const hemisphere=scene.children.find((o):o is THREE.HemisphereLight=>o instanceof THREE.HemisphereLight);
