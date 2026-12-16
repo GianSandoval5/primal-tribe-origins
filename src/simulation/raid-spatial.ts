@@ -3,6 +3,7 @@ import {patrolSites} from './patrol-spatial.ts';
 import {patrolOwned} from './patrol.ts';
 import {towerSupport} from './watchtower.ts';
 import {raidSource} from './rivals.ts';
+import {relation} from './diplomacy.ts';
 import {advanceRaidWarrior,createRaidWarrior,MAX_WARRIOR_TRAVEL} from './raid-warrior.ts';
 import {findPath} from '../world/navigation.ts';
 import {quantity,withdraw} from './inventory.ts';
@@ -16,7 +17,7 @@ export function stepRaids(w:World,s:SpatialWorld):RaidOutcome|null {
  if(!s.raids||!s.territory)return null;
  const t=s.territory,grid={...s.grid,walkable:(p:{x:number;z:number})=>s.grid.walkable(p)&&patrolOwned(t,p)};
  const distance=(a:{x:number;z:number},b:{x:number;z:number})=>{const route=findPath(s.grid,a,b);return route&&route.length>1&&route.length-1<=MAX_WARRIOR_TRAVEL?route.length-1:null;};
- const camps=t.rivals;
+ const camps=t.rivals?.filter(c=>relation(c,w.tick)==='hostile');
  const sites=s.raids.active||w.tick<s.raids.nextTick?[]:patrolSites(s).filter(p=>findPath(grid,s.depot.position,p)!==null&&(!camps||raidSource(camps,p,distance)!==undefined));
  const wasActive=s.raids.active!==null;
  const guards=w.villagers.flatMap(v=>{const a=s.agents.get(v.id);return v.ageYears>=18&&v.job==='guardia'&&v.activity==='trabajar'&&a?.patrolAction&&patrolOwned(t,a.position)?[a.position]:[];});
