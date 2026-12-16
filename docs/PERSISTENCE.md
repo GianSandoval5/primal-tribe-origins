@@ -55,3 +55,5 @@ El workflow Game CI sigue siendo exclusivamente manual, sin permisos ni pasos de
 
 ## Ambiente determinista (PR #54)
 La hora, estaciones, perfiles meteorológicos y pulso de tormenta se derivan de World.tick y fracción visual acotada; no requieren campos adicionales ni migración de Snapshot v1. Conservan el mismo estado lógico al recuperar el tick. La fracción visual se reinicia tras recargar. El calendario y los intervalos son reglas del motor, cualquier cambio futuro deberá contemplar compatibilidad. No transcurre tiempo offline.
+
+La representación atmosférica del PR #55 usa solo tick y fracción visual; no persiste partículas, luces, colores, nubes ni mallas. Ajustes visuales del dispositivo no modifican la partida.
