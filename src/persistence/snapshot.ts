@@ -1,0 +1,60 @@
+import {createSpatialWorld,type SpatialWorld} from '../simulation/spatial.ts';
+import {jobs,type World,type Villager} from '../simulation/world.ts';
+import {resources,type Inventory} from '../simulation/inventory.ts';
+import {hutStages,completed} from '../simulation/construction.ts';
+import {createTerritory,adjacentSectors,offeringCost,owns} from '../simulation/territory.ts';
+import type {ChiefState} from '../simulation/chief.ts';
+import {createWorldGrid,type Grid,type Point} from '../world/navigation.ts';
+export const SAVE_VERSION=1;
+export type SpatialData=Omit<SpatialWorld,'grid'>;
+// Native structured-clone format for trusted local saves. No JSON imports in v1.
+export interface Snapshot {version:1;terrain:'default-42';world:World;chief:ChiefState;spatial:SpatialData}
+const fail=(message:string):never=>{throw new Error('Partida inválida: '+message);};
+const check=(ok:unknown,message:string)=>{if(!ok)fail(message);};
+const integer=(n:unknown,min=0,max=Number.MAX_SAFE_INTEGER)=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=min&&n<=max;
+const text=(s:unknown)=>typeof s==='string'&&s.length>0&&s.length<=128;
+const point=(p:Point)=>!!p&&integer(p.x,-47,47)&&integer(p.z,-47,47);
+const same=(a:Point,b:Point)=>a.x===b.x&&a.z===b.z;
+function inventory(i:Inventory){check(i&&integer(i.capacity)&&i.items&&typeof i.items==='object'&&!Array.isArray(i.items),'inventario');let count=0;for(const [r,n] of Object.entries(i.items)){check((resources as readonly string[]).includes(r)&&integer(n),'recurso');count+=n;}check(count<=i.capacity,'capacidad');}
+function person(v:Villager){check(v&&text(v.id)&&text(v.name)&&integer(v.ageYears,0,1000)&&jobs.includes(v.job)&&['hombre','mujer'].includes(v.sex)&&['trabajar','comer','dormir','descansar','esperar alimento'].includes(v.activity),'habitante');check(integer(v.hunger,0,100)&&integer(v.energy,0,100)&&integer(v.work)&&Array.isArray(v.parentIds)&&v.parentIds.every(text)&&!v.parentIds.includes(v.id),'identidad');check(v.appearance&&Number.isFinite(v.appearance.height)&&v.appearance.height>0&&v.appearance.height<=3&&[v.appearance.skin,v.appearance.hair,v.appearance.clothing].every(n=>integer(n,0,0xffffff)),'apariencia');inventory(v.inventory);}
+function unique(ids:string[],label:string){check(ids.every(text)&&new Set(ids).size===ids.length,label);}
+function route(r:Point[]|null,index:number){check(integer(index),'índice de ruta');if(r===null)return;check(Array.isArray(r)&&r.length>0&&r.length<=9025&&index<=r.length&&r.every(point),'ruta');for(let i=1;i<r.length;i++)check(Math.abs(r[i]!.x-r[i-1]!.x)+Math.abs(r[i]!.z-r[i-1]!.z)===1,'paso de ruta');}
+export function captureSnapshot(world:World,spatial:SpatialWorld,chief:ChiefState):Snapshot {
+ const {grid,...data}=spatial;return structuredClone({version:SAVE_VERSION,terrain:'default-42',world,chief,spatial:data});
+}
+// Checks core invariants for internal snapshots. This is not an untrusted-file validator.
+export function validateSnapshot(s:Snapshot):void{
+ check(s&&s.version===SAVE_VERSION&&s.terrain==='default-42','versión o terreno no compatible');
+ const {world:w,chief,spatial:d}=s;check(w&&d&&chief&&integer(w.tick)&&integer(w.food)&&Array.isArray(w.villagers)&&w.villagers.length<=1000,'mundo');
+ w.villagers.forEach(person);unique(w.villagers.map(v=>v.id),'IDs de habitantes');const ids=new Set(w.villagers.map(v=>v.id));
+ check(d.agents instanceof Map&&d.slots instanceof Map&&d.hauling instanceof Map&&d.beds instanceof Map&&d.crews instanceof Map,'mapas espaciales');
+ check(d.agents.size===ids.size&&d.slots.size===ids.size&&new Set(d.slots.values()).size===ids.size,'registro espacial');
+ for(const [id,a] of d.agents){check(ids.has(id)&&integer(d.slots.get(id))&&point(a.position)&&point(a.previous)&&point(a.destination)&&typeof a.blocked==='boolean'&&typeof a.executing==='boolean','agente');route(a.route,a.nextIndex);}
+ for(const [id,h] of d.hauling){check(ids.has(id)&&(!h.destination||point(h.destination)),'transporte');route(h.route,h.nextIndex);}
+ check(d.depot&&point(d.depot.position),'almacén');inventory(d.depot.inventory);
+ check(Array.isArray(d.nodes)&&Array.isArray(d.buildings),'recursos y edificios');unique(d.nodes.map(n=>n.id),'IDs de recursos');unique(d.buildings.map(b=>b.id),'IDs de edificios');
+ for(const n of d.nodes)check(n.position&&Number.isFinite(n.position.x)&&Number.isFinite(n.position.z)&&Math.abs(n.position.x)<=47&&Math.abs(n.position.z)<=47&&integer(n.remaining)&&['madera','piedra'].includes(n.resource)&&(n.reservedBy===null||ids.has(n.reservedBy)),'nodo de recursos');
+ const buildingIds=new Set(d.buildings.map(b=>b.id));const cells=new Set<string>();
+ for(const b of d.buildings){check(b.kind==='cabaña'&&point(b.center)&&point(b.access)&&integer(b.rotation,0,3)&&integer(b.level,1,5)&&integer(b.stage,0,hutStages.length)&&integer(b.work)&&Array.isArray(b.footprint)&&b.footprint.length===9,'edificio');check(b.upgrade===null||(completed(b)&&b.upgrade===b.level+1&&b.upgrade<=5),'mejora');const dir=[{x:0,z:2},{x:2,z:0},{x:0,z:-2},{x:-2,z:0}][b.rotation]!;check(same(b.access,{x:b.center.x+dir.x,z:b.center.z+dir.z}),'puerta');for(const p of b.footprint)check(Math.abs(p.x-b.center.x)<=1&&Math.abs(p.z-b.center.z)<=1,'huella');for(const p of [...b.footprint,b.access]){const key=p.x+','+p.z;check(point(p)&&!cells.has(key),'solapamiento de edificios');cells.add(key);}inventory(b.materials);}
+ for(const [id,owner] of d.beds)check(buildingIds.has(id)&&ids.has(owner),'cama');
+ for(const [id,slot] of d.crews)check(ids.has(id)&&buildingIds.has(slot.buildingId)&&point(slot.point),'cuadrilla');
+ if(d.homes){check(d.homes instanceof Map,'hogares');for(const [id,h] of d.homes)check(buildingIds.has(id)&&h.buildingId===id&&h.members.length===2&&h.members.every(x=>ids.has(x)),'hogar');}
+ if(d.lifecycle){check(d.lifecycle.deceased instanceof Map&&d.lifecycle.nextYear instanceof Map&&d.lifecycle.learning instanceof Map,'historia');for(const [id,r] of d.lifecycle.deceased){person(r.person);check(id===r.person.id&&!ids.has(id)&&point(r.position)&&integer(r.tick,0,w.tick),'archivo histórico');}}
+ if(d.families){check(d.families.pregnancies instanceof Map&&d.families.nurseries instanceof Map&&integer(d.families.nextBirth),'familias');for(const [id,n] of d.families.nurseries)check(buildingIds.has(id)&&n.buildingId===id&&ids.has(n.childId)&&w.villagers.some(v=>v.id===n.childId&&v.ageYears<3),'cuna');}
+ if(d.workshop){check(d.workshop.equipment instanceof Map&&Array.isArray(d.workshop.orders),'taller');for(const o of d.workshop.orders)inventory(o.materials);}
+ if(d.kitchen)check(d.kitchen.reservations instanceof Map&&Array.isArray(d.kitchen.seats),'cocina');
+ if(d.archery)check(d.archery.experience instanceof Map&&Array.isArray(d.archery.lanes),'arquería');
+ if(d.mace)check(d.mace.experience instanceof Map&&Array.isArray(d.mace.stations),'mazo');
+ if(d.pen)check(d.pen.tasks instanceof Map&&Array.isArray(d.pen.slots),'corral');
+ if(d.social)check(d.social.bonds instanceof Map,'relaciones');
+ if(d.fauna){check(Array.isArray(d.fauna.animals),'fauna');unique(d.fauna.animals.map(a=>a.id),'IDs de animales');for(const a of d.fauna.animals)check(point(a.position)&&point(a.previous)&&integer(a.meat),'animal');}
+ if(d.territory){const t=d.territory,expected=createTerritory(createWorldGrid(),[])!;check(JSON.stringify(t.sectors)===JSON.stringify(expected.sectors)&&t.founderId===expected.founderId,'sectores');check(Array.isArray(t.owned)&&Array.isArray(t.history)&&t.owned[0]===t.founderId&&t.owned.length===t.history.length+1,'historial territorial');const replay={...expected,owned:[expected.founderId],history:[] as typeof t.history};for(const [i,h] of t.history.entries()){check(h.sectorId===t.owned[i+1]&&adjacentSectors(replay).some(x=>x.id===h.sectorId),'sector no contiguo');const cost=offeringCost(replay);for(const r of ['madera','piedra','fruta'] as const)check(h.offering[r]===cost[r],'coste histórico');replay.owned.push(h.sectorId);replay.history.push(h);}check(!t.altar||(point(t.altar)&&owns(t,t.altar)),'altar');if(t.ritual){const q=t.ritual,cost=offeringCost(t);check(adjacentSectors(t).some(x=>x.id===q.sectorId)&&integer(q.progress,0,2),'ritual');for(const r of ['madera','piedra','fruta'] as const)check(q.cost[r]===cost[r]&&[q.remaining[r],q.carried[r],q.delivered[r]].every(n=>integer(n))&&q.remaining[r]+q.carried[r]+q.delivered[r]===q.cost[r],'reserva de ofrenda');}}
+ check(Array.isArray(chief.history)&&(chief.id===null||w.villagers.some(v=>v.id===chief.id&&v.ageYears>=18)),'liderazgo');
+}
+export function restoreSnapshot(snapshot:Snapshot,base:Grid=createWorldGrid()):{world:World;spatial:SpatialWorld;chief:ChiefState}{
+ validateSnapshot(snapshot);const {world,chief,spatial:data}=structuredClone(snapshot);
+ const spatial=createSpatialWorld(world,base,data.nodes,data.depot);
+ // Keep the original buildings array captured by buildingGrid; never replace it.
+ const {buildings,...rest}=data;Object.assign(spatial,rest);spatial.buildings.push(...buildings);
+ return {world,spatial,chief};
+}
