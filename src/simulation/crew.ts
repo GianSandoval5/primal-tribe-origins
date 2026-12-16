@@ -24,7 +24,8 @@ export function reserveCrew(crews:Crews,buildings:readonly Building[],grid:Grid,
  for(const b of buildings){if(!needsConstruction(b)||[...crews.values()].filter(s=>s.buildingId===b.id).length>=crewCapacity(b))continue;
   const priority=completed(b)?2:b.stage>0||b.work>0?0:1;
   for(const p of workPoints(b)){const a=assess(b,p);if(!a)continue;
-   if(!best||priority<best.priority||(priority===best.priority&&a.length<best.length))best={building:b,slot:{buildingId:b.id,point:{...p}},action:a.action,priority,length:a.length};}
+   if(!best||priority<best.priority||(priority===best.priority&&a.length<best.length))best={building:b,slot:{buildingId:b.id,point:{...p}},action:a.action,priority,length:a.length};
+  }
  }
  if(best)crews.set(v.id,best.slot);return best;
 }
