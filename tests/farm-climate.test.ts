@@ -1,0 +1,13 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createFarm,farmClimate,growFarm,GROW_TICKS,YIELD} from '../src/simulation/farm.ts';
+import {environmentAt,DAY_TICKS,SEASON_DAYS} from '../src/simulation/environment.ts';
+import {createWorld} from '../src/simulation/world.ts';
+import {createSpatialWorld,enableKitchen,enableFarm,stepSpatial} from '../src/simulation/spatial.ts';
+import {quantity} from '../src/simulation/inventory.ts';
+const grid={min:-20,max:20,walkable:()=>true};
+const rainTick=Array.from({length:4000},(_,i)=>i).find(i=>environmentAt(i).rain>=.55)!;
+const setup=()=>createFarm(grid,{x:0,z:0},[])!;
+test('rain irrigates only planted land and releases reservation without creating food',()=>{const f=setup(),p=f.plots[0]!;p.stage='sown';p.seed=false;p.owner='v0';growFarm(f,0);assert.equal(p.stage,'sown');growFarm(f,rainTick);assert.equal(p.stage,'growing');assert.equal(p.growth,0);assert.equal(p.fruit,0);assert.equal(p.owner,null);assert.ok(f.plots.slice(1).every(p=>p.stage==='empty'&&p.seed&&p.fruit===0));});
+test('winter slows growth, moderate rain may accelerate it, and harvest remains capped',()=>{const winter=DAY_TICKS*SEASON_DAYS*3,wet=Array.from({length:4000},(_,i)=>i).find(i=>farmClimate(i).growth===2)!;assert.equal(farmClimate(winter).growth,1);assert.equal(farmClimate(winter+1).growth,0);assert.ok(farmClimate(winter).slow);assert.equal(farmClimate(wet).growth,2);const f=setup(),p=f.plots[0]!;p.stage='growing';p.seed=false;p.growth=7;growFarm(f,wet);assert.equal(p.growth,GROW_TICKS);assert.equal(p.fruit,YIELD);growFarm(f,wet+1);assert.equal(p.fruit,YIELD);});
+test('spatial tick uses the weather and does not credit meals, water or fruit prematurely',()=>{const w=createWorld();const s=createSpatialWorld(w,grid,[]);enableKitchen(s);enableFarm(s);const p=s.farm!.plots[0]!;p.stage='sown';p.seed=false;w.tick=rainTick;const fruit=quantity(s.depot.inventory,'fruta'),water=quantity(s.depot.inventory,'agua');stepSpatial(w,s);assert.equal(p.stage,'growing');assert.equal(p.growth,0);assert.equal(p.fruit,0);assert.equal(quantity(s.depot.inventory,'fruta'),fruit);assert.equal(quantity(s.depot.inventory,'agua'),water);});
