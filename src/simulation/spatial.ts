@@ -13,6 +13,7 @@ import {createFauna,moveFauna,reserveAnimal,releaseAnimal,collectMeat,type Fauna
 import {createFarm,canFarm,releasePlot,growFarm,planFarm,executeFarm,type Farm,type FarmAction} from './farm.ts';
 import {createPen,canTame,releaseTame,planTame,executeTame,followTame,type Pen,type TameAction} from './pen.ts';
 import {activatePenExtension,canPlacePenExtension} from './pen-expansion.ts';
+import {applyStorageGrowth,storageBonus,deliveryPoints,canPlaceStorage} from './storage.ts';
 import {tickHusbandry,planCare,executeCare,type CareAction} from './husbandry.ts';
 import {createTerritory,owns,type Territory} from './territory.ts';
 import {findAltarSite} from './altar.ts';
@@ -126,6 +127,7 @@ export function placeSpatialHut(spatial:SpatialWorld,id:string,center:Point,rota
 }
 export function placeSpatialBuilding(spatial:SpatialWorld,id:string,kind:BuildingKind,center:Point,rotation:Rotation):Building|null {
  if(kind==='corral'&&(!spatial.fauna||!canPlacePenExtension(spatial.pen,spatial.buildings)))return null;
+ if(kind==='almacén'&&!canPlaceStorage(spatial.buildings))return null;
  const protectedCells=[spatial.depot.position,...[...spatial.agents.values()].flatMap(a=>[a.position,a.previous]),...[...spatial.crews.values()].map(s=>s.point)];
  for(const slot of spatial.slots.values())for(const activity of ['comer','dormir','descansar','esperar alimento'] as const)protectedCells.push(destinationFor(activity,'sin asignar',slot));
  if(spatial.workshop)protectedCells.push(spatial.workshop.position);
@@ -203,7 +205,7 @@ function arrive(world:World,spatial:SpatialWorld,v:Villager,chief?:ChiefState):b
   if(!state){state=createHaulState();spatial.hauling.set(v.id,state);}
   const agent={id:v.id,position:a.position,inventory:v.inventory};
   const equipped=hasTool(workshop,v.id,resource==='madera'?'hacha':'pico');
-  const amount=tickHaul(state,agent,spatial.grid,spatial.nodes,spatial.depot,resource,4,(equipped?2:1)+harvestResearchBonus(world,equipped));
+  const amount=tickHaul(state,agent,spatial.grid,spatial.nodes,spatial.depot,resource,4,(equipped?2:1)+harvestResearchBonus(world,equipped),deliveryPoints(spatial.buildings));
   a.position=agent.position;a.route=null;a.nextIndex=0;
   a.destination=state.destination??state.target?.approach??a.position;
   a.blocked=state.phase==='blocked'||state.phase==='storage-full';a.executing=amount>0;
@@ -289,7 +291,9 @@ export function stepSpatial(world:World,spatial:SpatialWorld,chief?:ChiefState):
   moveFauna(spatial.fauna,spatial.grid,world.tick,faunaProtected(spatial));
   if(spatial.pen)tickHusbandry(spatial.pen,spatial.fauna);
  }
+ const oldStorage=storageBonus(spatial.buildings);
  step(world,v=>arrive(world,spatial,v,chief),spatial.kitchen!==null);
+ applyStorageGrowth(spatial.depot.inventory,oldStorage,spatial.buildings);
  if(spatial.pen)for(const b of spatial.buildings)activatePenExtension(spatial.pen,b);
  if(spatial.social?.meeting){const ids=spatial.social.meeting.ids;const ready=new Set(ids.filter(id=>spatial.agents.get(id)?.socialAction==='waiting'));
   if(recordConversation(spatial.social,world,ready,spatial.lifecycle?.deceased))for(const id of ids)spatial.agents.get(id)!.socialAction='talking';}
