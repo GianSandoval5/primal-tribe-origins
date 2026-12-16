@@ -13,6 +13,7 @@ import {createFarm,canFarm,releasePlot,growFarm,planFarm,executeFarm,type Farm,t
 import {createPen,canTame,releaseTame,planTame,executeTame,followTame,type Pen,type TameAction} from './pen.ts';
 import {tickHusbandry,planCare,executeCare,type CareAction} from './husbandry.ts';
 import {createTerritory,owns,type Territory} from './territory.ts';
+import {findAltarSite} from './altar.ts';
 export interface AgentTravel { position:Point; previous:Point; destination:Point; route:Point[]|null; nextIndex:number; blocked:boolean; executing:boolean; crafting?:boolean; archeryAction?:ArcheryAction|null; maceAction?:MaceAction|null; huntAction?:'capture'|'collect'|null; farmAction?:FarmAction['kind']|null; tameAction?:TameAction['kind']|null; careAction?:CareAction['kind']|null }
 export interface SpatialWorld { grid:Grid; agents:Map<string,AgentTravel>; slots:Map<string,number>; nodes:ResourceNode[]; depot:Depot; hauling:Map<string,HaulState>; buildings:Building[]; beds:Map<string,string>; kitchen:Kitchen|null; workshop:Workshop|null; archery:ArcheryRange|null; mace:MaceField|null; fauna:Fauna|null; farm:Farm|null; pen:Pen|null; territory:Territory|null }
 const directions:Point[]=[{x:1,z:0},{x:1,z:1},{x:0,z:1},{x:-1,z:1},{x:-1,z:0},{x:-1,z:-1},{x:0,z:-1},{x:1,z:-1}];
@@ -41,13 +42,18 @@ function faunaProtected(spatial:SpatialWorld):Point[]{
  if(spatial.mace)points.push(...spatial.mace.stations.flatMap(s=>[s.stand,s.dummy]));
  if(spatial.farm)points.push(spatial.farm.water,...spatial.farm.plots.map(p=>p.position));
  if(spatial.pen)points.push(...spatial.pen.cells);
+ if(spatial.territory?.altar)points.push(spatial.territory.altar);
  return points;
 }
 // Activate after the initial communal facilities, before player construction.
 export function enableTerritory(spatial:SpatialWorld):boolean {
  if(spatial.territory||!spatial.kitchen||!spatial.workshop||!spatial.archery||!spatial.mace||!spatial.farm||!spatial.pen)return false;
  const territory=createTerritory(spatial.grid,faunaProtected(spatial));if(!territory)return false;
- spatial.territory=territory;return true;
+ const protectedCells=faunaProtected(spatial);
+ for(const slot of spatial.slots.values())for(const activity of ['comer','dormir','descansar','esperar alimento'] as const)protectedCells.push(destinationFor(activity,'sin asignar',slot));
+ if(spatial.fauna)protectedCells.push(...spatial.fauna.animals.filter(a=>a.meat>0).flatMap(a=>[a.position,a.previous]));
+ const altar=findAltarSite(territory,spatial.grid,spatial.depot.position,protectedCells);if(!altar)return false;
+ territory.altar=altar;spatial.territory=territory;return true;
 }
 export function enablePen(spatial:SpatialWorld):boolean {
  if(spatial.pen||!spatial.fauna||!spatial.kitchen)return false;
@@ -109,6 +115,7 @@ export function placeSpatialHut(spatial:SpatialWorld,id:string,center:Point,rota
  if(spatial.kitchen)protectedCells.push(spatial.kitchen.hearth,...spatial.kitchen.seats);
  if(spatial.farm)protectedCells.push(spatial.farm.water,...spatial.farm.plots.map(p=>p.position));
  if(spatial.pen)protectedCells.push(...spatial.pen.cells);
+ if(spatial.territory?.altar)protectedCells.push(spatial.territory.altar);
  if(spatial.fauna)protectedCells.push(...spatial.fauna.animals.filter(a=>a.meat>0).flatMap(a=>[a.position,a.previous]));
  const candidate=placeHut([...spatial.buildings],spatial.grid,id,center,rotation,protectedCells);
  if(!candidate)return null;
