@@ -8,7 +8,7 @@ import {assignJob} from './simulation/orders.ts';
 import {lifeStage} from './simulation/identity.ts';
 import {createLandscape} from './render/landscape.ts';
 import {terrainHeight,WORLD_SIZE} from './world/terrain.ts';
-import {createSpatialWorld,stepSpatial,displayPosition,placeSpatialHut,enableKitchen,enableWorkshop,enableArchery,enableMace,enableFauna,enableFarm,enablePen} from './simulation/spatial.ts';
+import {createSpatialWorld,stepSpatial,displayPosition,placeSpatialHut,enableKitchen,enableWorkshop,enableArchery,enableMace,enableFauna,enableFarm,enablePen,enableTerritory} from './simulation/spatial.ts';
 import {gridPoint,type Point} from './world/navigation.ts';
 import {requestUpgrade,type Rotation} from './simulation/construction.ts';
 import {quantity} from './simulation/inventory.ts';
@@ -35,6 +35,9 @@ import {enableHusbandry} from './simulation/husbandry.ts';
 import {growthView,careView} from './render/husbandry-view.ts';
 import {createChief,currentChief,eligibleChief,chooseChief,renameChief,reconcileChief} from './simulation/chief.ts';
 import {createChiefEmblem} from './render/chief.ts';
+import {claimSector,quoteExpansion,essentialReserve,owns} from './simulation/territory.ts';
+import {sectorRows,sectorState,sectorLabel,expansionLabels} from './render/territory-view.ts';
+import {createTerritoryModel,updateTerritoryModel,createAltarModel} from './render/territory.ts';
 const world=createWorld();
 const chief=createChief(world);
 const spatial=createSpatialWorld(world);
@@ -47,6 +50,7 @@ enableFauna(spatial);
 enableFarm(spatial);
 enablePen(spatial);
 if(spatial.pen)enableHusbandry(spatial.pen);
+enableTerritory(spatial);
 function activityLabel(v:Villager):string {
  const a=spatial.agents.get(v.id);
  if(!a)return 'Sin destino';
@@ -99,7 +103,7 @@ function activityLabel(v:Villager):string {
  return v.activity;
 }
 const app=document.querySelector<HTMLDivElement>('#app')!;
-app.innerHTML='<main id="view"></main><header><strong>PRIMAL TRIBE: Origins</strong><span id="stats"></span><span id="materials"></span><button id="reset-camera">Centrar</button><button id="pause">Pausar</button><select id="camera-mode" aria-label="Vista de cámara"></select><button id="toggle-management" aria-controls="management" aria-expanded="true">Gestión</button></header><aside id="management"><h2>Tribu fundadora</h2><p>Toca a un habitante o selecciónalo de la lista.</p><section id="chief-panel"><h2>Liderazgo de la tribu</h2><p id="chief-status"></p><button id="focus-chief" type="button">Seguir líder</button><form id="chief-rename"><label for="chief-name">Nombre del líder</label><input id="chief-name" maxlength="32" minlength="2" required><button type="submit">Guardar nombre</button></form><small id="chief-message" role="status"></small><div id="chief-history"></div></section><section id="detail" aria-label="Habitante seleccionado" hidden><strong id="detail-name"></strong><p id="detail-status"></p><button id="follow" aria-pressed="false">Seguir con cámara</button><button id="clear-selection">Cerrar ficha</button><button id="appoint-chief" type="button" hidden>Nombrar líder</button><p id="worker-tools"></p><p id="archery-skill"></p><p id="mace-skill"></p><button id="request-tool" hidden></button></section><section id="build-panel"><h2>Construcción</h2><p>Cabaña · 12 madera y 6 piedra</p><button id="build-hut" aria-pressed="false">Colocar cabaña</button><button id="rotate-hut" disabled>Girar 90°</button><button id="confirm-hut" disabled>Confirmar</button><p id="build-message" role="status">Selecciona un plano para comenzar.</p><div id="buildings"></div></section><section id="kitchen-panel"><h2>Cocina comunal</h2><p id="kitchen-status"></p><small id="kitchen-stock"></small></section><section id="workshop-panel"><h2>Taller comunal</h2><p id="workshop-status"></p><div id="tool-orders"></div></section><section id="archery-panel"><h2>Campo de arquería</h2><p id="archery-status"></p><div id="archery-lanes"></div></section><section id="mace-panel"><h2>Campo de mazo</h2><p id="mace-status"></p><div id="mace-stations"></div></section><section id="fauna-panel"><h2>Fauna silvestre</h2><p id="fauna-status"></p><small id="fauna-stock"></small></section><section id="farm-panel"><h2>Agricultura</h2><p id="farm-status"></p><div id="farm-plots"></div></section><section id="pen-panel"><h2>Corral comunal</h2><p id="pen-status"></p><button id="focus-pen" type="button">Ver corral</button><div id="pen-slots"></div></section><div id="people"></div></aside>';
+app.innerHTML='<main id="view"></main><header><strong>PRIMAL TRIBE: Origins</strong><span id="stats"></span><span id="materials"></span><button id="reset-camera">Centrar</button><button id="pause">Pausar</button><select id="camera-mode" aria-label="Vista de cámara"></select><button id="toggle-management" aria-controls="management" aria-expanded="true">Gestión</button></header><aside id="management"><h2>Tribu fundadora</h2><p>Toca a un habitante o selecciónalo de la lista.</p><section id="chief-panel"><h2>Liderazgo de la tribu</h2><p id="chief-status"></p><button id="focus-chief" type="button">Seguir líder</button><form id="chief-rename"><label for="chief-name">Nombre del líder</label><input id="chief-name" maxlength="32" minlength="2" required><button type="submit">Guardar nombre</button></form><small id="chief-message" role="status"></small><div id="chief-history"></div></section><section id="territory-panel"><h2>Territorio · Madre Tierra</h2><p id="territory-status"></p><div id="sector-grid" aria-label="Mapa de sectores"></div><small>Verde: propio · Arena: contiguo · Gris: lejano</small><p id="offering-cost"></p><p id="offering-quote"></p><button id="focus-sector" type="button">Ver sector</button><button id="focus-altar" type="button">Ver altar</button><button id="claim-sector" type="button">Realizar ofrenda</button><small id="offering-message" role="status"></small><div id="expansion-history"></div></section><section id="detail" aria-label="Habitante seleccionado" hidden><strong id="detail-name"></strong><p id="detail-status"></p><button id="follow" aria-pressed="false">Seguir con cámara</button><button id="clear-selection">Cerrar ficha</button><button id="appoint-chief" type="button" hidden>Nombrar líder</button><p id="worker-tools"></p><p id="archery-skill"></p><p id="mace-skill"></p><button id="request-tool" hidden></button></section><section id="build-panel"><h2>Construcción</h2><p>Cabaña · 12 madera y 6 piedra</p><button id="build-hut" aria-pressed="false">Colocar cabaña</button><button id="rotate-hut" disabled>Girar 90°</button><button id="confirm-hut" disabled>Confirmar</button><p id="build-message" role="status">Selecciona un plano para comenzar.</p><div id="buildings"></div></section><section id="kitchen-panel"><h2>Cocina comunal</h2><p id="kitchen-status"></p><small id="kitchen-stock"></small></section><section id="workshop-panel"><h2>Taller comunal</h2><p id="workshop-status"></p><div id="tool-orders"></div></section><section id="archery-panel"><h2>Campo de arquería</h2><p id="archery-status"></p><div id="archery-lanes"></div></section><section id="mace-panel"><h2>Campo de mazo</h2><p id="mace-status"></p><div id="mace-stations"></div></section><section id="fauna-panel"><h2>Fauna silvestre</h2><p id="fauna-status"></p><small id="fauna-stock"></small></section><section id="farm-panel"><h2>Agricultura</h2><p id="farm-status"></p><div id="farm-plots"></div></section><section id="pen-panel"><h2>Corral comunal</h2><p id="pen-status"></p><button id="focus-pen" type="button">Ver corral</button><div id="pen-slots"></div></section><div id="people"></div></aside>';
 const view=document.querySelector<HTMLElement>('#view')!;
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xaecbd2);scene.fog=new THREE.Fog(0xaecbd2,65,140);
 const camera=new THREE.PerspectiveCamera(52,1,.1,200);
@@ -118,6 +122,8 @@ const resetCamera=document.querySelector<HTMLButtonElement>('#reset-camera')!;re
 const sun=createLighting(scene,quality.shadowSize);
 function mesh(geo:THREE.BufferGeometry,color:number,x:number,y:number,z:number,parent:THREE.Object3D=scene){const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color}));m.position.set(x,y,z);parent.add(m);return m;}
 const landscape=createLandscape();scene.add(landscape);const ground=landscape.children[0]!;
+const territoryModel=createTerritoryModel();scene.add(territoryModel.root);
+if(spatial.territory?.altar){const altar=createAltarModel(spatial.territory.altar);scene.add(altar);enableModelShadows(altar);}
 enableModelShadows(landscape);if(ground instanceof THREE.Mesh)ground.castShadow=false;
 mesh(new THREE.CylinderGeometry(1,1,.2,10),0x66635a,0,.1,0);const fire=mesh(new THREE.ConeGeometry(.5,1.2,7),0xff8a36,0,.7,0);
 const depotModel=createDepotModel(spatial.depot.position);scene.add(depotModel.root);
@@ -227,7 +233,9 @@ function refreshPreview(){
  const d=offsets[rotation]!,x=p.x+d.x,z=p.z+d.z;
  previewDoor.position.set(x,terrainHeight(x,z)+.09,z);previewDoor.visible=true;
  confirmButton.disabled=!candidate;
- buildMessage.textContent=candidate?'Terreno disponible. Confirma el plano.':'Zona no disponible. Elige otro terreno.';
+ const cells=[{x,z}];for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)cells.push({x:p.x+dx,z:p.z+dz});
+ const outside=spatial.territory&&cells.some(cell=>!owns(spatial.territory!,cell));
+ buildMessage.textContent=candidate?'Terreno disponible. Confirma el plano.':outside?'Fuera de tu territorio. Reclama el sector antes de construir.':'Zona no disponible. Elige otro terreno.';
 }
 function setPlacement(active:boolean){
  placing=active;buildPoint=null;buildButton.textContent=active?'Cancelar plano':'Colocar cabaña';
@@ -308,6 +316,41 @@ const chiefRename=document.querySelector<HTMLFormElement>('#chief-rename')!;
 const focusChief=document.querySelector<HTMLButtonElement>('#focus-chief')!;
 const appointChief=document.querySelector<HTMLButtonElement>('#appoint-chief')!;
 let shownChiefId:string|null=null;
+const territoryStatus=document.querySelector<HTMLElement>('#territory-status')!;
+const sectorGrid=document.querySelector<HTMLElement>('#sector-grid')!;
+const offeringCostLabel=document.querySelector<HTMLElement>('#offering-cost')!;
+const offeringQuote=document.querySelector<HTMLElement>('#offering-quote')!;
+const offeringMessage=document.querySelector<HTMLElement>('#offering-message')!;
+const expansionHistory=document.querySelector<HTMLElement>('#expansion-history')!;
+const focusSector=document.querySelector<HTMLButtonElement>('#focus-sector')!;
+const focusAltar=document.querySelector<HTMLButtonElement>('#focus-altar')!;
+const claimButton=document.querySelector<HTMLButtonElement>('#claim-sector')!;
+let selectedSector:string|null=null,sectorGridKey='';
+function moveTerritoryCamera(x:number,z:number){setFollowing(false);const target=new THREE.Vector3(x,terrainHeight(x,z)+.5,z);const shift=target.clone().sub(controls.target);controls.target.copy(target);camera.position.add(shift);controls.update();}
+focusSector.onclick=()=>{const s=spatial.territory?.sectors.find(s=>s.id===selectedSector);if(s)moveTerritoryCamera((s.minX+s.maxX)/2,(s.minZ+s.maxZ)/2);};
+focusAltar.onclick=()=>{const p=spatial.territory?.altar;if(p)moveTerritoryCamera(p.x,p.z);};
+function syncTerritory(){
+ const t=spatial.territory;
+ if(!t){territoryStatus.textContent='Territorio no disponible';claimButton.disabled=true;focusSector.disabled=true;focusAltar.disabled=true;return;}
+ const count=t.owned.length;
+ territoryStatus.textContent='Sectores propios: '+count+'/'+t.sectors.length+' · Habitantes: '+world.villagers.length+' · Camas: '+spatial.buildings.filter(b=>constructionView(b).finished).length;
+ const key=t.owned.join('|')+';'+selectedSector;
+ if(key!==sectorGridKey){sectorGridKey=key;const rows=sectorRows(t);sectorGrid.style.gridTemplateColumns='repeat('+Math.max(...rows.map(r=>r.length))+',minmax(0,1fr))';
+  sectorGrid.replaceChildren(...rows.flatMap(row=>row.map(s=>{const button=document.createElement('button');const state=sectorState(t,s);button.type='button';button.className='sector-cell '+state;button.textContent=s.id===t.founderId?'Inicio':s.x+','+s.z;button.setAttribute('aria-label',sectorLabel(s)+' · '+(state==='owned'?'Propio':state==='available'?'Contiguo':'Lejano'));button.setAttribute('aria-pressed',String(s.id===selectedSector));button.onclick=()=>{selectedSector=s.id;offeringMessage.textContent='';syncTerritory();};return button;})));
+ }
+ updateTerritoryModel(territoryModel,t,selectedSector);
+ focusSector.disabled=!selectedSector;focusAltar.disabled=!t.altar;
+ const selected=t.sectors.find(s=>s.id===selectedSector);
+ const bag=spatial.depot.inventory;
+ if(!selected){offeringCostLabel.textContent='Selecciona un sector en el mapa.';offeringQuote.textContent='';claimButton.disabled=true;}
+ else{const quote=quoteExpansion(t,spatial.grid,spatial.depot.position,bag,world,chief,chief.id??'',selected.id);
+  offeringCostLabel.textContent=sectorLabel(selected)+' · Ofrenda: '+quote.cost.madera+' madera / '+quote.cost.piedra+' piedra / '+quote.cost.fruta+' fruta. Disponible: '+quantity(bag,'madera')+' / '+quantity(bag,'piedra')+' / '+quantity(bag,'fruta')+'.';
+  offeringQuote.textContent=(quote.ok?'Lista para confirmar con el líder.':expansionLabels[quote.reason])+ ' Reserva mínima: '+essentialReserve.madera+' madera, '+essentialReserve.piedra+' piedra, '+essentialReserve.fruta+' fruta.';
+  claimButton.disabled=!quote.ok;
+ }
+ expansionHistory.replaceChildren(...t.history.slice(-5).reverse().map(h=>{const row=document.createElement('small');row.className='chief-term';const s=t.sectors.find(s=>s.id===h.sectorId);row.textContent=(s?sectorLabel(s):h.sectorId)+' · Tiempo '+h.tick+' · '+h.offering.madera+' madera / '+h.offering.piedra+' piedra / '+h.offering.fruta+' fruta';return row;}));
+}
+claimButton.onclick=()=>{const t=spatial.territory;if(!t||!selectedSector)return;const result=claimSector(t,spatial.grid,spatial.depot.position,spatial.depot.inventory,world,chief,chief.id??'',selectedSector);offeringMessage.textContent=result.ok?'Ofrenda completada. Nuevo territorio disponible.':expansionLabels[result.reason];hud();};
 function syncChief(){
  const leader=currentChief(world,chief);
  chiefStatus.textContent=leader?(leader.sex==='mujer'?'Jefa: ':'Jefe: ')+leader.name+' · '+leader.ageYears+' años · '+leader.job:'Sin líder adulto disponible';
@@ -384,7 +427,7 @@ let paused=false;const pause=document.querySelector<HTMLButtonElement>('#pause')
 function resize(){const w=view.clientWidth,h=view.clientHeight;if(w<=0||h<=0)return;renderer.setPixelRatio(renderQuality(w,devicePixelRatio).pixelRatio);renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}new ResizeObserver(resize).observe(view);resize();
 enableModelShadows(scene);if(ground instanceof THREE.Mesh)ground.castShadow=false;
 const stats=document.querySelector<HTMLElement>('#stats')!;
-function hud(){const k=spatial.kitchen;kitchenStatus.textContent=k?'Porciones: '+world.food+'/'+k.capacity+' · Asientos reservados: '+k.reservations.size+'/'+k.seats.length:'Cocina no disponible';kitchenStock.textContent='Carne cruda: '+quantity(spatial.depot.inventory,'carne')+' · Fruta: '+quantity(spatial.depot.inventory,'fruta');stats.textContent='Habitantes: '+world.villagers.length+' · Alimento: '+world.food+' · Tiempo: '+world.tick;world.villagers.forEach((v,i)=>{labels[i]!.name.textContent=(chief.id===v.id?'Líder · ':'')+v.name+' · '+v.ageYears+' años';labels[i]!.status.textContent=activityLabel(v)+' · Hambre '+v.hunger+' · Energía '+v.energy+' · Trabajo '+v.work;});updateDetail();syncBuildings();syncWorkshop();syncArchery();syncMace();syncFauna();syncFarm();syncPen();syncChief();}hud();
+function hud(){const k=spatial.kitchen;kitchenStatus.textContent=k?'Porciones: '+world.food+'/'+k.capacity+' · Asientos reservados: '+k.reservations.size+'/'+k.seats.length:'Cocina no disponible';kitchenStock.textContent='Carne cruda: '+quantity(spatial.depot.inventory,'carne')+' · Fruta: '+quantity(spatial.depot.inventory,'fruta');stats.textContent='Habitantes: '+world.villagers.length+' · Alimento: '+world.food+' · Tiempo: '+world.tick;world.villagers.forEach((v,i)=>{labels[i]!.name.textContent=(chief.id===v.id?'Líder · ':'')+v.name+' · '+v.ageYears+' años';labels[i]!.status.textContent=activityLabel(v)+' · Hambre '+v.hunger+' · Energía '+v.energy+' · Trabajo '+v.work;});updateDetail();syncBuildings();syncWorkshop();syncArchery();syncMace();syncFauna();syncFarm();syncPen();syncChief();syncTerritory();}hud();
 let last=performance.now(),acc=0,elapsed=0;
 renderer.setAnimationLoop(now=>{const delta=Math.min((now-last)/1000,.25);last=now;if(!paused){acc+=delta;elapsed+=delta;while(acc>=1){stepSpatial(world,spatial);reconcileChief(world,chief);acc-=1;hud();}avatars.forEach((m,i)=>{
  const v=world.villagers[i]!,g=m.root,a=spatial.agents.get(v.id)!;
