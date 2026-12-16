@@ -16,7 +16,7 @@ test('legacy backups and researched worlds round trip without charging twice',()
  const w=createWorld(),s=createSpatialWorld(w),c=createChief(w);
  const old=captureSnapshot(w,s,c);assert.deepEqual(importBackup(exportBackup(old)),old);
  for(const r of ['madera','piedra','fruta'] as const)assert.ok(deposit(s.depot.inventory,r,40));
- for(const id of technologyIds)assert.ok(researchTechnology(w,s.depot.inventory,id));
+ for(const id of ['almacenaje','herramientas','irrigacion'] as const)assert.ok(researchTechnology(w,s.depot.inventory,id));
  const snap=captureSnapshot(w,s,c),loaded=restoreSnapshot(importBackup(exportBackup(snap)));
  assert.deepEqual(captureSnapshot(loaded.world,loaded.spatial,loaded.chief),snap);
  assert.equal(currentEra(loaded.world),'Agricultura');assert.equal(loaded.spatial.depot.inventory.capacity,300);

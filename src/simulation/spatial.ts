@@ -1,5 +1,5 @@
 import {step,type Villager,type World,type Activity,type Job} from './world.ts';
-import {farmResearchBonus,harvestResearchBonus} from './technology.ts';
+import {farmResearchBonus,harvestResearchBonus,hasTechnology} from './technology.ts';
 import {createWorldGrid,findPath,advanceRoute,type Grid,type Point} from '../world/navigation.ts';
 import {createDepot,createHaulState,interruptHaul,tickHaul,type Depot,type HaulState} from './haul.ts';
 import {createResourceNodes,releaseReservation,type ResourceNode,type HarvestResource} from './resources.ts';
@@ -24,6 +24,7 @@ import {tickPatrol} from './patrol-spatial.ts';
 import {stepRaids} from './raid-spatial.ts';
 import {stepRivalResidents} from './rivals-spatial.ts';
 import {stepTrade} from './trade-spatial.ts';
+import {createCopperWorks,planCopper,executeCopper,type CopperWorks} from './copper.ts';
 import type {TradeJourney} from './trade.ts';
 import {canPlaceWatchtower} from './watchtower.ts';
 import type {RaidState} from './incursions.ts';
@@ -35,9 +36,9 @@ import {homeOf,reconcileHomes,familySleep,type Homes} from './homes.ts';
 import {createFamilies,tickFamilies,planInfantCare,careDuty,feedInfant,nurseryFor,type Families} from './families.ts';
 import {createLifecycle,advanceAges,archiveDeath,recordLearning,type Lifecycle} from './lifecycle.ts';
 export interface AgentTravel { position:Point; previous:Point; destination:Point; route:Point[]|null; nextIndex:number; blocked:boolean; executing:boolean; crafting?:boolean; archeryAction?:ArcheryAction|null; maceAction?:MaceAction|null; huntAction?:'capture'|'collect'|null; farmAction?:FarmAction['kind']|null; tameAction?:TameAction['kind']|null; careAction?:CareAction['kind']|null; ritualAction?:RitualAction|null; buildAction?:Exclude<BuildAction['kind'],'wait'>|null; buildTarget?:string|null; socialPartner?:string|null; socialAction?:'walking'|'waiting'|'talking'|null; infantCare?:'walking'|'feeding'|null; fishingAction?:FishingAction['kind']|null; patrolAction?:'walking'|'watching'|null }
-export interface SpatialWorld { grid:Grid; agents:Map<string,AgentTravel>; slots:Map<string,number>; nodes:ResourceNode[]; depot:Depot; hauling:Map<string,HaulState>; buildings:Building[]; beds:Map<string,string>; kitchen:Kitchen|null; workshop:Workshop|null; archery:ArcheryRange|null; mace:MaceField|null; fauna:Fauna|null; farm:Farm|null; pen:Pen|null; territory:Territory|null; crews:Crews; social:Social|null; homes:Homes|null; families:Families|null; lifecycle:Lifecycle|null; fishing?:Fishery; raids?:RaidState; trade?:TradeJourney }
+export interface SpatialWorld { grid:Grid; agents:Map<string,AgentTravel>; slots:Map<string,number>; nodes:ResourceNode[]; depot:Depot; hauling:Map<string,HaulState>; buildings:Building[]; beds:Map<string,string>; kitchen:Kitchen|null; workshop:Workshop|null; archery:ArcheryRange|null; mace:MaceField|null; fauna:Fauna|null; farm:Farm|null; pen:Pen|null; territory:Territory|null; crews:Crews; social:Social|null; homes:Homes|null; families:Families|null; lifecycle:Lifecycle|null; fishing?:Fishery; raids?:RaidState; trade?:TradeJourney; copper?:CopperWorks }
 const directions:Point[]=[{x:1,z:0},{x:1,z:1},{x:0,z:1},{x:-1,z:1},{x:-1,z:0},{x:-1,z:-1},{x:0,z:-1},{x:1,z:-1}];
-const radii:Record<Job,number>={recolector:8,cazador:7,constructor:5,cocinero:4,guardia:6,'sin asignar':3,leñador:8,cantero:8,artesano:4,arquero:8,'guerrero de mazo':8,agricultor:7,domador:8,pescador:8};
+const radii:Record<Job,number>={recolector:8,cazador:7,constructor:5,cocinero:4,guardia:6,'sin asignar':3,leñador:8,cantero:8,artesano:4,arquero:8,'guerrero de mazo':8,agricultor:7,domador:8,pescador:8,minero:8,fundidor:4};
 const same=(a:Point,b:Point)=>a.x===b.x&&a.z===b.z;
 export function destinationFor(activity:Activity,job:Job,slot:number):Point {
  const d=directions[slot%directions.length]!;
@@ -68,9 +69,20 @@ function faunaProtected(spatial:SpatialWorld):Point[]{
  if(spatial.farm)points.push(spatial.farm.water,...spatial.farm.plots.map(p=>p.position));
  if(spatial.pen)points.push(...spatial.pen.cells);
  if(spatial.fishing)points.push(...spatial.fishing.sites.map(s=>s.position));
+ if(spatial.copper)points.push(spatial.copper.vein,spatial.copper.furnace);
  if(spatial.territory?.altar)points.push(spatial.territory.altar);
  if(spatial.social?.meeting)points.push(...spatial.social.meeting.points);
  return points;
+}
+export function enableCopper(world:World,spatial:SpatialWorld):boolean {
+ if(spatial.copper||!hasTechnology(world,'metalurgia')||!spatial.territory)return false;
+ const excluded=faunaProtected(spatial);for(const slot of spatial.slots.values())for(const activity of ['comer','dormir','descansar','esperar alimento'] as const)excluded.push(destinationFor(activity,'sin asignar',slot));
+ if(spatial.fauna)excluded.push(...spatial.fauna.animals.filter(a=>a.meat>0).flatMap(a=>[a.position,a.previous]));
+ const cells:Point[]=[];const t=spatial.territory;for(const sector of t.sectors.filter(s=>t.owned.includes(s.id)))for(let x=sector.minX;x<=sector.maxX;x++)for(let z=sector.minZ;z<=sector.maxZ;z++){const p={x,z};if(spatial.grid.walkable(p)&&!excluded.some(q=>same(p,q)))cells.push(p);}
+ const dist=(p:Point)=>Math.abs(p.x-spatial.depot.position.x)+Math.abs(p.z-spatial.depot.position.z);cells.sort((a,b)=>dist(a)-dist(b)||a.x-b.x||a.z-b.z);
+ const furnace=cells.find(p=>findPath(spatial.grid,spatial.depot.position,p));if(!furnace)return false;
+ const vein=cells.find(p=>Math.abs(p.x-furnace.x)+Math.abs(p.z-furnace.z)>=4&&findPath(spatial.grid,spatial.depot.position,p));if(!vein)return false;
+ spatial.copper=createCopperWorks(vein,furnace);return true;
 }
 export function enableFishing(spatial:SpatialWorld):boolean {
  if(spatial.fishing||!spatial.kitchen)return false;
@@ -156,6 +168,7 @@ export function placeSpatialBuilding(spatial:SpatialWorld,id:string,kind:Buildin
  if(spatial.pen)protectedCells.push(...spatial.pen.cells);
  if(spatial.fishing)protectedCells.push(...spatial.fishing.sites.map(s=>s.position));
  if(spatial.trade)protectedCells.push(spatial.trade.position,spatial.trade.previous);
+ if(spatial.copper)protectedCells.push(spatial.copper.vein,spatial.copper.furnace);
  if(spatial.raids?.active){protectedCells.push(spatial.raids.active.position);const warrior=spatial.raids.active.warrior;if(warrior)protectedCells.push(warrior.position,warrior.previous);}
  if(spatial.social?.meeting)protectedCells.push(...spatial.social.meeting.points);
  if(spatial.territory?.altar)protectedCells.push(spatial.territory.altar);
@@ -237,6 +250,13 @@ function arrive(world:World,spatial:SpatialWorld,v:Villager,chief?:ChiefState):b
   return a.executing;
  }
  if(state && state.phase!=='idle'){interruptHaul(state,v.id,spatial.nodes);a.route=null;}
+ if((v.job==='minero'||v.job==='fundidor')&&v.activity==='trabajar'){
+  const c=spatial.copper,action=c&&hasTechnology(world,'metalurgia')?planCopper(c,v.job,v.inventory,spatial.depot):null;
+  if(!c||!action){a.blocked=true;a.route=null;return false;}
+  a.destination={...action.goal};a.route=findPath(spatial.grid,a.position,action.goal);a.nextIndex=1;a.blocked=a.route===null;if(!a.route)return false;
+  if(same(a.position,action.goal)){a.executing=executeCopper(c,v.job,v.inventory,spatial.depot,a.position,action);return a.executing;}
+  const travel=advanceRoute(a.position,a.route,a.nextIndex,1);a.position=travel.position;a.nextIndex=travel.nextIndex;return false;
+ }
  if(territory&&v.job==='guardia'&&v.ageYears>=18&&v.activity==='trabajar')return tickPatrol(spatial,a,slot,previousPatrol);
  const order=workshop&&v.job==='artesano'&&v.activity==='trabajar'?workshop.orders.find(o=>o.status==='pending'):undefined;
  const craft=order&&workshop?planCraft(workshop,order,v.inventory,spatial.depot):null;
