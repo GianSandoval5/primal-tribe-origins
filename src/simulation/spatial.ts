@@ -12,8 +12,9 @@ import {createFauna,moveFauna,reserveAnimal,releaseAnimal,collectMeat,type Fauna
 import {createFarm,canFarm,releasePlot,growFarm,planFarm,executeFarm,type Farm,type FarmAction} from './farm.ts';
 import {createPen,canTame,releaseTame,planTame,executeTame,followTame,type Pen,type TameAction} from './pen.ts';
 import {tickHusbandry,planCare,executeCare,type CareAction} from './husbandry.ts';
+import {createTerritory,owns,type Territory} from './territory.ts';
 export interface AgentTravel { position:Point; previous:Point; destination:Point; route:Point[]|null; nextIndex:number; blocked:boolean; executing:boolean; crafting?:boolean; archeryAction?:ArcheryAction|null; maceAction?:MaceAction|null; huntAction?:'capture'|'collect'|null; farmAction?:FarmAction['kind']|null; tameAction?:TameAction['kind']|null; careAction?:CareAction['kind']|null }
-export interface SpatialWorld { grid:Grid; agents:Map<string,AgentTravel>; slots:Map<string,number>; nodes:ResourceNode[]; depot:Depot; hauling:Map<string,HaulState>; buildings:Building[]; beds:Map<string,string>; kitchen:Kitchen|null; workshop:Workshop|null; archery:ArcheryRange|null; mace:MaceField|null; fauna:Fauna|null; farm:Farm|null; pen:Pen|null }
+export interface SpatialWorld { grid:Grid; agents:Map<string,AgentTravel>; slots:Map<string,number>; nodes:ResourceNode[]; depot:Depot; hauling:Map<string,HaulState>; buildings:Building[]; beds:Map<string,string>; kitchen:Kitchen|null; workshop:Workshop|null; archery:ArcheryRange|null; mace:MaceField|null; fauna:Fauna|null; farm:Farm|null; pen:Pen|null; territory:Territory|null }
 const directions:Point[]=[{x:1,z:0},{x:1,z:1},{x:0,z:1},{x:-1,z:1},{x:-1,z:0},{x:-1,z:-1},{x:0,z:-1},{x:1,z:-1}];
 const radii:Record<Job,number>={recolector:8,cazador:7,constructor:5,cocinero:4,guardia:6,'sin asignar':3,leñador:8,cantero:8,artesano:4,arquero:8,'guerrero de mazo':8,agricultor:7,domador:8};
 const same=(a:Point,b:Point)=>a.x===b.x&&a.z===b.z;
@@ -30,7 +31,7 @@ export function createSpatialWorld(world:World,base:Grid=createWorldGrid(),nodes
   slots.set(v.id,i);const position=destinationFor('descansar',v.job,i);
   agents.set(v.id,{position,previous:{...position},destination:{...position},route:null,nextIndex:0,blocked:false,executing:false});
  });
- return {grid,agents,slots,nodes,depot,hauling:new Map(),buildings,beds:new Map(),kitchen:null,workshop:null,archery:null,mace:null,fauna:null,farm:null,pen:null};
+ return {grid,agents,slots,nodes,depot,hauling:new Map(),buildings,beds:new Map(),kitchen:null,workshop:null,archery:null,mace:null,fauna:null,farm:null,pen:null,territory:null};
 }
 function faunaProtected(spatial:SpatialWorld):Point[]{
  const points=[spatial.depot.position,...spatial.buildings.flatMap(b=>[...b.footprint,b.access]),...[...spatial.agents.values()].map(a=>a.position)];
@@ -41,6 +42,12 @@ function faunaProtected(spatial:SpatialWorld):Point[]{
  if(spatial.farm)points.push(spatial.farm.water,...spatial.farm.plots.map(p=>p.position));
  if(spatial.pen)points.push(...spatial.pen.cells);
  return points;
+}
+// Activate after the initial communal facilities, before player construction.
+export function enableTerritory(spatial:SpatialWorld):boolean {
+ if(spatial.territory||!spatial.kitchen||!spatial.workshop||!spatial.archery||!spatial.mace||!spatial.farm||!spatial.pen)return false;
+ const territory=createTerritory(spatial.grid,faunaProtected(spatial));if(!territory)return false;
+ spatial.territory=territory;return true;
 }
 export function enablePen(spatial:SpatialWorld):boolean {
  if(spatial.pen||!spatial.fauna||!spatial.kitchen)return false;
@@ -105,6 +112,7 @@ export function placeSpatialHut(spatial:SpatialWorld,id:string,center:Point,rota
  if(spatial.fauna)protectedCells.push(...spatial.fauna.animals.filter(a=>a.meat>0).flatMap(a=>[a.position,a.previous]));
  const candidate=placeHut([...spatial.buildings],spatial.grid,id,center,rotation,protectedCells);
  if(!candidate)return null;
+ if(spatial.territory&&[...candidate.footprint,candidate.access].some(p=>!owns(spatial.territory!,p)))return null;
  const proposed=buildingGrid(spatial.grid,[candidate]);
  if(!findPath(proposed,spatial.depot.position,candidate.access))return null;
  spatial.buildings.push(candidate);return candidate;
