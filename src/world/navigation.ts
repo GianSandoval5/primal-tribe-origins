@@ -1,6 +1,6 @@
 import {generateNature,riverCenter,RIVER_HALF_WIDTH,WORLD_SIZE,type Nature} from './terrain.ts';
 export interface Point { x:number; z:number }
-export interface Grid { min:number; max:number; walkable:(p:Point)=>boolean }
+export interface Grid { min:number; max:number; walkable:(p:Point)=>boolean; canStep?:(from:Point,to:Point)=>boolean }
 export const gridPoint=(p:Point):Point=>({x:Math.round(p.x),z:Math.round(p.z)});
 const key=(p:Point)=>`${p.x},${p.z}`;
 const distance=(a:Point,b:Point)=>Math.abs(a.x-b.x)+Math.abs(a.z-b.z);
@@ -38,7 +38,7 @@ export function findPath(grid:Grid,start:Point,goal:Point):Point[]|null {
   }
   for(const d of directions){
    const next={x:current.point.x+d.x,z:current.point.z+d.z},nextKey=key(next),g=current.g+1;
-   if(!inside(grid,next)||!grid.walkable(next)||g>=(best.get(nextKey)??Infinity))continue;
+   if(!inside(grid,next)||!grid.walkable(next)||grid.canStep?.(current.point,next)===false||g>=(best.get(nextKey)??Infinity))continue;
    best.set(nextKey,g);previous.set(nextKey,current.point);open.push({point:next,g,f:g+distance(next,goal)});
   }
  }
