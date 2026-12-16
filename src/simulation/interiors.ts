@@ -4,10 +4,18 @@ const same=(a:Point,b:Point)=>a.x===b.x&&a.z===b.z;
 export function doorway(b:Building):Point {
  return {x:(b.center.x+b.access.x)/2,z:(b.center.z+b.access.z)/2};
 }
-// The 3x3 hut has one walkable central bed cell and one entrance cell.
-// Unfinished buildings remain entirely blocked; completed walls never become shortcuts.
-export function buildingGrid(base:Grid,buildings:readonly Building[]):Grid {
- return {...base,walkable:p=>base.walkable(p)&&buildings.every(b=>!b.footprint.some(q=>same(p,q))||(completed(b)&&(same(p,b.center)||same(p,doorway(b)))))};
+// Two lateral bed cells connected to the central aisle, rotated with the door.
+export function familyBedPoints(b:Building):[Point,Point]{
+ const dx=(b.access.x-b.center.x)/2,dz=(b.access.z-b.center.z)/2;
+ return [{x:b.center.x-dz,z:b.center.z+dx},{x:b.center.x+dz,z:b.center.z-dx}];
+}
+export function buildingGrid(base:Grid,buildings:readonly Building[],family:(b:Building)=>boolean=()=>false):Grid {
+ return {...base,walkable:p=>base.walkable(p)&&buildings.every(b=>!b.footprint.some(q=>same(p,q))||(completed(b)&&(same(p,b.center)||same(p,doorway(b))||(family(b)&&familyBedPoints(b).some(q=>same(p,q)))))),
+ canStep:(from,to)=>base.canStep?.(from,to)!==false&&buildings.every(b=>{
+  const inside=(p:Point)=>b.footprint.some(q=>same(p,q));
+  if(inside(from)===inside(to))return true;
+  return completed(b)&&((same(from,doorway(b))&&same(to,b.access))||(same(to,doorway(b))&&same(from,b.access)));
+ })};
 }
 export function releaseBed(beds:Map<string,string>,agentId:string):void {
  for(const [id,owner] of beds)if(owner===agentId)beds.delete(id);

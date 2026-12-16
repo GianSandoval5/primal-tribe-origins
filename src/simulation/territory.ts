@@ -34,7 +34,7 @@ function reachable(t:Territory,grid:Grid,origin:Point,s:Sector):boolean {
   const p=queue[i]!;if(sectorAt(t,p)?.id===s.id)return true;
   for(const d of [{x:1,z:0},{x:0,z:1},{x:-1,z:0},{x:0,z:-1}]){
    const q={x:p.x+d.x,z:p.z+d.z},key=`${q.x},${q.z}`;
-   if(seen.has(key)||q.x<grid.min||q.x>grid.max||q.z<grid.min||q.z>grid.max||!grid.walkable(q)||(!owns(t,q)&&sectorAt(t,q)?.id!==s.id))continue;
+   if(seen.has(key)||q.x<grid.min||q.x>grid.max||q.z<grid.min||q.z>grid.max||!grid.walkable(q)||grid.canStep?.(p,q)===false||(!owns(t,q)&&sectorAt(t,q)?.id!==s.id))continue;
    seen.add(key);queue.push(q);
   }
  }
