@@ -74,3 +74,6 @@ Los edificios de tipo `corral` conservan huella, rotación, etapa y acopio. Al c
 
 ## Consejo tribal (PR #68 candidato)
 `World.council` opcional contiene solo `mode` (manual/asistido/delegado) y `priority` (alimento/construcción/defensa/bienestar). Ausencia equivale a manual/alimento. Snapshot v1 valida enum y campos; las asignaciones se guardan como profesiones existentes, nunca se ejecuta una orden al restaurar. Consejeros y propuestas se derivan del estado actual; no se almacenan duplicados. Binarios antiguos pueden rechazar el campo nuevo.
+
+## Atributos de liderazgo (PR #69 candidato)
+Rango, atributos y frecuencia de revisión se derivan del historial de mandatos, tick y datos del habitante actual. No se añade campo ni se migra Snapshot v1; reelegir conserva los mandatos personales, suceder no transfiere experiencia. No hay avance offline. La fuerza, inteligencia, carisma y resistencia son indicadores provisionales, no modifican todavía combate, economía ni salud.

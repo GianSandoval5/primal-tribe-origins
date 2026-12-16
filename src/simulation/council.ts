@@ -8,7 +8,8 @@ export interface CouncilWorld {tick:number;food:number;villagers:readonly Counci
 export interface CouncilNeeds {kitchen:boolean;rawFood:number;farm:boolean;construction:number;woodMissing:number;stoneMissing:number;woodAvailable:boolean;stoneAvailable:boolean;archery:boolean;busy:readonly string[]}
 export type CouncilJob='recolector'|'cocinero'|'agricultor'|'constructor'|'leñador'|'cantero'|'arquero';
 export interface CouncilAdvice {id:string;job:CouncilJob;reason:string}
-export const COUNCIL_INTERVAL=12;
+import {BASE_COUNCIL_INTERVAL} from './leadership.ts';
+export const COUNCIL_INTERVAL=BASE_COUNCIL_INTERVAL;
 const adult=(v:CouncilPerson)=>Number.isFinite(v.ageYears)&&v.ageYears>=18;
 export function validCouncil(value:unknown):boolean {
  if(value===undefined)return true;
@@ -53,9 +54,9 @@ export function recommendCouncil(world:CouncilWorld,chiefId:string|null,needs:Co
  // Wellbeing avoids assigning nonessential work while provisions are adequate.
  return null;
 }
-export function runCouncil(world:CouncilWorld,chiefId:string|null,needs:CouncilNeeds,assign:(id:string,job:CouncilJob)=>boolean,automatic:boolean):boolean {
+export function runCouncil(world:CouncilWorld,chiefId:string|null,needs:CouncilNeeds,assign:(id:string,job:CouncilJob)=>boolean,automatic:boolean,interval=COUNCIL_INTERVAL):boolean {
  const mode=councilSettings(world).mode;
- if(automatic?(mode!=='delegado'||world.tick%COUNCIL_INTERVAL!==0):mode!=='asistido')return false;
+ if(automatic?(mode!=='delegado'||world.tick%interval!==0):mode!=='asistido')return false;
  const advice=recommendCouncil(world,chiefId,needs);
  return advice!==null&&assign(advice.id,advice.job);
 }

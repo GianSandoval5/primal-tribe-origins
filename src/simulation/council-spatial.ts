@@ -1,4 +1,5 @@
 import {runCouncil,type CouncilNeeds} from './council.ts';
+import {leadershipInterval} from './leadership.ts';
 import {missing,needsConstruction} from './construction.ts';
 import {quantity} from './inventory.ts';
 import {assignJob} from './orders.ts';
@@ -14,5 +15,5 @@ export function councilNeeds(s:SpatialWorld):CouncilNeeds {
  busy:[...(s.social?.meeting?.ids??[]),...[...(s.families?.nurseries.values()??[])].flatMap(n=>n.caregiver===null?[]:[n.caregiver])]};
 }
 export function applySpatialCouncil(w:World,s:SpatialWorld,c:ChiefState,automatic:boolean):boolean {
- return runCouncil(w,c.id,councilNeeds(s),(id,job)=>assignJob(w,[id],job).ok,automatic);
+ return runCouncil(w,c.id,councilNeeds(s),(id,job)=>assignJob(w,[id],job).ok,automatic,leadershipInterval(w,c));
 }

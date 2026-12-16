@@ -1,0 +1,20 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createWorld} from '../src/simulation/world.ts';
+import {createChief,chooseChief} from '../src/simulation/chief.ts';
+import {createSpatialWorld,placeSpatialBuilding,stepSpatial} from '../src/simulation/spatial.ts';
+import {setCouncil} from '../src/simulation/council.ts';
+import {leadershipProfile,leadershipInterval} from '../src/simulation/leadership.ts';
+import {captureSnapshot,restoreSnapshot} from '../src/persistence/snapshot.ts';
+import {exportBackup} from '../src/persistence/backup.ts';
+import {importBackup} from '../src/persistence/import.ts';
+const grid={min:-12,max:12,walkable:()=>true};
+test('experienced chief changes delegated review cadence and personal rank survives backup',()=>{
+ const w=createWorld();w.villagers=w.villagers.slice(0,3);w.villagers[0]!.job='guardia';w.villagers[1]!.job='sin asignar';w.villagers[2]!.job='recolector';
+ const c=createChief(w),s=createSpatialWorld(w,grid,[]);assert.ok(placeSpatialBuilding(s,'hut','cabaña',{x:-5,z:0},3));
+ setCouncil(w,'delegado','construcción');w.tick=121;
+ assert.equal(leadershipInterval(w,c),11);const saved=captureSnapshot(w,s,c),r=restoreSnapshot(importBackup(exportBackup(saved)),grid);
+ assert.deepEqual(leadershipProfile(r.world,r.chief),leadershipProfile(w,c));assert.equal(r.world.villagers[1]!.job,'sin asignar');
+ stepSpatial(w,s,c);assert.equal(w.villagers[1]!.job,'constructor');assert.equal(w.villagers[0]!.job,'guardia');
+ assert.ok(chooseChief(w,c,w.villagers[2]!.id));assert.equal(leadershipInterval(w,c),12);
+});

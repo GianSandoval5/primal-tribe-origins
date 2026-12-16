@@ -1,5 +1,6 @@
-import {councilModes,councilPriorities,councilSettings,setCouncil,councilMembers,recommendCouncil,COUNCIL_INTERVAL,type CouncilMode,type CouncilPriority} from '../simulation/council.ts';
+import {councilModes,councilPriorities,councilSettings,setCouncil,councilMembers,recommendCouncil,type CouncilMode,type CouncilPriority} from '../simulation/council.ts';
 import {councilNeeds,applySpatialCouncil} from '../simulation/council-spatial.ts';
+import {leadershipInterval} from '../simulation/leadership.ts';
 import type {World} from '../simulation/world.ts';
 import type {SpatialWorld} from '../simulation/spatial.ts';
 import type {ChiefState} from '../simulation/chief.ts';
@@ -23,7 +24,7 @@ export function mountCouncilPanel(container:HTMLElement,w:World,s:SpatialWorld,c
   const advisors=councilMembers(w,c.id);members.textContent=advisors.length?'Consejeros: '+advisors.map(v=>v.name+' ('+v.job+')').join(' · '):'Sin consejo adulto disponible.';
   const next=recommendCouncil(w,c.id,councilNeeds(s));const name=w.villagers.find(v=>v.id===next?.id)?.name;
   advice.textContent=next?'Propuesta: '+(name??next.id)+' → '+next.job+' · '+next.reason:'Sin asignaciones recomendadas.';
-  if(config.mode==='delegado')advice.textContent+=' Revisión cada '+COUNCIL_INTERVAL+' ticks.';
+  if(config.mode==='delegado')advice.textContent+=' Revisión cada '+leadershipInterval(w,c)+' ticks.';
   apply.disabled=config.mode!=='asistido'||!next;
  }
  refresh();return refresh;
