@@ -3,6 +3,7 @@ import {deposit,withdraw,transfer,freeCapacity,quantity,type Inventory} from './
 import {rawSpace} from './kitchen.ts';
 import {lifeStage} from './identity.ts';
 import type {Villager} from './world.ts';
+import {environmentAt} from './environment.ts';
 export interface Plot {id:string;position:Point;owner:string|null;stage:'empty'|'sown'|'growing'|'ripe';growth:number;fruit:number;seed:boolean}
 export interface Farm {plots:Plot[];water:Point}
 export const GROW_TICKS=8,YIELD=8;
@@ -20,7 +21,18 @@ export function createFarm(grid:Grid,origin:Point,protectedCells:readonly Point[
 }
 export function canFarm(v:Villager):boolean{return v.job==='agricultor'&&v.activity==='trabajar'&&['adulto','anciano'].includes(lifeStage(v.ageYears));}
 export function releasePlot(f:Farm,id:string){for(const p of f.plots)if(p.owner===id)p.owner=null;}
-export function growFarm(f:Farm){for(const p of f.plots)if(p.stage==='growing'&&++p.growth>=GROW_TICKS){p.stage='ripe';p.fruit=YIELD;}}
+export function farmClimate(tick:number){
+ const e=environmentAt(tick),wet=e.rain>=.55,slow=e.season==='invierno'||e.rain>=.85;
+ return {naturalIrrigation:wet,growth:slow?(tick%2===0?1:0):wet&&tick%3===0?2:1,slow};
+}
+export function growFarm(f:Farm,tick?:number){
+ const climate=tick===undefined?{naturalIrrigation:false,growth:1}:farmClimate(tick);
+ for(const p of f.plots){
+  // Only an already sown plot can receive natural irrigation; never create seeds or fruit.
+  if(p.stage==='sown'&&climate.naturalIrrigation){p.stage='growing';p.growth=0;p.owner=null;continue;}
+  if(p.stage==='growing'){p.growth=Math.min(GROW_TICKS,p.growth+climate.growth);if(p.growth>=GROW_TICKS){p.stage='ripe';p.fruit=YIELD;}}
+ }
+}
 export type FarmAction={kind:'store'|'water'|'sow'|'irrigate'|'harvest';goal:Point;plot?:Plot};
 function plotAction(f:Farm,p:Plot,bag:Inventory):FarmAction|null {
  if(p.stage==='empty'&&p.seed)return {kind:'sow',goal:p.position,plot:p};
