@@ -8,3 +8,6 @@ Incluir sectores reclamados (IDs deterministas), historial de ofrendas/expansion
 
 ## Crianza animal
 Persistir identidad de todos los animales, estado doméstico, sexo, edad, nutrición, descanso reproductivo, IDs de padres y contador Husbandry.nextBirth junto a plazas y tareas. Reconstruir modelos gráficos por ID tras cargar; no generar una nueva cría por reconstrucción de escena. Validar capacidad y unicidad de IDs. Los modelos y escalas visuales se derivan del estado, no son datos de guardado.
+
+## Liderazgo
+Persistir ChiefState.id e historial de mandatos con ID del habitante, nombre, inicio/fin y motivo de elección. Validar el líder adulto existente y reconciliar vacancias al cargar; no duplicar el mandato vigente. El distintivo 3D se deriva del ID del líder.
