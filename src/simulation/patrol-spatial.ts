@@ -8,7 +8,8 @@ export function patrolSites(s:SpatialWorld):Point[]{
 }
 export function tickPatrol(s:SpatialWorld,a:AgentTravel,slot:number,previous:AgentTravel['patrolAction']):boolean{
  const territory=s.territory;if(!territory)return false;
- const points=patrolSites(s);
+ const incident=s.raids?.active?.position;
+ const points=incident&&patrolOwned(territory,incident)&&s.grid.walkable(incident)?[incident]:patrolSites(s);
  // A guard returning from outside may use the ordinary grid until back inside.
  const grid:Grid=patrolOwned(territory,a.position)?{...s.grid,walkable:p=>s.grid.walkable(p)&&patrolOwned(territory,p)}:s.grid;
  const goal=a.destination,next=a.route?.[a.nextIndex]??goal;
