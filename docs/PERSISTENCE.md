@@ -22,3 +22,6 @@ Persistir Social.bonds como pares de clave canónica e IDs de habitantes, afinid
 
 ## Hogares familiares
 Persistir SpatialWorld.homes como mapa de ID de cabaña a Home (ID de edificio y dos IDs de adultos con pareja recíproca). Comprobar cabaña terminada de nivel >=2, exclusividad de residentes y referencias; no duplicar reservas individuales en hogar asignado. Derivar coordenadas y poses de camas a partir de rotación, índice de miembro y geometría; reconstruir restricciones de aristas de navegación. Liberar hogar inválido sin alterar inventario ni crear edificios. Futuras ampliaciones para menores necesitan capacidad real y migración del esquema.
+
+## Gestación y nacimientos
+Persistir SpatialWorld.families (pregnancies, nurseries, nextBirth), referencias a vivienda y padres, progreso, nacimiento y cuidador. La gestación reserva una plaza infantil; no recrear nacimiento durante carga. Validar unicidad de childId, correspondencia con parentIds y un ocupante infantil por cuna, registro de agente/slot por ID; mantener la gestación pausada si falta vivienda válida. Cuna, modelo de bebé y pose se derivan de estado y geometría. La edad permanece fija en esta versión; migrar plazas infantiles y tutoría cuando se implemente ciclo vital.
