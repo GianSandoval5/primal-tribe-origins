@@ -1,0 +1,8 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {environmentAt} from '../src/simulation/environment.ts';
+import {ambientView,foliageColor,rainCount,rainDrop} from '../src/render/environment-view.ts';
+import {terrainHeight} from '../src/world/terrain.ts';
+test('night lowers sun, lights fires and rain reduces visibility',()=>{const day=environmentAt(60),night={...day,daylight:0,cloud:0,rain:0},storm={...day,rain:1,cloud:1,lightning:1};const a=ambientView(day),b=ambientView(night),c=ambientView(storm);assert.ok(a.sunIntensity>b.sunIntensity);assert.ok(b.fireIntensity>a.fireIntensity);assert.ok(c.fogFar<a.fogFar);assert.ok(c.rainOpacity>0);assert.equal(ambientView(storm,true).flash,0);assert.equal(c.flash,1);assert.ok(c.sunIntensity<a.sunIntensity);});
+test('rain has bounded world-space volume and never falls beneath terrain at start',()=>{const e={...environmentAt(0),wind:1,rain:1},out={x:0,y:0,z:0,endX:0,endY:0,endZ:0};for(let i=0;i<rainCount(false);i++){assert.equal(rainDrop(i,135.5,e,12,-9,out),out);assert.ok(Math.abs(out.x-12)<=21&&Math.abs(out.z+9)<=21);assert.ok(out.y>=terrainHeight(out.x,out.z));assert.ok(out.endY<=out.y);assert.ok(Number.isFinite(out.endX));}assert.ok(rainCount(true)<rainCount(false));});
+test('foliage has distinct seasonal tint and rain is deterministic',()=>{assert.equal(new Set(['primavera','verano','otoño','invierno'].map(s=>foliageColor(s as Parameters<typeof foliageColor>[0]))).size,4);const e=environmentAt(200),a={x:0,y:0,z:0,endX:0,endY:0,endZ:0},b={...a};assert.deepEqual(rainDrop(4,201,e,0,0,a),rainDrop(4,201,e,0,0,b));});

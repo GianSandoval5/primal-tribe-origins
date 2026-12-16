@@ -39,6 +39,7 @@ export function createLandscape(seed=42):THREE.Group{
  const crowns=new THREE.InstancedMesh(new THREE.ConeGeometry(1.15,3.1,7),new THREE.MeshStandardMaterial({color:0x3c7049,flatShading:true}),trees.length);
  const upperCrowns=new THREE.InstancedMesh(new THREE.ConeGeometry(.8,2.2,7),new THREE.MeshStandardMaterial({color:0x476f43,flatShading:true}),trees.length);
  const stones=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(.62),new THREE.MeshStandardMaterial({color:0x96928a,flatShading:true}),rocks.length);
+ crowns.name=upperCrowns.name='Seasonal foliage';
  const dummy=new THREE.Object3D();
  trees.forEach((p,i)=>{
   const y=terrainHeight(p.x,p.z);
