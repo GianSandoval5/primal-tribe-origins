@@ -153,7 +153,7 @@ export function placeSpatialBuilding(spatial:SpatialWorld,id:string,kind:Buildin
  if(spatial.farm)protectedCells.push(spatial.farm.water,...spatial.farm.plots.map(p=>p.position));
  if(spatial.pen)protectedCells.push(...spatial.pen.cells);
  if(spatial.fishing)protectedCells.push(...spatial.fishing.sites.map(s=>s.position));
- if(spatial.raids?.active)protectedCells.push(spatial.raids.active.position);
+ if(spatial.raids?.active){protectedCells.push(spatial.raids.active.position);const warrior=spatial.raids.active.warrior;if(warrior)protectedCells.push(warrior.position,warrior.previous);}
  if(spatial.social?.meeting)protectedCells.push(...spatial.social.meeting.points);
  if(spatial.territory?.altar)protectedCells.push(spatial.territory.altar);
  if(spatial.fauna)protectedCells.push(...spatial.fauna.animals.filter(a=>a.meat>0).flatMap(a=>[a.position,a.previous]));

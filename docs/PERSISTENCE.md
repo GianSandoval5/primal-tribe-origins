@@ -95,3 +95,6 @@ Nuevo tipo de edificio `torre de vigilancia` en snapshot v1, nivel único, seis 
 
 ## Habitantes rivales (PR #75 candidato)
 `RivalCamp.residents` opcional en v1: dos IDs estables, posición y posición anterior enteras, índice de destino 0–4 y descanso 0–2. Se valida sector, zona de campamento, desplazamiento máximo de una celda y posiciones actuales distintas. Campamentos anteriores sin habitantes se conservan al importar e inicializan en el siguiente tick; las rutas se recalculan, sin progreso offline. No se mezclan con World.villagers ni se duplican modelos al guardar.
+
+## Guerreros de incursión (PR #76 candidato)
+`Raid.warrior` opcional conserva posición, anterior y presupuesto entero de viaje de 1–256 ticks; requiere `rivalId`. Plazo = inicio + presupuesto + 24. Se valida posición entera en mapa y desplazamiento máximo de una celda. Incursiones antiguas sin guerrero conservan plazo y resolución anteriores. No hay entidades Three.js ni avance offline en la partida.

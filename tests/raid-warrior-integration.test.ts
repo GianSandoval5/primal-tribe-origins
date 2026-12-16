@@ -1,0 +1,14 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createWorld} from '../src/simulation/world.ts';
+import {createChief} from '../src/simulation/chief.ts';
+import {createSpatialWorld,stepSpatial} from '../src/simulation/spatial.ts';
+import {createTerritory} from '../src/simulation/territory.ts';
+import {enableRivals} from '../src/simulation/rivals-spatial.ts';
+import {enableRaids} from '../src/simulation/raid-spatial.ts';
+import {captureSnapshot,restoreSnapshot} from '../src/persistence/snapshot.ts';
+import {exportBackup} from '../src/persistence/backup.ts';
+import {importBackup} from '../src/persistence/import.ts';
+import {sameRaidPoint} from '../src/simulation/raid-warrior.ts';
+const grid={min:-47,max:47,walkable:()=>true};
+test('named raid dispatches warrior from a camp, persists travel and reaches the frontier',()=>{const w=createWorld(),c=createChief(w),s=createSpatialWorld(w,grid,[]);for(const v of w.villagers)v.job='sin asignar';s.territory=createTerritory(s.grid,[])!;assert.ok(enableRivals(s));assert.ok(enableRaids(w,s));s.raids!.nextTick=1;stepSpatial(w,s,c);const a=s.raids!.active!,warrior=a.warrior!,camp=s.territory.rivals!.find(c=>c.id===a.rivalId)!;assert.deepEqual(warrior.position,camp.position);assert.ok(!sameRaidPoint(warrior.position,a.position));stepSpatial(w,s,c);assert.equal(Math.abs(warrior.position.x-warrior.previous.x)+Math.abs(warrior.position.z-warrior.previous.z),1);assert.equal(a.defense,0);const snap=captureSnapshot(w,s,c),r=restoreSnapshot(importBackup(exportBackup(snap)),grid);assert.deepEqual(captureSnapshot(r.world,r.spatial,r.chief),snap);for(let i=0;i<warrior.travelBudget+2&&!sameRaidPoint(warrior.position,a.position);i++)stepSpatial(w,s,c);assert.ok(sameRaidPoint(warrior.position,a.position));assert.equal(s.raids!.breached,0);});
