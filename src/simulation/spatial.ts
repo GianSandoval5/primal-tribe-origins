@@ -14,7 +14,9 @@ import {createPen,canTame,releaseTame,planTame,executeTame,followTame,type Pen,t
 import {tickHusbandry,planCare,executeCare,type CareAction} from './husbandry.ts';
 import {createTerritory,owns,type Territory} from './territory.ts';
 import {findAltarSite} from './altar.ts';
-export interface AgentTravel { position:Point; previous:Point; destination:Point; route:Point[]|null; nextIndex:number; blocked:boolean; executing:boolean; crafting?:boolean; archeryAction?:ArcheryAction|null; maceAction?:MaceAction|null; huntAction?:'capture'|'collect'|null; farmAction?:FarmAction['kind']|null; tameAction?:TameAction['kind']|null; careAction?:CareAction['kind']|null }
+import {canPerformRitual,ritualGoal,executeRitual,type RitualAction} from './ritual.ts';
+import type {ChiefState} from './chief.ts';
+export interface AgentTravel { position:Point; previous:Point; destination:Point; route:Point[]|null; nextIndex:number; blocked:boolean; executing:boolean; crafting?:boolean; archeryAction?:ArcheryAction|null; maceAction?:MaceAction|null; huntAction?:'capture'|'collect'|null; farmAction?:FarmAction['kind']|null; tameAction?:TameAction['kind']|null; careAction?:CareAction['kind']|null; ritualAction?:RitualAction|null }
 export interface SpatialWorld { grid:Grid; agents:Map<string,AgentTravel>; slots:Map<string,number>; nodes:ResourceNode[]; depot:Depot; hauling:Map<string,HaulState>; buildings:Building[]; beds:Map<string,string>; kitchen:Kitchen|null; workshop:Workshop|null; archery:ArcheryRange|null; mace:MaceField|null; fauna:Fauna|null; farm:Farm|null; pen:Pen|null; territory:Territory|null }
 const directions:Point[]=[{x:1,z:0},{x:1,z:1},{x:0,z:1},{x:-1,z:1},{x:-1,z:0},{x:-1,z:-1},{x:0,z:-1},{x:1,z:-1}];
 const radii:Record<Job,number>={recolector:8,cazador:7,constructor:5,cocinero:4,guardia:6,'sin asignar':3,leñador:8,cantero:8,artesano:4,arquero:8,'guerrero de mazo':8,agricultor:7,domador:8};
@@ -125,10 +127,10 @@ export function placeSpatialHut(spatial:SpatialWorld,id:string,center:Point,rota
  spatial.buildings.push(candidate);return candidate;
 }
 function harvestJob(job:Job):HarvestResource|null {return job==='leñador'?'madera':job==='cantero'?'piedra':null;}
-function arrive(world:World,spatial:SpatialWorld,v:Villager):boolean {
+function arrive(world:World,spatial:SpatialWorld,v:Villager,chief?:ChiefState):boolean {
  const a=spatial.agents.get(v.id),slot=spatial.slots.get(v.id);
  if(!a||slot===undefined)return false;
- a.previous={...a.position};a.executing=false;a.crafting=false;a.archeryAction=null;a.maceAction=null;a.huntAction=null;a.farmAction=null;a.tameAction=null;a.careAction=null;
+ a.previous={...a.position};a.executing=false;a.crafting=false;a.archeryAction=null;a.maceAction=null;a.huntAction=null;a.farmAction=null;a.tameAction=null;a.careAction=null;a.ritualAction=null;
  if(spatial.pen&&spatial.fauna&&!canTame(v))releaseTame(spatial.pen,spatial.fauna,v.id);
  if(spatial.farm&&!canFarm(v))releasePlot(spatial.farm,v.id);
  if(spatial.fauna&&((v.job!=='cazador'&&v.job!=='domador')||v.activity!=='trabajar'))releaseAnimal(spatial.fauna,v.id);
@@ -140,6 +142,20 @@ function arrive(world:World,spatial:SpatialWorld,v:Villager):boolean {
  const resource=harvestJob(v.job);
  let state=spatial.hauling.get(v.id);
  const workshop=spatial.workshop;
+ const territory=spatial.territory;
+ if(territory&&chief&&canPerformRitual(territory,world,chief,v)){
+  if(spatial.pen&&spatial.fauna)releaseTame(spatial.pen,spatial.fauna,v.id);
+  if(spatial.fauna)releaseAnimal(spatial.fauna,v.id);
+  if(spatial.farm)releasePlot(spatial.farm,v.id);
+  if(spatial.archery)releaseLane(spatial.archery,v.id);
+  if(spatial.mace)releaseStation(spatial.mace,v.id);
+  if(state)interruptHaul(state,v.id,spatial.nodes);
+  const goal=ritualGoal(territory,spatial.depot);if(!goal){a.blocked=true;return false;}
+  if(!same(a.destination,goal)||a.route===null||!spatial.grid.walkable(a.route[a.nextIndex]??goal)){a.destination=goal;a.route=findPath(spatial.grid,a.position,goal);a.nextIndex=1;}
+  a.blocked=a.route===null;if(a.blocked)return false;
+  if(same(a.position,goal)){a.ritualAction=executeRitual(territory,spatial.grid,spatial.depot,world,chief,v,a.position);a.executing=a.ritualAction!==null;a.blocked=!a.executing;return a.executing;}
+  const travel=advanceRoute(a.position,a.route!,a.nextIndex,1);a.position=travel.position;a.nextIndex=travel.nextIndex;return false;
+ }
  const collection=workshop&&v.activity==='trabajar'?readyTool(workshop,v.id,v.job):undefined;
  if(resource && v.activity==='trabajar'&&!collection){
   if(!state){state=createHaulState();spatial.hauling.set(v.id,state);}
@@ -201,7 +217,7 @@ function arrive(world:World,spatial:SpatialWorld,v:Villager):boolean {
  // Execute only on a later tick, after movement has reached the destination.
  return false;
 }
-export function stepSpatial(world:World,spatial:SpatialWorld):void {
+export function stepSpatial(world:World,spatial:SpatialWorld,chief?:ChiefState):void {
  for(const [id,owner] of spatial.beds)if(!world.villagers.some(v=>v.id===owner))spatial.beds.delete(id);
  if(spatial.kitchen)for(const [seat,owner] of spatial.kitchen.reservations)if(!world.villagers.some(v=>v.id===owner))spatial.kitchen.reservations.delete(seat);
  if(spatial.archery)for(const lane of spatial.archery.lanes)if(lane.owner!==null&&!world.villagers.some(v=>v.id===lane.owner))lane.owner=null;
@@ -213,7 +229,7 @@ export function stepSpatial(world:World,spatial:SpatialWorld):void {
   moveFauna(spatial.fauna,spatial.grid,world.tick,faunaProtected(spatial));
   if(spatial.pen)tickHusbandry(spatial.pen,spatial.fauna);
  }
- step(world,v=>arrive(world,spatial,v),spatial.kitchen!==null);
+ step(world,v=>arrive(world,spatial,v,chief),spatial.kitchen!==null);
 }
 export function displayPosition(a:AgentTravel,fraction:number):Point {
  const t=Math.max(0,Math.min(1,fraction));
