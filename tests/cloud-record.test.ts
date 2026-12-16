@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createWorld} from '../src/simulation/world.ts';
+import {createSpatialWorld} from '../src/simulation/spatial.ts';
+import {createChief} from '../src/simulation/chief.ts';
+import {captureSnapshot} from '../src/persistence/snapshot.ts';
+import {prepareCloudRecord,decodeCloudRecord,matchesRevision,MAX_CLOUD_BYTES} from '../src/cloud/record.ts';
+const snap=()=>{const w=createWorld();return captureSnapshot(w,createSpatialWorld(w),createChief(w));};
+test('cloud record preserves snapshot and owner, independent of later local changes',()=>{const s=snap(),r=prepareCloudRecord('alice','1',s);assert.equal(r.uid,'alice');assert.equal(r.slot,'1');assert.equal(r.version,1);assert.deepEqual(decodeCloudRecord(r,'alice','1').snapshot,s);s.world.tick=100;assert.equal(decodeCloudRecord(r,'alice','1').snapshot.world.tick,0);assert.notEqual(prepareCloudRecord('alice','1',s).revision,r.revision);});
+test('cloud recovery rejects another UID, slot, metadata, malformed backup and oversized bytes',()=>{const r=prepareCloudRecord('alice','2',snap());assert.throws(()=>decodeCloudRecord(r,'bob','2'));assert.throws(()=>decodeCloudRecord(r,'alice','1'));for(const bad of [{...r,tick:1},{...r,version:2},{...r,revision:'bad'},{...r,population:999},{...r,payload:'{}'},{...r,payload:'é'.repeat(MAX_CLOUD_BYTES/2+1)},{...r,extra:true}])assert.throws(()=>decodeCloudRecord(bad,'alice','2'));assert.throws(()=>prepareCloudRecord('alice','4',snap()));});
+test('compare revision protects existing or deleted cloud backup',()=>{const a=prepareCloudRecord('alice','3',snap()),b=prepareCloudRecord('alice','3',snap());assert.ok(matchesRevision(null,null));assert.ok(matchesRevision(a,a.revision));assert.equal(matchesRevision(a,null),false);assert.equal(matchesRevision(b,a.revision),false);assert.equal(matchesRevision(null,a.revision),false);});
