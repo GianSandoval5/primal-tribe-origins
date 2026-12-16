@@ -119,3 +119,6 @@ Tres nuevos tipos de edificio v1 con seis etapas y huella 3x3, nivel único, ter
 
 ## Agua y bienestar (PR #83 candidato)
 Tipos pozo/clínica construibles, nivel único, territorio propio, límites 10/10. `SpatialWorld.wellbeing` opcional con mapa de stock por pozo terminado, 0–12. `Villager.thirst` y `health` opcionales 0–100, también en archivo de fallecidos; actividad de bienestar opcional en agente. Sin cambios al restaurar; activación voluntaria tras construir un pozo. Niños menores de tres años no participan en esta simulación. No se modifican reglas Firestore ni versión.
+
+## Educación (PR #84 candidato)
+Tipo escuela de seis etapas, nivel único y máximo 10, requiere territorio y ciclo de vida. Se reutiliza Lifecycle.learning (0–100). Villager.enrolled y specialty son opcionales; especialidad adulta leñador/cantero/constructor exige aprendizaje >=60. AgentTravel.educationAction opcional conserva estado de desplazamiento/lección. No se crean lecciones al restaurar ni se guarda un contador paralelo. Los binarios anteriores pueden rechazar nuevos campos.
