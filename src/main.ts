@@ -8,7 +8,7 @@ import {assignJob} from './simulation/orders.ts';
 import {lifeStage} from './simulation/identity.ts';
 import {createLandscape} from './render/landscape.ts';
 import {terrainHeight,WORLD_SIZE} from './world/terrain.ts';
-import {createSpatialWorld,stepSpatial,displayPosition,placeSpatialHut,enableKitchen,enableWorkshop,enableArchery} from './simulation/spatial.ts';
+import {createSpatialWorld,stepSpatial,displayPosition,placeSpatialHut,enableKitchen,enableWorkshop,enableArchery,enableMace} from './simulation/spatial.ts';
 import {gridPoint,type Point} from './world/navigation.ts';
 import {requestUpgrade,type Rotation} from './simulation/construction.ts';
 import {quantity} from './simulation/inventory.ts';
@@ -21,12 +21,15 @@ import {workerToolView,requestWorkerTool,toolOrderView,carriedTool,isCrafting} f
 import {recipes,type Tool} from './simulation/workshop.ts';
 import {createArcheryModel,updateArcheryModel,createPracticeBow} from './render/archery.ts';
 import {practiceView,practicePose,skillView,laneView} from './render/archery-view.ts';
+import {createMaceModel,updateMaceModel,createPracticeMace} from './render/mace.ts';
+import {maceView,maceSkill,macePose} from './render/mace-view.ts';
 const world=createWorld();
 const spatial=createSpatialWorld(world);
 // The initial camp has a communal open-air kitchen; no finished hut is granted.
 enableKitchen(spatial);
 enableWorkshop(spatial);
 enableArchery(spatial);
+enableMace(spatial);
 function activityLabel(v:Villager):string {
  const a=spatial.agents.get(v.id);
  if(!a)return 'Sin destino';
@@ -39,6 +42,9 @@ function activityLabel(v:Villager):string {
  const practice=practiceView(spatial.archery,v,a,false);
  if(practice)return practice.action==='shoot'?'Practicando arquería':'Recuperando flechas';
  if(v.job==='arquero'&&v.activity==='trabajar'&&a.blocked)return 'Esperando puesto accesible';
+ const mace=maceView(spatial.mace,v,a,false);
+ if(mace)return mace.action==='practice'?'Entrenando con mazo':'Reajustando muñeco';
+ if(v.job==='guerrero de mazo'&&v.activity==='trabajar'&&a.blocked)return 'Esperando puesto de mazo';
  if(isCrafting(v,a,false))return 'Fabricando herramienta';
  if(a.blocked)return 'Tarea bloqueada: '+v.activity;
  const cooking=kitchenAction(spatial.kitchen,v,a,false);
@@ -47,7 +53,7 @@ function activityLabel(v:Villager):string {
  return v.activity;
 }
 const app=document.querySelector<HTMLDivElement>('#app')!;
-app.innerHTML='<main id="view"></main><header><strong>PRIMAL TRIBE: Origins</strong><span id="stats"></span><span id="materials"></span><button id="reset-camera">Centrar aldea</button><button id="pause">Pausar</button></header><aside><h2>Tribu fundadora</h2><p>Toca a un habitante o selecciónalo de la lista.</p><section id="detail" aria-label="Habitante seleccionado" hidden><strong id="detail-name"></strong><p id="detail-status"></p><button id="follow" aria-pressed="false">Seguir con cámara</button><button id="clear-selection">Cerrar ficha</button><p id="worker-tools"></p><p id="archery-skill"></p><button id="request-tool" hidden></button></section><section id="build-panel"><h2>Construcción</h2><p>Cabaña · 12 madera y 6 piedra</p><button id="build-hut" aria-pressed="false">Colocar cabaña</button><button id="rotate-hut" disabled>Girar 90°</button><button id="confirm-hut" disabled>Confirmar</button><p id="build-message" role="status">Selecciona un plano para comenzar.</p><div id="buildings"></div></section><section id="kitchen-panel"><h2>Cocina comunal</h2><p id="kitchen-status"></p><small id="kitchen-stock"></small></section><section id="workshop-panel"><h2>Taller comunal</h2><p id="workshop-status"></p><div id="tool-orders"></div></section><section id="archery-panel"><h2>Campo de arquería</h2><p id="archery-status"></p><div id="archery-lanes"></div></section><div id="people"></div></aside>';
+app.innerHTML='<main id="view"></main><header><strong>PRIMAL TRIBE: Origins</strong><span id="stats"></span><span id="materials"></span><button id="reset-camera">Centrar aldea</button><button id="pause">Pausar</button></header><aside><h2>Tribu fundadora</h2><p>Toca a un habitante o selecciónalo de la lista.</p><section id="detail" aria-label="Habitante seleccionado" hidden><strong id="detail-name"></strong><p id="detail-status"></p><button id="follow" aria-pressed="false">Seguir con cámara</button><button id="clear-selection">Cerrar ficha</button><p id="worker-tools"></p><p id="archery-skill"></p><p id="mace-skill"></p><button id="request-tool" hidden></button></section><section id="build-panel"><h2>Construcción</h2><p>Cabaña · 12 madera y 6 piedra</p><button id="build-hut" aria-pressed="false">Colocar cabaña</button><button id="rotate-hut" disabled>Girar 90°</button><button id="confirm-hut" disabled>Confirmar</button><p id="build-message" role="status">Selecciona un plano para comenzar.</p><div id="buildings"></div></section><section id="kitchen-panel"><h2>Cocina comunal</h2><p id="kitchen-status"></p><small id="kitchen-stock"></small></section><section id="workshop-panel"><h2>Taller comunal</h2><p id="workshop-status"></p><div id="tool-orders"></div></section><section id="archery-panel"><h2>Campo de arquería</h2><p id="archery-status"></p><div id="archery-lanes"></div></section><section id="mace-panel"><h2>Campo de mazo</h2><p id="mace-status"></p><div id="mace-stations"></div></section><div id="people"></div></aside>';
 const view=document.querySelector<HTMLElement>('#view')!;
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xaecbd2);scene.fog=new THREE.Fog(0xaecbd2,65,140);
 const camera=new THREE.PerspectiveCamera(50,1,.1,200);camera.position.set(26,25,30);
@@ -72,6 +78,17 @@ function syncArchery(){
  archeryStatus.textContent='Puestos reservados: '+range.lanes.filter(l=>l.owner!==null).length+'/'+range.lanes.length+' · Asigna arqueros desde la lista.';
  archeryLanes.replaceChildren(...range.lanes.map((lane,i)=>{const row=document.createElement('small'),v=laneView(lane);row.className='archery-lane';row.textContent='Puesto '+(i+1)+' · '+v.label+(lane.owner?' · '+(world.villagers.find(v=>v.id===lane.owner)?.name??lane.owner):'')+' · Ronda '+v.arrows+'/3';return row;}));
  if(archeryModel)updateArcheryModel(archeryModel,range);
+}
+const maceModel=spatial.mace?createMaceModel(spatial.mace):null;
+if(maceModel)scene.add(maceModel.root);
+const maceStatus=document.querySelector<HTMLElement>('#mace-status')!;
+const maceStations=document.querySelector<HTMLElement>('#mace-stations')!;
+function syncMace(){
+ const field=spatial.mace;
+ if(!field){maceStatus.textContent='Campo no disponible';return;}
+ maceStatus.textContent='Puestos reservados: '+field.stations.filter(s=>s.owner!==null).length+'/'+field.stations.length+' · Asigna guerreros de mazo.';
+ maceStations.replaceChildren(...field.stations.map((s,i)=>{const row=document.createElement('small');row.className='mace-station';row.textContent='Puesto '+(i+1)+' · '+(s.owner?(world.villagers.find(v=>v.id===s.owner)?.name??s.owner):'Libre')+' · Ronda '+s.strikes+'/4'+(s.strikes===4?' · Reajuste pendiente':'');return row;}));
+ if(maceModel)updateMaceModel(maceModel,field);
 }
 const workshopModel=spatial.workshop?createWorkshopModel(spatial.workshop):null;
 if(workshopModel)scene.add(workshopModel.root);
@@ -172,12 +189,14 @@ const avatars=world.villagers.map(v=>{
  const toolModels=(['hacha','pico','martillo'] as Tool[]).map(tool=>{const model3d=createToolModel(tool);model3d.position.set(.30,.95,-.29);model3d.rotation.z=.25;model3d.visible=false;model.body.add(model3d);return {tool,model3d};});
  const craftHammer=createToolModel('martillo');craftHammer.position.set(0,-.55,.10);craftHammer.visible=false;model.rightArm.add(craftHammer);
  const bow=createPracticeBow();bow.position.set(0,-.55,.08);bow.visible=false;model.leftArm.add(bow);
- return {...model,cargo,woodCargo,stoneCargo,toolModels,craftHammer,bow};
+ const mace=createPracticeMace();mace.position.set(0,-.55,.08);mace.visible=false;model.rightArm.add(mace);
+ return {...model,cargo,woodCargo,stoneCargo,toolModels,craftHammer,bow,mace};
 });
 const people=document.querySelector<HTMLElement>('#people')!;
 const detail=document.querySelector<HTMLElement>('#detail')!;
 const detailName=document.querySelector<HTMLElement>('#detail-name')!;
 const detailStatus=document.querySelector<HTMLElement>('#detail-status')!;
+const maceSkillLabel=document.querySelector<HTMLElement>('#mace-skill')!;
 const archerySkill=document.querySelector<HTMLElement>('#archery-skill')!;
 const workerTools=document.querySelector<HTMLElement>('#worker-tools')!;
 const requestButton=document.querySelector<HTMLButtonElement>('#request-tool')!;
@@ -197,6 +216,10 @@ function updateDetail(){
  const skill=spatial.archery?skillView(spatial.archery,v.id):null;
  archerySkill.hidden=!skill||(v.job!=='arquero'&&skill.xp===0);
  archerySkill.textContent=skill?'Arquería: nivel '+skill.level+'/10 · '+skill.xp+' XP':'';
+ const mace=maceSkillLabel;
+ const melee=spatial.mace?maceSkill(spatial.mace,v.id):null;
+ mace.hidden=!melee||(v.job!=='guerrero de mazo'&&melee.xp===0);
+ mace.textContent=melee?'Mazo: nivel '+melee.level+'/10 · '+melee.xp+' XP':'';
  const info=workerToolView(spatial.workshop,v);
  workerTools.textContent='Equipo: '+(spatial.workshop?.equipment.get(v.id)?.join(', ')||'ninguno')+(info.order&&!info.equipped?' · '+toolOrderView(info.order).label:'');
  requestButton.hidden=!info.canRequest;
@@ -243,7 +266,7 @@ renderer.domElement.addEventListener('pointerup',e=>{
 let paused=false;const pause=document.querySelector<HTMLButtonElement>('#pause')!;pause.onclick=()=>{paused=!paused;pause.textContent=paused?'Continuar':'Pausar';};
 function resize(){const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}new ResizeObserver(resize).observe(view);resize();
 const stats=document.querySelector<HTMLElement>('#stats')!;
-function hud(){const k=spatial.kitchen;kitchenStatus.textContent=k?'Porciones: '+world.food+'/'+k.capacity+' · Asientos reservados: '+k.reservations.size+'/'+k.seats.length:'Cocina no disponible';kitchenStock.textContent='Carne cruda: '+quantity(spatial.depot.inventory,'carne')+' · Fruta: '+quantity(spatial.depot.inventory,'fruta');stats.textContent='Habitantes: '+world.villagers.length+' · Alimento: '+world.food+' · Tiempo: '+world.tick;world.villagers.forEach((v,i)=>{labels[i]!.status.textContent=activityLabel(v)+' · Hambre '+v.hunger+' · Energía '+v.energy+' · Trabajo '+v.work;});updateDetail();syncBuildings();syncWorkshop();syncArchery();}hud();
+function hud(){const k=spatial.kitchen;kitchenStatus.textContent=k?'Porciones: '+world.food+'/'+k.capacity+' · Asientos reservados: '+k.reservations.size+'/'+k.seats.length:'Cocina no disponible';kitchenStock.textContent='Carne cruda: '+quantity(spatial.depot.inventory,'carne')+' · Fruta: '+quantity(spatial.depot.inventory,'fruta');stats.textContent='Habitantes: '+world.villagers.length+' · Alimento: '+world.food+' · Tiempo: '+world.tick;world.villagers.forEach((v,i)=>{labels[i]!.status.textContent=activityLabel(v)+' · Hambre '+v.hunger+' · Energía '+v.energy+' · Trabajo '+v.work;});updateDetail();syncBuildings();syncWorkshop();syncArchery();syncMace();}hud();
 let last=performance.now(),acc=0,elapsed=0;
 renderer.setAnimationLoop(now=>{const delta=Math.min((now-last)/1000,.25);last=now;if(!paused){acc+=delta;elapsed+=delta;while(acc>=1){stepSpatial(world,spatial);acc-=1;hud();}avatars.forEach((m,i)=>{
  const v=world.villagers[i]!,g=m.root,a=spatial.agents.get(v.id)!;
@@ -265,6 +288,8 @@ renderer.setAnimationLoop(now=>{const delta=Math.min((now-last)/1000,.25);last=n
  if(crafting){g.rotation.y=Math.PI;m.rightArm.rotation.x=-.85+Math.sin(elapsed*8)*.5;m.leftArm.rotation.x=-.6;}
  const practice=practiceView(spatial.archery,v,a,moving);m.bow.visible=practice?.action==='shoot';
  if(practice){const pose=practicePose(practice.action,acc);g.rotation.y=practice.yaw;m.leftArm.rotation.x=pose.leftArm;m.rightArm.rotation.x=pose.rightArm;m.body.rotation.x=pose.tilt;}
+ const melee=maceView(spatial.mace,v,a,moving);m.mace.visible=melee?.action==='practice';
+ if(melee){const pose=macePose(melee.action,acc);g.rotation.y=melee.yaw;m.leftArm.rotation.x=pose.leftArm;m.rightArm.rotation.x=pose.rightArm;m.body.rotation.x=pose.tilt;}
  if(sleeping){const bed=bedPose(sleeping);g.position.set(bed.x,terrainHeight(sleeping.center.x,sleeping.center.z)+.46,bed.z);g.rotation.y=bed.yaw;m.body.position.y=.04;}
  else if(spatial.buildings.some(b=>b.stage>=2&&insideHut(b,p)))g.position.y+=.24;
 });if(kitchenModel&&spatial.kitchen)updateKitchenModel(kitchenModel,spatial.kitchen,world.food,world.villagers.some(v=>{const a=spatial.agents.get(v.id)!;return kitchenAction(spatial.kitchen,v,a,a.position.x!==a.previous.x||a.position.z!==a.previous.z)==='cooking';}),elapsed);fire.scale.y=1+Math.sin(elapsed*10)*.1;}if(following){const m=avatars.find(a=>a.root.userData.villagerId===selectedId);if(m){const shift=m.root.position.clone().add(new THREE.Vector3(0,.8,0)).sub(controls.target);shift.multiplyScalar(Math.min(1,delta*5));controls.target.add(shift);camera.position.add(shift);}}controls.update();const half=WORLD_SIZE/2;const dx=Math.max(-half,Math.min(half,controls.target.x))-controls.target.x;const dz=Math.max(-half,Math.min(half,controls.target.z))-controls.target.z;if(dx||dz){controls.target.x+=dx;controls.target.z+=dz;camera.position.x+=dx;camera.position.z+=dz;}renderer.render(scene,camera);});
