@@ -101,3 +101,6 @@ Nuevo tipo de edificio `torre de vigilancia` en snapshot v1, nivel único, seis 
 
 ## Diplomacia (PR #77 candidato)
 `RivalCamp.diplomacy` opcional, confianza entera 0–100 en pasos de 20, siguiente tick de regalo, vencimiento de tregua y alianza. Ausencia equivale a hostil con confianza cero. Relación se deriva del reloj; no se modifica al importar. Se valida coherencia de confianza/alianza y que incursiones atribuidas pertenezcan a una tribu hostil. No hay transferencia a inventario rival ni mensajero físico todavía.
+
+## Comercio tribal (PR #78 candidato)
+`RivalCamp.market` opcional, tres existencias enteras 0–100, valor inicial derivado 24 por recurso; se materializa al reservar. `SpatialWorld.trade` opcional contiene campamento aliado, oferta fija, fase, posición/anterior. La oferta define carga de ida y vuelta. Ambas mercancías se reservan al inicio, la entrega al aliado ocurre al llegar y la recepción solo al volver al depósito con capacidad; se borra la expedición al completar. No se avanza al restaurar. Si se bloquea la ruta o falta espacio, conserva carga. Sin cancelación/refund ni regeneración de mercado en esta versión.
