@@ -5,6 +5,7 @@ import {findPath,type Grid,type Point} from '../world/navigation.ts';
 import {availableForMeeting} from './social.ts';
 import type {Homes} from './homes.ts';
 import type {World,Villager} from './world.ts';
+import {closeKin,type History} from './genealogy.ts';
 export const GESTATION_TICKS=30,INFANT_HUNGER=25;
 export interface Pregnancy {buildingId:string;parents:[string,string];motherId:string;progress:number}
 export interface Nursery {buildingId:string;childId:string;parents:[string,string];birthTick:number;caregiver:string|null}
@@ -14,7 +15,7 @@ const same=(a:Point,b:Point)=>a.x===b.x&&a.z===b.z;
 const adult=(v:Villager|undefined):v is Villager=>!!v&&Number.isFinite(v.ageYears)&&v.ageYears>=18;
 export function nurseryFor(f:Families,id:string){return [...f.nurseries.values()].find(n=>n.childId===id);}
 function housed(b:Building,p:Point|undefined){return !!p&&b.footprint.some(q=>same(p,q));}
-export function tickFamilies(f:Families,w:World,homes:Homes,buildings:readonly Building[],grid:Grid,positions:ReadonlyMap<string,Point>):{child:Villager;position:Point}[]{
+export function tickFamilies(f:Families,w:World,homes:Homes,buildings:readonly Building[],grid:Grid,positions:ReadonlyMap<string,Point>,history?:History):{child:Villager;position:Point}[]{
  const born:{child:Villager;position:Point}[]=[];
  const residents=(ids:readonly string[])=>ids.map(id=>w.villagers.find(v=>v.id===id));
  const ready=(ids:readonly string[])=>residents(ids).every(v=>adult(v)&&v.hunger<65);
@@ -23,10 +24,11 @@ export function tickFamilies(f:Families,w:World,homes:Homes,buildings:readonly B
   const h=homes.get(id),b=buildings.find(b=>b.id===id),mother=w.villagers.find(v=>v.id===p.motherId);
   // Keep the pregnancy paused if a home or resources are unavailable; never discard it silently.
   if(!h||!b||!completed(b)||b.level<3||!p.parents.every(id=>h.members.includes(id))||!adult(mother)||f.nurseries.has(id)||!foodReady()||!ready(p.parents))continue;
+  const father=w.villagers.find(v=>v.id===p.parents.find(id=>id!==mother.id));if(!adult(father)||closeKin(w,mother,father,history))continue;
   p.progress=Math.min(GESTATION_TICKS,p.progress+1);
   const position=nurseryPoint(b);
   if(p.progress<GESTATION_TICKS||!housed(b,positions.get(mother.id))||!grid.walkable(position)||[...positions.values()].some(q=>same(q,position)))continue;
-  let childId:string;do{childId='child-'+f.nextBirth++;}while(w.villagers.some(v=>v.id===childId)||born.some(v=>v.child.id===childId));
+  let childId:string;do{childId='child-'+f.nextBirth++;}while(w.villagers.some(v=>v.id===childId)||born.some(v=>v.child.id===childId)||history?.has(childId));
   const other=w.villagers.find(v=>v.id===p.parents.find(id=>id!==mother.id))!;
   const child:Villager={id:childId,name:'Bebé '+f.nextBirth,sex:f.nextBirth%2?'mujer':'hombre',ageYears:0,appearance:{skin:mother.appearance.skin,hair:other.appearance.hair,clothing:0xd4be94,height:.52},parentIds:[...p.parents],partnerId:null,job:'sin asignar',activity:'descansar',hunger:0,energy:100,work:0,inventory:createInventory(0)};
   f.nurseries.set(id,{buildingId:id,childId,parents:[...p.parents],birthTick:w.tick,caregiver:null});f.pregnancies.delete(id);born.push({child,position});
@@ -34,7 +36,7 @@ export function tickFamilies(f:Families,w:World,homes:Homes,buildings:readonly B
  for(const [id,h] of homes){
   const b=buildings.find(b=>b.id===id);if(!b||!completed(b)||b.level<3||f.pregnancies.has(id)||f.nurseries.has(id)||!foodReady()||!ready(h.members))continue;
   if([...f.pregnancies.values(),...f.nurseries.values()].some(p=>p.parents.some(id=>h.members.includes(id))))continue;
-  const [a,c]=residents(h.members);if(!adult(a)||!adult(c)||a.sex===c.sex||a.partnerId!==c.id||c.partnerId!==a.id||a.energy<35||c.energy<35||a.hunger>=40||c.hunger>=40||!h.members.every(id=>housed(b,positions.get(id))))continue;
+  const [a,c]=residents(h.members);if(!adult(a)||!adult(c)||a.sex===c.sex||closeKin(w,a,c,history)||a.partnerId!==c.id||c.partnerId!==a.id||a.energy<35||c.energy<35||a.hunger>=40||c.hunger>=40||!h.members.every(id=>housed(b,positions.get(id))))continue;
   f.pregnancies.set(id,{buildingId:id,parents:[...h.members],motherId:a.sex==='mujer'?a.id:c.id,progress:0});
  }
  return born;
