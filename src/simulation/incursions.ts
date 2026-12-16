@@ -6,10 +6,10 @@ export const RAID_INTERVAL=120,RAID_DURATION=24,DEFENSE_TARGET=6,GUARD_RADIUS=5;
 export function createRaids(tick:number):RaidState{return {nextTick:tick+RAID_INTERVAL,active:null,repelled:0,breached:0,lastOutcome:null};}
 const distance=(a:RaidPoint,b:RaidPoint)=>Math.abs(a.x-b.x)+Math.abs(a.z-b.z);
 // A deterministic, abstract frontier incident. Only present guards contribute; no combat injuries.
-export function tickRaids(s:RaidState,tick:number,sites:readonly RaidPoint[],guards:readonly RaidPoint[]):RaidOutcome|null {
+export function tickRaids(s:RaidState,tick:number,sites:readonly RaidPoint[],guards:readonly RaidPoint[],towerBonus=0):RaidOutcome|null {
  if(!s.active){if(tick<s.nextTick)return null;if(!sites.length){s.nextTick=tick+RAID_INTERVAL;return null;}const p=sites[(s.repelled+s.breached)%sites.length]!;s.active={position:{...p},started:tick,deadline:tick+RAID_DURATION,defense:0};return null;}
  const a=s.active;
- if(tick<a.deadline)a.defense=Math.min(DEFENSE_TARGET,a.defense+guards.filter(p=>distance(p,a.position)<=GUARD_RADIUS).length);
+ if(tick<a.deadline)a.defense=Math.min(DEFENSE_TARGET,a.defense+guards.filter(p=>distance(p,a.position)<=GUARD_RADIUS).length+Math.max(0,Math.floor(towerBonus)));
  const outcome=a.defense>=DEFENSE_TARGET?'repelled':tick>=a.deadline?'breached':null;
  if(outcome){s[outcome]++;s.lastOutcome=outcome;s.active=null;s.nextTick=tick+RAID_INTERVAL;}
  return outcome;

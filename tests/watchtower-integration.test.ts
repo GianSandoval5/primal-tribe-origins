@@ -1,0 +1,12 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createWorld} from '../src/simulation/world.ts';
+import {createChief} from '../src/simulation/chief.ts';
+import {createSpatialWorld,placeSpatialBuilding,stepSpatial} from '../src/simulation/spatial.ts';
+import {createTerritory} from '../src/simulation/territory.ts';
+import {enableRaids} from '../src/simulation/raid-spatial.ts';
+import {captureSnapshot,restoreSnapshot} from '../src/persistence/snapshot.ts';
+import {exportBackup} from '../src/persistence/backup.ts';
+import {importBackup} from '../src/persistence/import.ts';
+const grid={min:-47,max:47,walkable:()=>true};
+test('tower requires owned land, persists and guard responds at its access',()=>{const w=createWorld();w.villagers=w.villagers.slice(0,1);const c=createChief(w),s=createSpatialWorld(w,grid,[]);assert.equal(placeSpatialBuilding(s,'t','torre de vigilancia',{x:-5,z:0},3),null);s.territory=createTerritory(s.grid,[])!;const b=placeSpatialBuilding(s,'t','torre de vigilancia',{x:-5,z:0},3);assert.ok(b);b.stage=6;const a=s.agents.get(w.villagers[0]!.id)!;a.position={...b.access};a.previous={...b.access};a.destination={...b.access};a.route=null;w.villagers[0]!.job='guardia';assert.ok(enableRaids(w,s));s.raids!.active={position:{x:-10,z:0},started:0,deadline:24,defense:0};stepSpatial(w,s,c);assert.equal(a.patrolAction,'watching');assert.deepEqual(a.position,b.access);assert.equal(s.raids!.active?.defense,2);const snap=captureSnapshot(w,s,c),r=restoreSnapshot(importBackup(exportBackup(snap)),grid);assert.deepEqual(captureSnapshot(r.world,r.spatial,r.chief),snap);stepSpatial(w,s,c);stepSpatial(w,s,c);assert.equal(s.raids!.repelled,1);});

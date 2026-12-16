@@ -22,6 +22,7 @@ import type {ChiefState} from './chief.ts';
 import {applySpatialCouncil} from './council-spatial.ts';
 import {tickPatrol} from './patrol-spatial.ts';
 import {stepRaids} from './raid-spatial.ts';
+import {canPlaceWatchtower} from './watchtower.ts';
 import type {RaidState} from './incursions.ts';
 import {canFish,releaseFishing,regenerateFish,type Fishery,type FishingAction} from './fishing.ts';
 import {locateFishing,planFishing,executeFishing} from './fishing-spatial.ts';
@@ -141,6 +142,7 @@ export function placeSpatialHut(spatial:SpatialWorld,id:string,center:Point,rota
 export function placeSpatialBuilding(spatial:SpatialWorld,id:string,kind:BuildingKind,center:Point,rotation:Rotation):Building|null {
  if(kind==='corral'&&(!spatial.fauna||!canPlacePenExtension(spatial.pen,spatial.buildings)))return null;
  if(kind==='almacén'&&!canPlaceStorage(spatial.buildings))return null;
+ if(kind==='torre de vigilancia'&&(!spatial.territory||!canPlaceWatchtower(spatial.buildings)))return null;
  const protectedCells=[spatial.depot.position,...[...spatial.agents.values()].flatMap(a=>[a.position,a.previous]),...[...spatial.crews.values()].map(s=>s.point)];
  for(const slot of spatial.slots.values())for(const activity of ['comer','dormir','descansar','esperar alimento'] as const)protectedCells.push(destinationFor(activity,'sin asignar',slot));
  if(spatial.workshop)protectedCells.push(spatial.workshop.position);

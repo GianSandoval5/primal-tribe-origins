@@ -86,3 +86,6 @@ Los puntos fronterizos se derivan de los sectores propios y la cuadrícula; no s
 
 ## Incursiones de frontera (PR #72 candidato)
 `SpatialWorld.raids` es opcional y se activa por elección del jugador. Conserva próximo tick, incidente activo, progreso de defensa y contadores, sin añadir campos a Firestore ni simular tiempo offline. Se valida posición propia, plazo, progreso y resultado. Partidas anteriores sin el campo siguen sin incursiones. Restaurar no repite pérdidas.
+
+## Torres de vigilancia (PR #73 candidato)
+Nuevo tipo de edificio `torre de vigilancia` en snapshot v1, nivel único, seis etapas y máximo diez planos/torres; requiere territorio propio. Se validan huella, acceso, ausencia de camas/hogares y no mejoras. El apoyo de defensa se deriva de la torre terminada y guardia presente en su acceso, no se guarda un contador duplicado. Partidas anteriores compatibles; clientes antiguos pueden rechazar el tipo nuevo.
