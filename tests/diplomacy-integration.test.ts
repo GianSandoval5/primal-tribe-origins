@@ -1,0 +1,16 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createWorld} from '../src/simulation/world.ts';
+import {createChief} from '../src/simulation/chief.ts';
+import {createSpatialWorld,stepSpatial} from '../src/simulation/spatial.ts';
+import {createTerritory} from '../src/simulation/territory.ts';
+import {enableRivals} from '../src/simulation/rivals-spatial.ts';
+import {enableRaids} from '../src/simulation/raid-spatial.ts';
+import {negotiate} from '../src/simulation/diplomacy-spatial.ts';
+import {relation} from '../src/simulation/diplomacy.ts';
+import {deposit} from '../src/simulation/inventory.ts';
+import {captureSnapshot,restoreSnapshot} from '../src/persistence/snapshot.ts';
+import {exportBackup} from '../src/persistence/backup.ts';
+import {importBackup} from '../src/persistence/import.ts';
+const grid={min:-47,max:47,walkable:()=>true};
+test('allies and truce camps cannot dispatch named raids, including after save restore',()=>{const w=createWorld(),chief=createChief(w),s=createSpatialWorld(w,grid,[]);s.territory=createTerritory(s.grid,[])!;assert.ok(enableRivals(s));const [a,b]=s.territory.rivals!;assert.ok(a&&b);deposit(s.depot.inventory,'fruta',40);deposit(s.depot.inventory,'piedra',30);for(const tick of [0,30,60,90]){w.tick=tick;assert.equal(negotiate(w,s,chief,a.id,'gift'),null);if(tick<60)assert.equal(negotiate(w,s,chief,b.id,'gift'),null);}assert.equal(negotiate(w,s,chief,a.id,'peace'),null);assert.equal(negotiate(w,s,chief,a.id,'alliance'),null);assert.equal(negotiate(w,s,chief,b.id,'peace'),null);assert.ok(enableRaids(w,s));s.raids!.nextTick=w.tick+1;stepSpatial(w,s,chief);assert.equal(s.raids!.active,null);const snap=captureSnapshot(w,s,chief),r=restoreSnapshot(importBackup(exportBackup(snap)),grid);assert.deepEqual(captureSnapshot(r.world,r.spatial,r.chief),snap);r.world.tick=b.diplomacy!.peaceUntil-1;r.spatial.raids!.nextTick=r.world.tick+1;stepSpatial(r.world,r.spatial,r.chief);assert.equal(relation(r.spatial.territory!.rivals![0]!,r.world.tick),'allied');assert.equal(r.spatial.raids!.active?.rivalId,b.id);assert.notEqual(negotiate(r.world,r.spatial,r.chief,b.id,'peace'),null);});

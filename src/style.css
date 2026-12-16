@@ -40,3 +40,5 @@
 #chief-attributes{display:grid;gap:6px;margin:8px 0}#chief-attributes strong{font-size:12px}.chief-attribute{display:grid;gap:3px;font-size:12px}.chief-attribute progress{width:100%;height:8px;accent-color:#c5a053}
 
 .sector-cell.rival{background:#794239;color:#fff3e5;border-color:#b7654d}#rival-camps{display:grid;gap:5px;margin:6px 0}
+
+#diplomacy-panel{border-top:1px solid #647451;margin-top:10px;padding-top:6px}#diplomacy-panel p,#diplomacy-panel small{font-size:12px}.diplomatic-row{display:grid;gap:4px;margin:8px 0;padding:7px;border:1px solid #647451;border-radius:6px}.diplomatic-row button,.diplomatic-row progress{width:100%;min-width:0;margin:0!important}.diplomatic-row button{white-space:normal}.diplomatic-row small{overflow-wrap:anywhere}

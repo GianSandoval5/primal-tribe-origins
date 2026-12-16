@@ -1,7 +1,8 @@
 import {validResidents,type RivalResident} from './rival-residents.ts';
+import {validDiplomacy,type Diplomacy} from './diplomacy.ts';
 export const RIVAL_NAMES=['Tribu del Roble','Tribu del Valle'] as const;
 export interface RivalPoint {x:number;z:number}
-export interface RivalCamp {id:string;sectorId:string;position:RivalPoint;residents?:RivalResident[]}
+export interface RivalCamp {id:string;sectorId:string;position:RivalPoint;residents?:RivalResident[];diplomacy?:Diplomacy}
 export interface RivalSector {id:string;x:number;z:number;minX:number;maxX:number;minZ:number;maxZ:number}
 export interface RivalTerritory {sectors:readonly RivalSector[];owned:readonly string[];ritual?:{sectorId:string};rivals?:readonly RivalCamp[]}
 export const MAX_RIVAL_CAMPS=RIVAL_NAMES.length;
@@ -24,7 +25,7 @@ export function validRivals(t:RivalTerritory):boolean {
  if(t.rivals===undefined)return true;
  if(!Array.isArray(t.rivals)||t.rivals.length<1||t.rivals.length>MAX_RIVAL_CAMPS)return false;
  const sectors=new Set<string>();
- for(const [i,c] of t.rivals.entries()){if(!c||c.id!=='rival-'+i||!c.position||!Number.isSafeInteger(c.position.x)||!Number.isSafeInteger(c.position.z)||t.owned.includes(c.sectorId)||t.ritual?.sectorId===c.sectorId||sectors.has(c.sectorId))return false;const s=t.sectors.find(s=>s.id===c.sectorId);if(!s||!campCells(c.position).every(p=>inside(s,p))||!validResidents(c,s))return false;sectors.add(c.sectorId);}
+ for(const [i,c] of t.rivals.entries()){if(!c||c.id!=='rival-'+i||!c.position||!Number.isSafeInteger(c.position.x)||!Number.isSafeInteger(c.position.z)||t.owned.includes(c.sectorId)||t.ritual?.sectorId===c.sectorId||sectors.has(c.sectorId))return false;const s=t.sectors.find(s=>s.id===c.sectorId);if(!s||!campCells(c.position).every(p=>inside(s,p))||!validResidents(c,s)||!validDiplomacy(c.diplomacy))return false;sectors.add(c.sectorId);}
  return true;
 }
 // Select a source only when a traversable route exists. Stable order resolves ties.

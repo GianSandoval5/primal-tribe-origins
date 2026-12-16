@@ -98,3 +98,6 @@ Nuevo tipo de edificio `torre de vigilancia` en snapshot v1, nivel único, seis 
 
 ## Guerreros de incursión (PR #76 candidato)
 `Raid.warrior` opcional conserva posición, anterior y presupuesto entero de viaje de 1–256 ticks; requiere `rivalId`. Plazo = inicio + presupuesto + 24. Se valida posición entera en mapa y desplazamiento máximo de una celda. Incursiones antiguas sin guerrero conservan plazo y resolución anteriores. No hay entidades Three.js ni avance offline en la partida.
+
+## Diplomacia (PR #77 candidato)
+`RivalCamp.diplomacy` opcional, confianza entera 0–100 en pasos de 20, siguiente tick de regalo, vencimiento de tregua y alianza. Ausencia equivale a hostil con confianza cero. Relación se deriva del reloj; no se modifica al importar. Se valida coherencia de confianza/alianza y que incursiones atribuidas pertenezcan a una tribu hostil. No hay transferencia a inventario rival ni mensajero físico todavía.
