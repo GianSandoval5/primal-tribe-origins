@@ -1,4 +1,4 @@
-export const resources = ['madera','piedra','carne','fruta','agua','huesos','pieles','hierbas','semillas','arcilla','minerales','cristales','peces','cobre'] as const;
+export const resources = ['madera','piedra','carne','fruta','agua','huesos','pieles','hierbas','semillas','arcilla','minerales','cristales','peces','cobre','estaño','bronce'] as const;
 export type Resource = typeof resources[number];
 export interface Inventory { capacity:number; items:Partial<Record<Resource,number>> }
 const validAmount=(n:number)=>Number.isSafeInteger(n)&&n>0;

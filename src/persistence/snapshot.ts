@@ -11,6 +11,7 @@ import {validCouncil} from '../simulation/council.ts';
 import {validRaids} from '../simulation/incursions.ts';
 import {validRivals} from '../simulation/rivals.ts';
 import {validCopper} from '../simulation/copper.ts';
+import {recipes,tierAvailable} from '../simulation/workshop.ts';
 import {relation} from '../simulation/diplomacy.ts';
 import {validTrade,tradeOffers,MARKET_LIMIT} from '../simulation/trade.ts';
 import {MAX_WATCHTOWERS} from '../simulation/watchtower.ts';
@@ -61,13 +62,13 @@ export function validateSnapshot(s:Snapshot):void{
  if(d.homes){check(d.homes instanceof Map,'hogares');for(const [id,h] of d.homes)check(buildingIds.has(id)&&h.buildingId===id&&h.members.length===2&&h.members.every(x=>ids.has(x)),'hogar');}
  if(d.lifecycle){check(d.lifecycle.deceased instanceof Map&&d.lifecycle.nextYear instanceof Map&&d.lifecycle.learning instanceof Map,'historia');for(const [id,r] of d.lifecycle.deceased){person(r.person);check(id===r.person.id&&!ids.has(id)&&point(r.position)&&integer(r.tick,0,w.tick),'archivo histórico');}}
  if(d.families){check(d.families.pregnancies instanceof Map&&d.families.nurseries instanceof Map&&integer(d.families.nextBirth),'familias');for(const [id,n] of d.families.nurseries)check(buildingIds.has(id)&&n.buildingId===id&&ids.has(n.childId)&&w.villagers.some(v=>v.id===n.childId&&v.ageYears<3),'cuna');}
- if(d.workshop){check(d.workshop.equipment instanceof Map&&Array.isArray(d.workshop.orders),'taller');for(const o of d.workshop.orders)inventory(o.materials);}
+ if(d.workshop){check(d.workshop.equipment instanceof Map&&Array.isArray(d.workshop.orders),'taller');for(const o of d.workshop.orders){inventory(o.materials);check(Object.hasOwn(recipes,o.tool)&&tierAvailable(recipes[o.tool].tier,w),'herramienta investigada');}for(const equipment of d.workshop.equipment.values())check(Array.isArray(equipment)&&new Set(equipment).size===equipment.length&&equipment.every(tool=>Object.hasOwn(recipes,tool)&&tierAvailable(recipes[tool].tier,w)),'equipo investigado');}
  if(d.kitchen)check(d.kitchen.reservations instanceof Map&&Array.isArray(d.kitchen.seats),'cocina');
  if(d.archery)check(d.archery.experience instanceof Map&&Array.isArray(d.archery.lanes),'arquería');
  if(d.mace)check(d.mace.experience instanceof Map&&Array.isArray(d.mace.stations),'mazo');
  if(d.pen)check(d.pen.tasks instanceof Map&&Array.isArray(d.pen.slots),'corral');
  if(d.fishing){const sites=d.fishing.sites;check(Array.isArray(sites)&&sites.length>0&&sites.length<=MAX_FISH_SITES,'pesca');const owners=new Set<string>();const positions=new Set<string>();for(const s of sites){check(point(s.position)&&riverFishingCell(s.position)&&integer(s.stock,0,FISH_STOCK)&&(s.owner===null||w.villagers.some(v=>v.id===s.owner&&v.job==='pescador'))&&!d.buildings.some(b=>b.footprint.some(p=>same(p,s.position))||same(b.access,s.position)),'puesto de pesca');const key=s.position.x+','+s.position.z;check(!positions.has(key),'puesto de pesca duplicado');positions.add(key);if(s.owner!==null){check(!owners.has(s.owner),'reserva de pesca duplicada');owners.add(s.owner);}}}
- if(d.copper!==undefined){check(validCopper(d.copper)&&hasTechnology(w,'metalurgia')&&!!d.territory&&owns(d.territory,d.copper.vein)&&owns(d.territory,d.copper.furnace),'metalurgia del cobre');}
+ if(d.copper!==undefined){check(validCopper(d.copper)&&hasTechnology(w,'metalurgia')&&!!d.territory&&owns(d.territory,d.copper.vein)&&owns(d.territory,d.copper.furnace),'metalurgia del cobre');if(d.copper.tin)check(hasTechnology(w,'bronce')&&owns(d.territory!,d.copper.tin.position),'veta de estaño');}
  if(d.trade!==undefined){const task=d.trade,camp=d.territory?.rivals?.find(c=>c.id===task.campId);check(validTrade(task)&&!!camp?.market&&relation(camp,w.tick)==='allied','expedición comercial');if(task.phase==='outbound')check(camp!.market![tradeOffers[task.offer].give]+tradeOffers[task.offer].giveAmount<=MARKET_LIMIT,'reserva comercial');}
  if(d.raids!==undefined){check(!!d.territory&&validRaids(d.raids,w.tick),'incursiones');if(d.raids.active)check(point(d.raids.active.position)&&owns(d.territory!,d.raids.active.position)&&(d.raids.active.rivalId===undefined||d.territory!.rivals?.some(c=>c.id===d.raids!.active!.rivalId&&relation(c,w.tick)==='hostile')),'posición u origen de incursión');}
  if(d.social)check(d.social.bonds instanceof Map,'relaciones');
