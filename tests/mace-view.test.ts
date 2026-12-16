@@ -1,0 +1,9 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createWorld} from '../src/simulation/world.ts';
+import {createSpatialWorld,enableKitchen,enableWorkshop,enableArchery,enableMace,stepSpatial} from '../src/simulation/spatial.ts';
+import {createMaceField} from '../src/simulation/mace.ts';
+import {maceView,maceSkill,macePose} from '../src/render/mace-view.ts';
+test('presentation requires actual action and owned station',()=>{const w=createWorld(),v=w.villagers[0]!,s=createSpatialWorld(w),a=s.agents.get(v.id)!,f=createMaceField(),p=f.stations[0]!;v.job='guerrero de mazo';v.activity='trabajar';a.executing=true;a.maceAction='practice';a.position=p.stand;assert.equal(maceView(f,v,a,false),null);p.owner=v.id;assert.equal(maceView(f,v,a,false)?.action,'practice');assert.equal(maceView(f,v,a,true),null);a.position=p.dummy;assert.equal(maceView(f,v,a,false),null);a.maceAction='reset';assert.equal(maceView(f,v,a,false)?.action,'reset');});
+test('skill and poses reflect simulated progress',()=>{const f=createMaceField();assert.deepEqual(maceSkill(f,'v'),{xp:0,level:1});f.experience.set('v',35);assert.deepEqual(maceSkill(f,'v'),{xp:35,level:4});assert.notEqual(macePose('practice',0).rightArm,macePose('practice',.5).rightArm);assert.equal(macePose('reset',0).tilt,.25);});
+test('initial facilities coexist and mace practice is visible only on effective ticks',()=>{const w=createWorld(),s=createSpatialWorld(w),v=w.villagers[0]!;v.job='guerrero de mazo';assert.ok(enableKitchen(s));assert.ok(enableWorkshop(s));assert.ok(enableArchery(s));assert.ok(enableMace(s));let practice=false,reset=false;for(let i=0;i<200;i++){w.food=60;stepSpatial(w,s);const a=s.agents.get(v.id)!,m=maceView(s.mace,v,a,false);if(m?.action==='practice')practice=true;if(m?.action==='reset')reset=true;if(practice&&reset)break;}assert.ok(practice&&reset);});
