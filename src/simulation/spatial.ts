@@ -1,7 +1,7 @@
 import {step,type Villager,type World,type Activity,type Job} from './world.ts';
 import {createWorldGrid,findPath,advanceRoute,type Grid,type Point} from '../world/navigation.ts';
 import {createDepot,createHaulState,interruptHaul,tickHaul,type Depot,type HaulState} from './haul.ts';
-import {createResourceNodes,type ResourceNode,type HarvestResource} from './resources.ts';
+import {createResourceNodes,releaseReservation,type ResourceNode,type HarvestResource} from './resources.ts';
 import {placeHut,sleepBonus,type Building,type Rotation,type BuildAction} from './construction.ts';
 import {buildingGrid,reserveBed,releaseBed} from './interiors.ts';
 import {createKitchen,reserveSeat,releaseSeat,planFoodWork,executeFoodWork,type Kitchen} from './kitchen.ts';
@@ -20,8 +20,9 @@ import {canBuild,reserveCrew,releaseCrew,pruneCrews,executeCrew,type Crews} from
 import {createSocial,planMeeting,availableForMeeting,recordConversation,type Social} from './social.ts';
 import {homeOf,reconcileHomes,familySleep,type Homes} from './homes.ts';
 import {createFamilies,tickFamilies,planInfantCare,careDuty,feedInfant,nurseryFor,type Families} from './families.ts';
+import {createLifecycle,advanceAges,archiveDeath,recordLearning,type Lifecycle} from './lifecycle.ts';
 export interface AgentTravel { position:Point; previous:Point; destination:Point; route:Point[]|null; nextIndex:number; blocked:boolean; executing:boolean; crafting?:boolean; archeryAction?:ArcheryAction|null; maceAction?:MaceAction|null; huntAction?:'capture'|'collect'|null; farmAction?:FarmAction['kind']|null; tameAction?:TameAction['kind']|null; careAction?:CareAction['kind']|null; ritualAction?:RitualAction|null; buildAction?:Exclude<BuildAction['kind'],'wait'>|null; buildTarget?:string|null; socialPartner?:string|null; socialAction?:'walking'|'waiting'|'talking'|null; infantCare?:'walking'|'feeding'|null }
-export interface SpatialWorld { grid:Grid; agents:Map<string,AgentTravel>; slots:Map<string,number>; nodes:ResourceNode[]; depot:Depot; hauling:Map<string,HaulState>; buildings:Building[]; beds:Map<string,string>; kitchen:Kitchen|null; workshop:Workshop|null; archery:ArcheryRange|null; mace:MaceField|null; fauna:Fauna|null; farm:Farm|null; pen:Pen|null; territory:Territory|null; crews:Crews; social:Social|null; homes:Homes|null; families:Families|null }
+export interface SpatialWorld { grid:Grid; agents:Map<string,AgentTravel>; slots:Map<string,number>; nodes:ResourceNode[]; depot:Depot; hauling:Map<string,HaulState>; buildings:Building[]; beds:Map<string,string>; kitchen:Kitchen|null; workshop:Workshop|null; archery:ArcheryRange|null; mace:MaceField|null; fauna:Fauna|null; farm:Farm|null; pen:Pen|null; territory:Territory|null; crews:Crews; social:Social|null; homes:Homes|null; families:Families|null; lifecycle:Lifecycle|null }
 const directions:Point[]=[{x:1,z:0},{x:1,z:1},{x:0,z:1},{x:-1,z:1},{x:-1,z:0},{x:-1,z:-1},{x:0,z:-1},{x:1,z:-1}];
 const radii:Record<Job,number>={recolector:8,cazador:7,constructor:5,cocinero:4,guardia:6,'sin asignar':3,leñador:8,cantero:8,artesano:4,arquero:8,'guerrero de mazo':8,agricultor:7,domador:8};
 const same=(a:Point,b:Point)=>a.x===b.x&&a.z===b.z;
@@ -38,9 +39,10 @@ export function createSpatialWorld(world:World,base:Grid=createWorldGrid(),nodes
   slots.set(v.id,i);const position=destinationFor('descansar',v.job,i);
   agents.set(v.id,{position,previous:{...position},destination:{...position},route:null,nextIndex:0,blocked:false,executing:false});
  });
- const spatial:SpatialWorld={grid,agents,slots,nodes,depot,hauling:new Map(),buildings,beds:new Map(),kitchen:null,workshop:null,archery:null,mace:null,fauna:null,farm:null,pen:null,territory:null,crews:new Map(),social:null,homes:null,families:null};
+ const spatial:SpatialWorld={grid,agents,slots,nodes,depot,hauling:new Map(),buildings,beds:new Map(),kitchen:null,workshop:null,archery:null,mace:null,fauna:null,farm:null,pen:null,territory:null,crews:new Map(),social:null,homes:null,families:null,lifecycle:null};
  return spatial;
 }
+export function enableLifecycle(spatial:SpatialWorld):boolean {if(spatial.lifecycle)return false;spatial.lifecycle=createLifecycle();return true;}
 export function enableFamilies(spatial:SpatialWorld):boolean {if(!spatial.homes||spatial.families)return false;spatial.families=createFamilies();return true;}
 export function enableHomes(spatial:SpatialWorld):boolean {if(spatial.homes)return false;spatial.homes=new Map();return true;}
 export function enableSocial(spatial:SpatialWorld):boolean {if(spatial.social)return false;spatial.social=createSocial();return true;}
@@ -215,7 +217,7 @@ function arrive(world:World,spatial:SpatialWorld,v:Villager,chief?:ChiefState):b
  const occupied=[...spatial.agents.entries()].filter(([id])=>id!==v.id).map(([,other])=>other.position);
  const family=v.activity==='dormir'&&spatial.homes?familySleep(spatial.homes,spatial.buildings,spatial.grid,v.id,a.position,occupied):null;
  if(home)releaseBed(spatial.beds,v.id);
- const bed=v.activity==='dormir'?(home?family?.building??null:reserveBed(spatial.buildings.filter(b=>!spatial.homes?.has(b.id)),spatial.beds,spatial.grid,v.id,a.position,occupied)):null;
+ const bed=v.activity==='dormir'?(home?family?.building??null:reserveBed(spatial.buildings.filter(b=>!spatial.homes?.has(b.id)&&!spatial.families?.nurseries.has(b.id)),spatial.beds,spatial.grid,v.id,a.position,occupied)):null;
  const source=destinationFor('trabajar',v.job,slot);
  const foodWorker=kitchen&&v.activity==='trabajar'&&['recolector','cazador','cocinero'].includes(v.job);
  const foodAction=foodWorker?planFoodWork(kitchen!,v,source,spatial.depot,world.food):null;
@@ -281,6 +283,23 @@ export function stepSpatial(world:World,spatial:SpatialWorld,chief?:ChiefState):
  step(world,v=>arrive(world,spatial,v,chief),spatial.kitchen!==null);
  if(spatial.social?.meeting){const ids=spatial.social.meeting.ids;const ready=new Set(ids.filter(id=>spatial.agents.get(id)?.socialAction==='waiting'));
   if(recordConversation(spatial.social,world,ready))for(const id of ids)spatial.agents.get(id)!.socialAction='talking';}
+ if(spatial.lifecycle){
+  const life=spatial.lifecycle;
+  recordLearning(life,world,new Map([...spatial.agents].map(([id,a])=>[id,a.position])),new Set(world.villagers.filter(v=>v.activity==='descansar'&&spatial.agents.get(v.id)?.executing).map(v=>v.id)));
+  for(const v of advanceAges(life,world)){
+   const id=v.id,a=spatial.agents.get(id),workshop=spatial.workshop;
+   archiveDeath(life,world,v,a?.position??spatial.depot.position,workshop?.equipment.get(id)??[],workshop?.orders.filter(o=>o.recipient===id)??[]);
+   releaseReservation(spatial.nodes,id);spatial.hauling.delete(id);releaseCrew(spatial.crews,id);releaseBed(spatial.beds,id);
+   if(spatial.kitchen)releaseSeat(spatial.kitchen,id);if(spatial.archery)releaseLane(spatial.archery,id);if(spatial.mace)releaseStation(spatial.mace,id);if(spatial.farm)releasePlot(spatial.farm,id);
+   if(spatial.fauna){if(spatial.pen)releaseTame(spatial.pen,spatial.fauna,id);releaseAnimal(spatial.fauna,id);}
+   if(workshop){workshop.equipment.delete(id);workshop.orders=workshop.orders.filter(o=>o.recipient!==id);}
+   if(spatial.social?.meeting?.ids.includes(id))spatial.social.meeting=null;
+   if(spatial.homes)for(const [key,h] of spatial.homes)if(h.members.includes(id))spatial.homes.delete(key);
+   if(spatial.families){for(const [key,p] of spatial.families.pregnancies)if(p.parents.includes(id))spatial.families.pregnancies.delete(key);for(const n of spatial.families.nurseries.values())if(n.caregiver===id)n.caregiver=null;}
+   spatial.agents.delete(id);spatial.slots.delete(id);world.villagers=world.villagers.filter(x=>x.id!==id);for(const survivor of world.villagers)if(survivor.partnerId===id)survivor.partnerId=null;
+  }
+  if(spatial.families)for(const [key,n] of spatial.families.nurseries){const child=world.villagers.find(v=>v.id===n.childId);if(!child||child.ageYears>=3)spatial.families.nurseries.delete(key);}
+ }
  if(spatial.families&&spatial.homes){for(const {child,position} of tickFamilies(spatial.families,world,spatial.homes,spatial.buildings,spatial.grid,new Map([...spatial.agents].map(([id,a])=>[id,a.position])))){
   spatial.slots.set(child.id,Math.max(-1,...spatial.slots.values())+1);spatial.agents.set(child.id,{position,previous:{...position},destination:{...position},route:null,nextIndex:0,blocked:false,executing:false});world.villagers.push(child);
  }}
