@@ -170,7 +170,7 @@ const renderer=new THREE.WebGLRenderer({antialias:true});const quality=renderQua
 const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=5;controls.maxDistance=85;controls.maxPolarAngle=Math.PI/2-.12;
 const cameraMode=document.querySelector<HTMLSelectElement>('#camera-mode')!;
 for(const mode of cameraModes){const option=document.createElement('option');option.value=mode;option.textContent=mode==='aldea'?'Vista aldea':mode==='cerca'?'Vista cercana':'Panorámica';cameraMode.append(option);}
-function applyCamera(mode:CameraMode){const preset=cameraPreset(mode);controls.target.set(0,preset.targetY,0);camera.position.set(...preset.offset);controls.update();controls.saveState();cameraMode.value=mode;}
+function applyCamera(mode:CameraMode){const preset=cameraPreset(mode);controls.target.set(0,preset.targetY,0);const [x,y,z]=preset.offset;camera.position.set(x,y,z);controls.update();controls.saveState();cameraMode.value=mode;}
 applyCamera('aldea');
 cameraMode.onchange=()=>{setFollowing(false);applyCamera(cameraMode.value as CameraMode);};
 const management=document.querySelector<HTMLElement>('#management')!;
