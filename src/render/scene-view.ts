@@ -1,6 +1,7 @@
 export type CameraMode='aldea'|'cerca'|'panorámica';
 export const cameraModes:CameraMode[]=['aldea','cerca','panorámica'];
-export function cameraPreset(mode:CameraMode){
+export interface CameraPreset {offset:readonly [number,number,number];targetY:number}
+export function cameraPreset(mode:CameraMode):CameraPreset{
  switch(mode){
   case 'aldea':return {offset:[18,12,21] as const,targetY:1};
   case 'cerca':return {offset:[9,5,11] as const,targetY:1};
