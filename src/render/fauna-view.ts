@@ -8,7 +8,7 @@ export function animalView(a:Animal,fraction:number){
 }
 export function faunaSummary(f:Fauna){
  const living:Record<Species,number>={conejo:0,ciervo:0,'jabalí':0};let remaining=0,reserved=0;
- for(const a of f.animals){if(a.alive)living[a.species]++;remaining+=a.meat;if(a.owner!==null&&a.meat>0)reserved++;}
+ for(const a of f.animals){if(a.domesticated)continue;if(a.alive)living[a.species]++;remaining+=a.meat;if(a.owner!==null&&a.meat>0)reserved++;}
  return {living,total:living.conejo+living.ciervo+living.jabalí,remaining,reserved};
 }
 export function huntView(v:Villager,a:AgentTravel,moving:boolean){
