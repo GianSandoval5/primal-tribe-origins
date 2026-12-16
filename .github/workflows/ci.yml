@@ -1,6 +1,11 @@
 name: Game CI
 on:
   workflow_dispatch:
+    inputs:
+      validate_firebase:
+        description: 'Run isolated Firebase Auth and Firestore emulator checks'
+        type: boolean
+        default: true
 permissions:
   contents: read
 jobs:
@@ -24,6 +29,15 @@ jobs:
       - run: npm run build
       - name: Verify web entry
         run: test -s dist/index.html
+      - name: Set up Java for Firebase emulators
+        if: inputs.validate_firebase
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Validate Firestore isolation with local emulators
+        if: inputs.validate_firebase
+        run: npx --yes firebase-tools emulators:exec --only auth,firestore --project demo-primal-tribe "node tests/emulator/cloud-rules.mjs"
       - uses: actions/upload-artifact@v4
         with:
           name: web-build
