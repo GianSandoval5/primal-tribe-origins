@@ -1,0 +1,14 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createTerritory,claimSector,owns} from '../src/simulation/territory.ts';
+import {boundaryEdges,sectorRows,sectorState,sectorLabel,expansionLabels} from '../src/render/territory-view.ts';
+import {findAltarSite} from '../src/simulation/altar.ts';
+import {createWorld} from '../src/simulation/world.ts';
+import {createChief} from '../src/simulation/chief.ts';
+import {createInventory,deposit} from '../src/simulation/inventory.ts';
+import {createSpatialWorld,enableKitchen,enableWorkshop,enableArchery,enableMace,enableFauna,enableFarm,enablePen,enableTerritory,placeSpatialHut} from '../src/simulation/spatial.ts';
+import {findPath} from '../src/world/navigation.ts';
+const grid={min:-47,max:47,walkable:()=>true};
+test('borders follow external owned edges and selected sector without duplicate shared borders',()=>{const t=createTerritory(grid,[])!;assert.equal(boundaryEdges(t,null).length,4);const s=t.sectors.find(s=>s.id==='sector:1,0')!;assert.equal(sectorState(t,s),'available');const selected=boundaryEdges(t,s.id);assert.equal(selected.length,7);assert.equal(selected.filter(e=>e.kind==='selected').length,4);const w=createWorld(),chief=createChief(w),bag=createInventory(240);deposit(bag,'madera',50);deposit(bag,'piedra',50);deposit(bag,'fruta',20);assert.ok(claimSector(t,grid,{x:0,z:8},bag,w,chief,chief.id!,s.id).ok);assert.equal(boundaryEdges(t,s.id).length,6);assert.equal(sectorState(t,s),'owned');assert.equal(sectorState(t,t.sectors.find(s=>s.id==='sector:-2,-2')!),'locked');assert.deepEqual(sectorRows(t).map(r=>r.length),[5,5,5,5,5]);assert.equal(sectorLabel(s),'Sector 1, 0');assert.ok(expansionLabels['essential-reserve']);});
+test('altar occupies reachable protected land and refuses an impossible grid',()=>{const t=createTerritory(grid,[])!,origin={x:0,z:8};const a=findAltarSite(t,grid,origin,[])!;assert.ok(owns(t,a));assert.ok(findPath(grid,origin,a));assert.notDeepEqual(findAltarSite(t,grid,origin,[a]),a);assert.equal(findAltarSite(t,{...grid,walkable:()=>false},origin,[]),null);});
+test('initial facilities coexist with altar and protected footprint',()=>{const w=createWorld(),s=createSpatialWorld(w);for(const enable of [enableKitchen,enableWorkshop,enableArchery,enableMace,enableFauna,enableFarm,enablePen,enableTerritory])assert.ok(enable(s),enable.name);const a=s.territory!.altar!;assert.ok(a);assert.ok(owns(s.territory!,a));assert.ok(findPath(s.grid,s.depot.position,a));assert.equal(placeSpatialHut(s,'altar-hut',a,0),null);assert.ok(!s.pen!.cells.some(p=>p.x===a.x&&p.z===a.z));});
