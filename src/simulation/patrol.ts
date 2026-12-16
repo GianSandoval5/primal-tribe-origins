@@ -9,6 +9,8 @@ export function frontierPoints(t:PatrolTerritory):PatrolPoint[]{
    if(!t.sectors.some(q=>q.x===s.x+dx&&q.z===s.z+dz&&!owned.has(q.id)))continue;
    for(const fraction of [.5,.25,.75]){
     const p={x:dx===0?Math.round(s.minX+(s.maxX-s.minX)*fraction):dx>0?s.maxX-1:s.minX+1,z:dz===0?Math.round(s.minZ+(s.maxZ-s.minZ)*fraction):dz>0?s.maxZ-1:s.minZ+1};
+    // Math.round(-0.5) produces -0, which JSON restores as +0. Canonicalize world coordinates.
+    p.x+=0;p.z+=0;
     if(p.x>=s.minX&&p.x<=s.maxX&&p.z>=s.minZ&&p.z<=s.maxZ&&!points.some(q=>samePoint(p,q)))points.push(p);
    }
   }
