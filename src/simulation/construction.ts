@@ -12,12 +12,28 @@ export const hutStages=[
  {name:'techo',madera:2,piedra:0,work:3},
  {name:'acabados',madera:0,piedra:0,work:2}
 ] as const;
+export const chiefHouseStages=[
+ {name:'marcado',madera:0,piedra:0,work:1},
+ {name:'base',madera:4,piedra:6,work:4},
+ {name:'postes',madera:6,piedra:0,work:5},
+ {name:'paredes',madera:6,piedra:4,work:6},
+ {name:'techo',madera:4,piedra:0,work:5},
+ {name:'acabados',madera:0,piedra:2,work:4}
+] as const;
+export type BuildingKind='cabaña'|'casa del jefe';
+export function buildingStages(kind:BuildingKind){return kind==='casa del jefe'?chiefHouseStages:hutStages;}
+export function buildingCost(kind:BuildingKind){return buildingStages(kind).reduce((total,s)=>({madera:total.madera+s.madera,piedra:total.piedra+s.piedra,work:total.work+s.work}),{madera:0,piedra:0,work:0});}
 export type HutLevel=1|2|3|4|5;
 export const hutUpgrades={2:{madera:4,piedra:2,work:4},3:{madera:6,piedra:3,work:6},4:{madera:8,piedra:4,work:8},5:{madera:12,piedra:6,work:10}} as const;
-export interface Building {level:HutLevel; upgrade:2|3|4|5|null;id:string;kind:'cabaña';center:Point;rotation:Rotation;footprint:Point[];access:Point;stage:number;work:number;materials:Inventory}
+export interface Building {level:HutLevel; upgrade:2|3|4|5|null;id:string;kind:BuildingKind;center:Point;rotation:Rotation;footprint:Point[];access:Point;stage:number;work:number;materials:Inventory}
 const same=(a:Point,b:Point)=>a.x===b.x&&a.z===b.z;
-export function completed(b:Building):boolean {return b.stage>=hutStages.length;}
+export function completed(b:Building):boolean {return b.stage>=buildingStages(b.kind).length;}
 export function placeHut(buildings:Building[],grid:Grid,id:string,center:Point,rotation:Rotation,protectedCells:readonly Point[]=[]):Building|null {
+ return placeBuilding(buildings,grid,id,'cabaña',center,rotation,protectedCells);
+}
+export function placeBuilding(buildings:Building[],grid:Grid,id:string,kind:BuildingKind,center:Point,rotation:Rotation,protectedCells:readonly Point[]=[]):Building|null {
+ if(kind!=='cabaña'&&kind!=='casa del jefe')return null;
+ if(kind==='casa del jefe'&&buildings.some(b=>b.kind===kind))return null;
  if(!id||buildings.some(b=>b.id===id)||!Number.isInteger(center.x)||!Number.isInteger(center.z)||![0,1,2,3].includes(rotation))return null;
  const footprint:Point[]=[];
  for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)footprint.push({x:center.x+dx,z:center.z+dz});
@@ -26,19 +42,19 @@ export function placeHut(buildings:Building[],grid:Grid,id:string,center:Point,r
  const cells=[...footprint,access];
  const occupied=[...protectedCells,...buildings.flatMap(b=>[...b.footprint,b.access])];
  if(cells.some(p=>p.x<grid.min||p.x>grid.max||p.z<grid.min||p.z>grid.max||!grid.walkable(p)||occupied.some(q=>same(p,q))||Math.abs(terrainHeight(p.x,p.z)-terrainHeight(center.x,center.z))>.5))return null;
- const b:Building={id,kind:'cabaña',center:{...center},rotation,footprint,access,level:1,upgrade:null,stage:0,work:0,materials:createInventory(18)};
+ const b:Building={id,kind,center:{...center},rotation,footprint,access,level:1,upgrade:null,stage:0,work:0,materials:createInventory(18)};
  buildings.push(b);return b;
 }
 export function requestUpgrade(b:Building):boolean {
- if(!completed(b)||b.upgrade!==null||b.level===5)return false;
+ if(b.kind!=='cabaña'||!completed(b)||b.upgrade!==null||b.level===5)return false;
  b.upgrade=(b.level+1) as 2|3|4|5;b.work=0;return true;
 }
 export function needsConstruction(b:Building):boolean {return !completed(b)||b.upgrade!==null;}
 export function workRequirement(b:Building):{madera:number;piedra:number;work:number}|null {
- return !completed(b)?hutStages[b.stage]!:b.upgrade===null?null:hutUpgrades[b.upgrade];
+ return !completed(b)?buildingStages(b.kind)[b.stage]!:b.upgrade===null?null:hutUpgrades[b.upgrade];
 }
 export function missing(b:Building,r:Material):number {const requirement=workRequirement(b);return requirement?Math.max(0,requirement[r]-quantity(b.materials,r)):0;}
-export function sleepBonus(b:Building):number {return completed(b)?(b.level-1)*3:0;}
+export function sleepBonus(b:Building):number {return completed(b)?(b.kind==='casa del jefe'?6:(b.level-1)*3):0;}
 export type BuildAction={kind:'pickup'|'deliver';resource:Material;amount:number;goal:Point}|{kind:'work';goal:Point}|{kind:'wait'};
 export function planBuild(b:Building,bag:Inventory,depot:{position:Point;inventory:Inventory},site:Point=b.access):BuildAction {
  if(!needsConstruction(b))return {kind:'wait'};
