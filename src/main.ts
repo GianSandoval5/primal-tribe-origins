@@ -555,7 +555,7 @@ renderer.setAnimationLoop(now=>{const delta=Math.min((now-last)/1000,.25);last=n
  if(action==='dining')g.rotation.y=diningYaw(a.position);
  if(action==='cooking')g.rotation.y=Math.PI;
  animateVillager(m,a.executing?v:{...v,activity:'descansar'},moving,elapsed+i*.25,action);
- const elderlyWalk=v.ageYears>=60&&moving&&v.activity==='descansar'&&!a.infantCare&&!a.socialAction&&!spatial.territory?.ritual?.carried.madera;
+ const elderlyWalk=v.ageYears>=60&&moving&&v.activity==='descansar'&&!a.infantCare&&!a.socialAction&&spatial.territory?.ritual?.chiefId!==v.id;
  m.staff.visible=elderlyWalk;
  if(elderlyWalk){m.body.rotation.x=.12;m.rightArm.rotation.x=-.3+Math.sin(elapsed*4)*.12;}
  const tool=carriedTool(spatial.workshop,v);
