@@ -14,19 +14,20 @@ export function createHutModel(b:Building):HutModel {
  const outline=new THREE.Mesh(new THREE.PlaneGeometry(3,3),new THREE.MeshBasicMaterial({color:0xe6cb7a,transparent:true,opacity:.25,side:THREE.DoubleSide,depthWrite:false}));outline.rotation.x=-Math.PI/2;outline.position.y=.06;root.add(outline);
  const stages=Array.from({length:6},()=>{const g=new THREE.Group();root.add(g);return g;});
  const [mark,base,posts,walls,roof,finish]=stages;
+ const chiefHouse=b.kind==='casa del jefe',wallColor=chiefHouse?0xad7650:wall,roofColor=chiefHouse?0x9d5238:thatch;
  for(const x of [-1.4,1.4])for(const z of [-1.4,1.4])box(mark!,wood,x,.25,z,.1,.5,.1);
  box(base!,stone,0,.12,0,2.8,.24,2.8);
  for(const x of [-1.25,1.25])for(const z of [-1.25,1.25])box(posts!,wood,x,1.25,z,.16,2.3,.16);
- for(const x of [-1.28,1.28])box(walls!,wall,x,1.15,0,.14,1.9,2.5);
- box(walls!,wall,0,1.15,-1.28,2.5,1.9,.14);
- for(const x of [-.91,.91])box(walls!,wall,x,1.15,1.28,.68,1.9,.14);
+ for(const x of [-1.28,1.28])box(walls!,wallColor,x,1.15,0,.14,1.9,2.5);
+ box(walls!,wallColor,0,1.15,-1.28,2.5,1.9,.14);
+ for(const x of [-.91,.91])box(walls!,wallColor,x,1.15,1.28,.68,1.9,.14);
  box(walls!,wood,0,2.1,1.28,2.5,.2,.2);
  for(const sign of [-1,1]){
-  const panel=box(roof!,thatch,sign*.83,2.7,0,2.02,.26,3.15);
+  const panel=box(roof!,roofColor,sign*.83,2.7,0,2.02,.26,3.15);
   panel.rotation.z=-sign*.48;
  }
  const gableShape=new THREE.Shape();gableShape.moveTo(-1.35,2.10);gableShape.lineTo(1.35,2.10);gableShape.lineTo(1.35,2.36);gableShape.lineTo(0,3.08);gableShape.lineTo(-1.35,2.36);gableShape.closePath();
- for(const z of [-1.28,1.14]){const gable=new THREE.Mesh(new THREE.ExtrudeGeometry(gableShape,{depth:.14,bevelEnabled:false}),new THREE.MeshStandardMaterial({color:wall,flatShading:true}));gable.position.z=z;roof!.add(gable);}
+ for(const z of [-1.28,1.14]){const gable=new THREE.Mesh(new THREE.ExtrudeGeometry(gableShape,{depth:.14,bevelEnabled:false}),new THREE.MeshStandardMaterial({color:wallColor,flatShading:true}));gable.position.z=z;roof!.add(gable);}
  box(roof!,wood,0,3.16,0,.18,.18,3.25);
  for(const sign of [-1,1])for(const z of [-1.15,-.55,.05,.65,1.25]){const rib=box(roof!,0xa98449,sign*.83,2.83,z,1.98,.045,.055);rib.rotation.z=-sign*.48;}
  const singleBed=new THREE.Group(),familyBeds=new THREE.Group();finish!.add(singleBed,familyBeds);
@@ -45,6 +46,7 @@ export function createHutModel(b:Building):HutModel {
  for(const z of [-1.21,-.67])box(cradle,wood,0,.53,z,.35,.16,.035);
  cradle.visible=false;
  box(finish!,0xb7a07a,0,.13,1.48,.9,.12,.46);
+ if(chiefHouse){box(finish!,wood,-1.16,1.65,1.49,.12,3.3,.12);box(finish!,0xb24b32,-.79,2.53,1.49,.72,.75,.07);box(finish!,0xe2ba61,-.79,2.53,1.54,.2,.24,.035);box(finish!,0xe2ba61,1.1,.9,1.37,.13,1.5,.08);}
  const woodStock=new THREE.Group(),stoneStock=new THREE.Group();root.add(woodStock,stoneStock);
  for(let i=0;i<4;i++)box(woodStock,wood,-1.05+i*.18,.18,1.63,.14,.15,.65);
  for(let i=0;i<4;i++)box(stoneStock,stone,.75+(i%2)*.26,.13,1.6+Math.floor(i/2)*.25,.23,.25,.22);
