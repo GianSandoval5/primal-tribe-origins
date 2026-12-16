@@ -1,0 +1,13 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createWorld} from '../src/simulation/world.ts';
+import {createChief} from '../src/simulation/chief.ts';
+import {createSpatialWorld,stepSpatial,enableCopper,enableIron} from '../src/simulation/spatial.ts';
+import {createTerritory} from '../src/simulation/territory.ts';
+import {setMetalMode} from '../src/simulation/copper.ts';
+import {deposit,quantity} from '../src/simulation/inventory.ts';
+import {captureSnapshot,restoreSnapshot} from '../src/persistence/snapshot.ts';
+import {exportBackup} from '../src/persistence/backup.ts';
+import {importBackup} from '../src/persistence/import.ts';
+const grid={min:-47,max:47,walkable:()=>true};
+test('iron workers produce metal and round-trip an iron age save',()=>{const w=createWorld();w.villagers=w.villagers.slice(0,2);const chief=createChief(w),s=createSpatialWorld(w,grid,[]);s.territory=createTerritory(s.grid,[])!;w.technologies=['almacenaje','herramientas','irrigacion','metalurgia','bronce'];s.depot.inventory.capacity+=60;assert.ok(enableCopper(w,s));assert.equal(enableIron(w,s),false);w.technologies.push('hierro');assert.ok(enableIron(w,s));assert.ok(setMetalMode(s.copper!,'hierro'));assert.ok(deposit(s.depot.inventory,'madera',40));w.villagers[0]!.job='minero';w.villagers[1]!.job='fundidor';for(let i=0;i<300&&quantity(s.depot.inventory,'hierro')===0;i++){w.food=60;stepSpatial(w,s,chief);}assert.ok(quantity(s.depot.inventory,'hierro')>0);const snap=captureSnapshot(w,s,chief),r=restoreSnapshot(importBackup(exportBackup(snap)),grid);assert.deepEqual(captureSnapshot(r.world,r.spatial,r.chief),snap);});
