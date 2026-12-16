@@ -13,11 +13,12 @@ export function createWorld(): World {
 }
 // Work assignment is persistent; the activity is only the current action.
 export function decideActivity(v: Readonly<Villager>, food: number, kitchen=false): Activity {
+ if(v.ageYears<3)return 'descansar';
  if(food>0 && (v.hunger>=90 || (v.activity==='comer' && v.hunger>30))) return 'comer';
  if(v.energy<=20 || (v.activity==='dormir' && v.energy<100)) return 'dormir';
  if(food>0 && v.hunger>=65) return 'comer';
  if(v.hunger>=65 && !producesFood(v.job) && !(kitchen && (v.job==='cocinero'||v.job==='agricultor'))) return 'esperar alimento';
- return v.job==='sin asignar'?'descansar':'trabajar';
+ return v.ageYears<18||v.job==='sin asignar'?'descansar':'trabajar';
 }
 export type ArrivalGate = (v: Villager) => boolean;
 function performActivity(world: World, v: Villager, gate?: ArrivalGate, kitchen=false): void {
