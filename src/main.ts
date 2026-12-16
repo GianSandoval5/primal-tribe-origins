@@ -27,6 +27,7 @@ import {createFaunaModel,updateFaunaModel} from './render/fauna.ts';
 import {faunaSummary,huntView} from './render/fauna-view.ts';
 import {createFarmModel,updateFarmModel} from './render/farm.ts';
 import {plotView,farmSummary,farmView,farmLabels} from './render/farm-view.ts';
+import {farmClimate} from './simulation/farm.ts';
 import {cameraPreset,cameraModes,renderQuality,panelInitiallyOpen,type CameraMode} from './render/scene-view.ts';
 import {enableModelShadows,createLighting} from './render/lighting.ts';
 import {createEnvironmentScene} from './render/environment.ts';
@@ -200,8 +201,8 @@ const farmPlots=document.querySelector<HTMLElement>('#farm-plots')!;
 function syncFarm(){
  const f=spatial.farm;
  if(!f){farmStatus.textContent='Granja no disponible';farmPlots.replaceChildren();return;}
- const summary=farmSummary(f);
- farmStatus.textContent='Parcelas: '+summary.total+' · Maduras: '+summary.ripe+' · Fruta lista: '+summary.fruit+' · Reservadas: '+summary.reserved;
+ const summary=farmSummary(f),climate=farmClimate(world.tick);
+ farmStatus.textContent='Parcelas: '+summary.total+' · Maduras: '+summary.ripe+' · Fruta lista: '+summary.fruit+' · Reservadas: '+summary.reserved+(climate.naturalIrrigation?' · Riego natural por lluvia':'')+(climate.slow?' · Crecimiento lento por clima':'');
  farmPlots.replaceChildren(...f.plots.map((p,i)=>{const row=document.createElement('small'),v=plotView(p);row.className='farm-plot';row.textContent='Parcela '+(i+1)+' · '+v.label+(p.stage==='growing'?' · '+p.growth+'/8':p.stage==='ripe'?' · '+v.fruit+' frutas':'')+(p.owner?' · '+(world.villagers.find(v=>v.id===p.owner)?.name??p.owner):'');return row;}));
  if(farmModel)updateFarmModel(farmModel,f);
 }
