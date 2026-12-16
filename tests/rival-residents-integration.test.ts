@@ -1,0 +1,14 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createWorld} from '../src/simulation/world.ts';
+import {createChief} from '../src/simulation/chief.ts';
+import {createSpatialWorld,stepSpatial} from '../src/simulation/spatial.ts';
+import {createTerritory} from '../src/simulation/territory.ts';
+import {enableRivals} from '../src/simulation/rivals-spatial.ts';
+import {residentArea,validResidents} from '../src/simulation/rival-residents.ts';
+import {captureSnapshot,restoreSnapshot} from '../src/persistence/snapshot.ts';
+import {exportBackup} from '../src/persistence/backup.ts';
+import {importBackup} from '../src/persistence/import.ts';
+const grid={min:-47,max:47,walkable:()=>true};
+test('rival residents advance on navigable cells, preserve identity and continue after restore',()=>{const w=createWorld(),c=createChief(w),s=createSpatialWorld(w,grid,[]);s.territory=createTerritory(s.grid,[])!;assert.ok(enableRivals(s));const camps=s.territory.rivals!;const initial=camps.map(c=>c.residents!.map(r=>({...r.position})));for(let i=0;i<8;i++){stepSpatial(w,s,c);for(const camp of camps){const sector=s.territory.sectors.find(p=>p.id===camp.sectorId)!;assert.ok(validResidents(camp,sector));for(const r of camp.residents!){assert.ok(residentArea(camp,sector,r.position));assert.ok(s.grid.walkable(r.position));}}}assert.notDeepEqual(camps.map(c=>c.residents!.map(r=>r.position)),initial);assert.equal(w.villagers.length,8);const snap=captureSnapshot(w,s,c),r=restoreSnapshot(importBackup(exportBackup(snap)),grid);assert.deepEqual(captureSnapshot(r.world,r.spatial,r.chief),snap);for(let i=0;i<5;i++){stepSpatial(w,s,c);stepSpatial(r.world,r.spatial,r.chief);}assert.deepEqual(r.spatial.territory!.rivals,camps);});
+test('old camp saves without residents initialize only on the next tick',()=>{const w=createWorld(),c=createChief(w),s=createSpatialWorld(w,grid,[]);s.territory=createTerritory(s.grid,[])!;assert.ok(enableRivals(s));for(const camp of s.territory.rivals!)delete camp.residents;const snap=captureSnapshot(w,s,c),r=restoreSnapshot(importBackup(exportBackup(snap)),grid);assert.ok(r.spatial.territory!.rivals!.every(c=>c.residents===undefined));stepSpatial(r.world,r.spatial,r.chief);assert.ok(r.spatial.territory!.rivals!.every(c=>c.residents?.length===2));});
