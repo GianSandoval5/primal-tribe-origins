@@ -11,3 +11,5 @@ Persistir identidad de todos los animales, estado doméstico, sexo, edad, nutric
 
 ## Liderazgo
 Persistir ChiefState.id e historial de mandatos con ID del habitante, nombre, inicio/fin y motivo de elección. Validar el líder adulto existente y reconciliar vacancias al cargar; no duplicar el mandato vigente. El distintivo 3D se deriva del ID del líder.
+
+El altar inicial se guarda como coordenada determinista de Territory.altar, validada dentro de tierra propia y protegida de construcciones. Al restaurar, las fronteras se derivan de los sectores reclamados; no guardar geometrías ni recrear pagos. En esta versión las ofrendas son instantáneas, aún sin tareas de transporte o ceremonia.
