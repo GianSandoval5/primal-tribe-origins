@@ -110,3 +110,6 @@ Tecnología metalurgia requiere irrigación; recurso cobre, profesiones minero/f
 
 ## Herramientas metálicas y bronce (PR #80 candidato)
 Nuevos recursos estaño/bronce, tecnología bronce, seis herramientas de metal con recetas y equipo persistente; se mantiene el formato v1. `CopperWorks.tin`, `bronzeProgress` y `mode` opcionales preservan partidas de cobre existentes. Tin es mineral de estaño; la receta simplificada representa aleación directa de cobre con mineral de estaño. Se valida tecnología y territorio, stock y progreso; modo no puede cambiar con un lote activo. Los inventarios de órdenes admiten los materiales metálicos y hasta nueve herramientas por persona. No se agregan campos externos a Firestore.
+
+## Hierro (PR #81 candidato)
+Tecnología hierro, recursos mineral de hierro/hierro y tres herramientas nuevas. CopperWorks admite veta ferrífera opcional (40), ironProgress 0–4 y modo hierro; posiciones distintas, propias, investigación previa y progreso coherente con modo. Guardados anteriores conservan su estado. Máximo doce herramientas por persona en importación; las órdenes y equipos siguen ligados a investigación. Sin cambiar versión ni envoltorio Firestore.

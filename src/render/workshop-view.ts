@@ -23,7 +23,7 @@ export function toolOrderView(o:ToolOrder){
 }
 export function carriedTool(w:Workshop|null,v:Villager):Tool|null {
  if(v.activity!=='trabajar')return null;
- for(const tier of ['bronce','cobre','piedra'] as const){const tool=toolForWorker(v,tier);if(tool&&hasTool(w,v.id,tool))return tool;}return null;
+ for(const tier of ['hierro','bronce','cobre','piedra'] as const){const tool=toolForWorker(v,tier);if(tool&&hasTool(w,v.id,tool))return tool;}return null;
 }
 export function isCrafting(v:Villager,a:AgentTravel,moving:boolean):boolean {
  return v.job==='artesano'&&v.activity==='trabajar'&&a.executing&&a.crafting===true&&!moving;

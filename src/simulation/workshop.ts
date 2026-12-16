@@ -2,21 +2,24 @@ import {createInventory,freeCapacity,quantity,transfer,withdraw,type Inventory} 
 import type {Job} from './world.ts';
 import {hasTechnology,type TechnologyWorld} from './technology.ts';
 import type {Point} from '../world/navigation.ts';
-export type ToolTier='piedra'|'cobre'|'bronce';
+export type ToolTier='piedra'|'cobre'|'bronce'|'hierro';
 export const recipes={
- hacha:{madera:2,piedra:2,cobre:0,bronce:0,work:3,job:'leñador',tier:'piedra',base:'hacha'},
- pico:{madera:2,piedra:3,cobre:0,bronce:0,work:4,job:'cantero',tier:'piedra',base:'pico'},
- martillo:{madera:2,piedra:1,cobre:0,bronce:0,work:3,job:'constructor',tier:'piedra',base:'martillo'},
- 'hacha de cobre':{madera:2,piedra:0,cobre:2,bronce:0,work:4,job:'leñador',tier:'cobre',base:'hacha'},
- 'pico de cobre':{madera:2,piedra:0,cobre:3,bronce:0,work:5,job:'cantero',tier:'cobre',base:'pico'},
- 'martillo de cobre':{madera:2,piedra:0,cobre:2,bronce:0,work:4,job:'constructor',tier:'cobre',base:'martillo'},
- 'hacha de bronce':{madera:2,piedra:0,cobre:0,bronce:2,work:5,job:'leñador',tier:'bronce',base:'hacha'},
- 'pico de bronce':{madera:2,piedra:0,cobre:0,bronce:3,work:6,job:'cantero',tier:'bronce',base:'pico'},
- 'martillo de bronce':{madera:2,piedra:0,cobre:0,bronce:2,work:5,job:'constructor',tier:'bronce',base:'martillo'}
+ hacha:{madera:2,piedra:2,cobre:0,bronce:0,hierro:0,work:3,job:'leñador',tier:'piedra',base:'hacha'},
+ pico:{madera:2,piedra:3,cobre:0,bronce:0,hierro:0,work:4,job:'cantero',tier:'piedra',base:'pico'},
+ martillo:{madera:2,piedra:1,cobre:0,bronce:0,hierro:0,work:3,job:'constructor',tier:'piedra',base:'martillo'},
+ 'hacha de cobre':{madera:2,piedra:0,cobre:2,bronce:0,hierro:0,work:4,job:'leñador',tier:'cobre',base:'hacha'},
+ 'pico de cobre':{madera:2,piedra:0,cobre:3,bronce:0,hierro:0,work:5,job:'cantero',tier:'cobre',base:'pico'},
+ 'martillo de cobre':{madera:2,piedra:0,cobre:2,bronce:0,hierro:0,work:4,job:'constructor',tier:'cobre',base:'martillo'},
+ 'hacha de bronce':{madera:2,piedra:0,cobre:0,bronce:2,hierro:0,work:5,job:'leñador',tier:'bronce',base:'hacha'},
+ 'pico de bronce':{madera:2,piedra:0,cobre:0,bronce:3,hierro:0,work:6,job:'cantero',tier:'bronce',base:'pico'},
+ 'martillo de bronce':{madera:2,piedra:0,cobre:0,bronce:2,hierro:0,work:5,job:'constructor',tier:'bronce',base:'martillo'},
+ 'hacha de hierro':{madera:2,piedra:0,cobre:0,bronce:0,hierro:2,work:6,job:'leñador',tier:'hierro',base:'hacha'},
+ 'pico de hierro':{madera:2,piedra:0,cobre:0,bronce:0,hierro:3,work:7,job:'cantero',tier:'hierro',base:'pico'},
+ 'martillo de hierro':{madera:2,piedra:0,cobre:0,bronce:0,hierro:2,work:6,job:'constructor',tier:'hierro',base:'martillo'}
 } as const;
-export function tierAvailable(tier:ToolTier,world:TechnologyWorld={}):boolean{return tier==='piedra'||hasTechnology(world,tier==='cobre'?'metalurgia':'bronce');}
+export function tierAvailable(tier:ToolTier,world:TechnologyWorld={}):boolean{return tier==='piedra'||hasTechnology(world,tier==='cobre'?'metalurgia':tier);}
 export function toolPower(w:Workshop|null,id:string,job:Job):number{
- const tools=w?.equipment.get(id)??[];return Math.max(1,...tools.filter(t=>recipes[t].job===job).map(t=>recipes[t].tier==='bronce'?4:recipes[t].tier==='cobre'?3:2));
+ const tools=w?.equipment.get(id)??[];return Math.max(1,...tools.filter(t=>recipes[t].job===job).map(t=>recipes[t].tier==='hierro'?5:recipes[t].tier==='bronce'?4:recipes[t].tier==='cobre'?3:2));
 }
 export type Tool=keyof typeof recipes;
 export interface ToolOrder {id:string;recipient:string;tool:Tool;progress:number;materials:Inventory;status:'pending'|'ready'|'collected'}
@@ -28,8 +31,8 @@ export function orderTool(w:Workshop,id:string,recipient:string,tool:Tool,world:
  w.orders.push({id,recipient,tool,progress:0,materials:createInventory(5),status:'pending'});return true;
 }
 const same=(a:Point,b:Point)=>a.x===b.x&&a.z===b.z;
-type Material='madera'|'piedra'|'cobre'|'bronce';
-const materials=['madera','piedra','cobre','bronce'] as const;
+type Material='madera'|'piedra'|'cobre'|'bronce'|'hierro';
+const materials=['madera','piedra','cobre','bronce','hierro'] as const;
 export type CraftAction={kind:'pickup'|'deliver';resource:Material;amount:number;goal:Point}|{kind:'craft';goal:Point};
 export function planCraft(w:Workshop,o:ToolOrder,bag:Inventory,depot:{position:Point;inventory:Inventory}):CraftAction|null{
  if(o.status!=='pending')return null;

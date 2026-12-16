@@ -24,7 +24,7 @@ import {tickPatrol} from './patrol-spatial.ts';
 import {stepRaids} from './raid-spatial.ts';
 import {stepRivalResidents} from './rivals-spatial.ts';
 import {stepTrade} from './trade-spatial.ts';
-import {createCopperWorks,planMetals,executeMetals,TIN_STOCK,type CopperWorks} from './copper.ts';
+import {createCopperWorks,planMetals,executeMetals,TIN_STOCK,IRON_STOCK,type CopperWorks} from './copper.ts';
 import type {TradeJourney} from './trade.ts';
 import {canPlaceWatchtower} from './watchtower.ts';
 import type {RaidState} from './incursions.ts';
@@ -69,7 +69,7 @@ function faunaProtected(spatial:SpatialWorld):Point[]{
  if(spatial.farm)points.push(spatial.farm.water,...spatial.farm.plots.map(p=>p.position));
  if(spatial.pen)points.push(...spatial.pen.cells);
  if(spatial.fishing)points.push(...spatial.fishing.sites.map(s=>s.position));
- if(spatial.copper){points.push(spatial.copper.vein,spatial.copper.furnace);if(spatial.copper.tin)points.push(spatial.copper.tin.position);}
+ if(spatial.copper){points.push(spatial.copper.vein,spatial.copper.furnace);if(spatial.copper.tin)points.push(spatial.copper.tin.position);if(spatial.copper.iron)points.push(spatial.copper.iron.position);}
  if(spatial.territory?.altar)points.push(spatial.territory.altar);
  if(spatial.social?.meeting)points.push(...spatial.social.meeting.points);
  return points;
@@ -91,6 +91,14 @@ export function enableTin(world:World,spatial:SpatialWorld):boolean {
  const cells:Point[]=[];for(const sector of t.sectors.filter(s=>t.owned.includes(s.id)))for(let x=sector.minX;x<=sector.maxX;x++)for(let z=sector.minZ;z<=sector.maxZ;z++){const p={x,z};if(spatial.grid.walkable(p)&&!excluded.some(q=>same(p,q))&&Math.abs(x-c.furnace.x)+Math.abs(z-c.furnace.z)>=4)cells.push(p);}
  const dist=(p:Point)=>Math.abs(p.x-c.furnace.x)+Math.abs(p.z-c.furnace.z);cells.sort((a,b)=>dist(a)-dist(b)||a.x-b.x||a.z-b.z);
  const position=cells.find(p=>findPath(spatial.grid,spatial.depot.position,p));if(!position)return false;c.tin={position,remaining:TIN_STOCK};return true;
+}
+export function enableIron(world:World,spatial:SpatialWorld):boolean {
+ const c=spatial.copper,t=spatial.territory;if(!c||c.iron||!t||!hasTechnology(world,'hierro'))return false;
+ const excluded=faunaProtected(spatial);for(const slot of spatial.slots.values())for(const activity of ['comer','dormir','descansar','esperar alimento'] as const)excluded.push(destinationFor(activity,'sin asignar',slot));
+ if(spatial.fauna)excluded.push(...spatial.fauna.animals.filter(a=>a.meat>0).map(a=>a.position));
+ const cells:Point[]=[];for(const sector of t.sectors.filter(s=>t.owned.includes(s.id)))for(let x=sector.minX;x<=sector.maxX;x++)for(let z=sector.minZ;z<=sector.maxZ;z++){const p={x,z};if(spatial.grid.walkable(p)&&!excluded.some(q=>same(p,q))&&Math.abs(x-c.furnace.x)+Math.abs(z-c.furnace.z)>=4)cells.push(p);}
+ const dist=(p:Point)=>Math.abs(p.x-c.furnace.x)+Math.abs(p.z-c.furnace.z);cells.sort((a,b)=>dist(a)-dist(b)||a.x-b.x||a.z-b.z);
+ const position=cells.find(p=>findPath(spatial.grid,spatial.depot.position,p));if(!position)return false;c.iron={position,remaining:IRON_STOCK};return true;
 }
 export function enableFishing(spatial:SpatialWorld):boolean {
  if(spatial.fishing||!spatial.kitchen)return false;
@@ -176,7 +184,7 @@ export function placeSpatialBuilding(spatial:SpatialWorld,id:string,kind:Buildin
  if(spatial.pen)protectedCells.push(...spatial.pen.cells);
  if(spatial.fishing)protectedCells.push(...spatial.fishing.sites.map(s=>s.position));
  if(spatial.trade)protectedCells.push(spatial.trade.position,spatial.trade.previous);
- if(spatial.copper){protectedCells.push(spatial.copper.vein,spatial.copper.furnace);if(spatial.copper.tin)protectedCells.push(spatial.copper.tin.position);}
+ if(spatial.copper){protectedCells.push(spatial.copper.vein,spatial.copper.furnace);if(spatial.copper.tin)protectedCells.push(spatial.copper.tin.position);if(spatial.copper.iron)protectedCells.push(spatial.copper.iron.position);}
  if(spatial.raids?.active){protectedCells.push(spatial.raids.active.position);const warrior=spatial.raids.active.warrior;if(warrior)protectedCells.push(warrior.position,warrior.previous);}
  if(spatial.social?.meeting)protectedCells.push(...spatial.social.meeting.points);
  if(spatial.territory?.altar)protectedCells.push(spatial.territory.altar);

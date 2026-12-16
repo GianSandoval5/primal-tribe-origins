@@ -6,7 +6,7 @@ function box(group:THREE.Group,color:number,x:number,y:number,z:number,w:number,
  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color,flatShading:true}));m.position.set(x,y,z);group.add(m);return m;
 }
 export function createToolModel(tool:Tool){
- const g=new THREE.Group(),recipe=recipes[tool],head=recipe.tier==='cobre'?0xc17b52:recipe.tier==='bronce'?0xb49a57:0x99998e;
+ const g=new THREE.Group(),recipe=recipes[tool],head=recipe.tier==='hierro'?0x65717b:recipe.tier==='cobre'?0xc17b52:recipe.tier==='bronce'?0xb49a57:0x99998e;
  box(g,0x90613b,0,-.12,0,.075,.57,.075);
  if(recipe.base==='hacha')box(g,head,.09,.14,0,.25,.23,.10);
  if(recipe.base==='pico'){box(g,head,0,.14,0,.39,.085,.085);for(const sign of [-1,1]){const tip=box(g,head,sign*.20,.105,0,.12,.07,.07);tip.rotation.z=-sign*.45;}}
@@ -27,6 +27,6 @@ export function updateWorkshopModel(m:ReturnType<typeof createWorkshopModel>,w:W
  const pending=w.orders.find(o=>o.status==='pending');
  m.wood.visible=!!pending&&quantity(pending.materials,'madera')>0;
  m.stone.visible=!!pending&&quantity(pending.materials,'piedra')>0;
- m.metal.visible=!!pending&&(quantity(pending.materials,'cobre')+quantity(pending.materials,'bronce')>0);
+ m.metal.visible=!!pending&&(quantity(pending.materials,'cobre')+quantity(pending.materials,'bronce')+quantity(pending.materials,'hierro')>0);
  for(const t of m.tools)t.model.visible=w.orders.some(o=>o.tool===t.tool&&o.status==='ready');
 }
