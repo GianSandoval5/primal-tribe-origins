@@ -1,11 +1,17 @@
 name: Game CI
 on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
     inputs:
       validate_firebase:
         description: 'Run isolated Firebase Auth and Firestore emulator checks'
         type: boolean
         default: true
+concurrency:
+  group: game-ci-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -30,13 +36,13 @@ jobs:
       - name: Verify web entry
         run: test -s dist/index.html
       - name: Set up Java for Firebase emulators
-        if: inputs.validate_firebase
+        if: github.event_name == 'pull_request' || inputs.validate_firebase
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
       - name: Validate Firestore isolation with local emulators
-        if: inputs.validate_firebase
+        if: github.event_name == 'pull_request' || inputs.validate_firebase
         run: npx --yes firebase-tools emulators:exec --only auth,firestore --project demo-primal-tribe "node tests/emulator/cloud-rules.mjs"
       - uses: actions/upload-artifact@v4
         with:
