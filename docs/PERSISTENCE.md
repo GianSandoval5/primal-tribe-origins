@@ -28,3 +28,6 @@ Persistir SpatialWorld.families (pregnancies, nurseries, nextBirth), referencias
 
 ## Ciclo vital e historia
 Persistir SpatialWorld.lifecycle con nextYear por ID (tick de próximo cumpleaños), learning por ID y deceased con copia del habitante, tick, última posición, inventario, equipo y órdenes archivadas. Validar que ningún fallecido tenga agente o slot activo, que IDs históricos no se reutilicen, que progenitores puedan referir a personas archivadas y que reservas activas no tengan titulares fallecidos. El inventario archivado no está disponible para consumo; futura herencia debe transferirlo una sola vez. Mantener pausada la simulación fuera de partida; derivar escala y etapa visual, sin guardar mallas. Constantes de edad provisionales.
+
+## Genealogía histórica
+Derivar el índice y árbol de World.villagers y Lifecycle.deceased; no guardar copias duplicadas de parentescos. Conservar parentIds, ID histórico y datos archivados de pareja. Validar IDs únicos entre vivos y fallecidos, ciclos de ascendencia y referencias a padres (no inventar datos si no existen). Validar nuevas relaciones/gestaciones contra ancestros conocidos, incluidos fallecidos, y no reutilizar IDs de nacimientos archivados. Profundidad de visualización de tres generaciones, no límite de consulta de ascendencia directa. La selección del panel y cámara no son datos esenciales de partida.
