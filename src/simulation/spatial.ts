@@ -6,7 +6,7 @@ import {createResourceNodes,releaseReservation,type ResourceNode,type HarvestRes
 import {placeBuilding,sleepBonus,type Building,type BuildingKind,type Rotation,type BuildAction} from './construction.ts';
 import {buildingGrid,reserveBed,releaseBed,reserveChiefResidence,reconcileResidenceBeds} from './interiors.ts';
 import {createKitchen,reserveSeat,releaseSeat,planFoodWork,executeFoodWork,type Kitchen} from './kitchen.ts';
-import {createWorkshop,hasTool,readyTool,collectTool,planCraft,executeCraft,type Workshop} from './workshop.ts';
+import {createWorkshop,toolPower,readyTool,collectTool,planCraft,executeCraft,type Workshop} from './workshop.ts';
 import {createArcheryRange,canTrain,reserveLane,releaseLane,trainingGoal,executeTraining,type ArcheryRange,type ArcheryAction} from './archery.ts';
 import {createMaceField,canPracticeMace,reserveStation,releaseStation,maceGoal,executeMace,type MaceField,type MaceAction} from './mace.ts';
 import {createFauna,moveFauna,reserveAnimal,releaseAnimal,collectMeat,type Fauna} from './fauna.ts';
@@ -24,7 +24,7 @@ import {tickPatrol} from './patrol-spatial.ts';
 import {stepRaids} from './raid-spatial.ts';
 import {stepRivalResidents} from './rivals-spatial.ts';
 import {stepTrade} from './trade-spatial.ts';
-import {createCopperWorks,planCopper,executeCopper,type CopperWorks} from './copper.ts';
+import {createCopperWorks,planMetals,executeMetals,TIN_STOCK,type CopperWorks} from './copper.ts';
 import type {TradeJourney} from './trade.ts';
 import {canPlaceWatchtower} from './watchtower.ts';
 import type {RaidState} from './incursions.ts';
@@ -69,7 +69,7 @@ function faunaProtected(spatial:SpatialWorld):Point[]{
  if(spatial.farm)points.push(spatial.farm.water,...spatial.farm.plots.map(p=>p.position));
  if(spatial.pen)points.push(...spatial.pen.cells);
  if(spatial.fishing)points.push(...spatial.fishing.sites.map(s=>s.position));
- if(spatial.copper)points.push(spatial.copper.vein,spatial.copper.furnace);
+ if(spatial.copper){points.push(spatial.copper.vein,spatial.copper.furnace);if(spatial.copper.tin)points.push(spatial.copper.tin.position);}
  if(spatial.territory?.altar)points.push(spatial.territory.altar);
  if(spatial.social?.meeting)points.push(...spatial.social.meeting.points);
  return points;
@@ -83,6 +83,14 @@ export function enableCopper(world:World,spatial:SpatialWorld):boolean {
  const furnace=cells.find(p=>findPath(spatial.grid,spatial.depot.position,p));if(!furnace)return false;
  const vein=cells.find(p=>Math.abs(p.x-furnace.x)+Math.abs(p.z-furnace.z)>=4&&findPath(spatial.grid,spatial.depot.position,p));if(!vein)return false;
  spatial.copper=createCopperWorks(vein,furnace);return true;
+}
+export function enableTin(world:World,spatial:SpatialWorld):boolean {
+ const c=spatial.copper,t=spatial.territory;if(!c||c.tin||!t||!hasTechnology(world,'bronce'))return false;
+ const excluded=faunaProtected(spatial);for(const slot of spatial.slots.values())for(const activity of ['comer','dormir','descansar','esperar alimento'] as const)excluded.push(destinationFor(activity,'sin asignar',slot));
+ if(spatial.fauna)excluded.push(...spatial.fauna.animals.filter(a=>a.meat>0).map(a=>a.position));
+ const cells:Point[]=[];for(const sector of t.sectors.filter(s=>t.owned.includes(s.id)))for(let x=sector.minX;x<=sector.maxX;x++)for(let z=sector.minZ;z<=sector.maxZ;z++){const p={x,z};if(spatial.grid.walkable(p)&&!excluded.some(q=>same(p,q))&&Math.abs(x-c.furnace.x)+Math.abs(z-c.furnace.z)>=4)cells.push(p);}
+ const dist=(p:Point)=>Math.abs(p.x-c.furnace.x)+Math.abs(p.z-c.furnace.z);cells.sort((a,b)=>dist(a)-dist(b)||a.x-b.x||a.z-b.z);
+ const position=cells.find(p=>findPath(spatial.grid,spatial.depot.position,p));if(!position)return false;c.tin={position,remaining:TIN_STOCK};return true;
 }
 export function enableFishing(spatial:SpatialWorld):boolean {
  if(spatial.fishing||!spatial.kitchen)return false;
@@ -168,7 +176,7 @@ export function placeSpatialBuilding(spatial:SpatialWorld,id:string,kind:Buildin
  if(spatial.pen)protectedCells.push(...spatial.pen.cells);
  if(spatial.fishing)protectedCells.push(...spatial.fishing.sites.map(s=>s.position));
  if(spatial.trade)protectedCells.push(spatial.trade.position,spatial.trade.previous);
- if(spatial.copper)protectedCells.push(spatial.copper.vein,spatial.copper.furnace);
+ if(spatial.copper){protectedCells.push(spatial.copper.vein,spatial.copper.furnace);if(spatial.copper.tin)protectedCells.push(spatial.copper.tin.position);}
  if(spatial.raids?.active){protectedCells.push(spatial.raids.active.position);const warrior=spatial.raids.active.warrior;if(warrior)protectedCells.push(warrior.position,warrior.previous);}
  if(spatial.social?.meeting)protectedCells.push(...spatial.social.meeting.points);
  if(spatial.territory?.altar)protectedCells.push(spatial.territory.altar);
@@ -242,8 +250,8 @@ function arrive(world:World,spatial:SpatialWorld,v:Villager,chief?:ChiefState):b
  if(resource && v.activity==='trabajar'&&!collection){
   if(!state){state=createHaulState();spatial.hauling.set(v.id,state);}
   const agent={id:v.id,position:a.position,inventory:v.inventory};
-  const equipped=hasTool(workshop,v.id,resource==='madera'?'hacha':'pico');
-  const amount=tickHaul(state,agent,spatial.grid,spatial.nodes,spatial.depot,resource,4,(equipped?2:1)+harvestResearchBonus(world,equipped),deliveryPoints(spatial.buildings));
+  const power=toolPower(workshop,v.id,v.job),equipped=power>1;
+  const amount=tickHaul(state,agent,spatial.grid,spatial.nodes,spatial.depot,resource,Math.max(4,power+2),power+harvestResearchBonus(world,equipped),deliveryPoints(spatial.buildings));
   a.position=agent.position;a.route=null;a.nextIndex=0;
   a.destination=state.destination??state.target?.approach??a.position;
   a.blocked=state.phase==='blocked'||state.phase==='storage-full';a.executing=amount>0;
@@ -251,10 +259,10 @@ function arrive(world:World,spatial:SpatialWorld,v:Villager,chief?:ChiefState):b
  }
  if(state && state.phase!=='idle'){interruptHaul(state,v.id,spatial.nodes);a.route=null;}
  if((v.job==='minero'||v.job==='fundidor')&&v.activity==='trabajar'){
-  const c=spatial.copper,action=c&&hasTechnology(world,'metalurgia')?planCopper(c,v.job,v.inventory,spatial.depot):null;
+  const c=spatial.copper,action=c&&hasTechnology(world,'metalurgia')?planMetals(c,v.job,v.inventory,spatial.depot):null;
   if(!c||!action){a.blocked=true;a.route=null;return false;}
   a.destination={...action.goal};a.route=findPath(spatial.grid,a.position,action.goal);a.nextIndex=1;a.blocked=a.route===null;if(!a.route)return false;
-  if(same(a.position,action.goal)){a.executing=executeCopper(c,v.job,v.inventory,spatial.depot,a.position,action);return a.executing;}
+  if(same(a.position,action.goal)){a.executing=executeMetals(c,v.job,v.inventory,spatial.depot,a.position,action);return a.executing;}
   const travel=advanceRoute(a.position,a.route,a.nextIndex,1);a.position=travel.position;a.nextIndex=travel.nextIndex;return false;
  }
  if(territory&&v.job==='guardia'&&v.ageYears>=18&&v.activity==='trabajar')return tickPatrol(spatial,a,slot,previousPatrol);
@@ -315,7 +323,7 @@ function arrive(world:World,spatial:SpatialWorld,v:Villager,chief?:ChiefState):b
   if(pen&&fauna&&tameAction){a.executing=executeTame(pen,fauna,v,a.position,spatial.depot,tameAction);a.tameAction=a.executing?tameAction.kind:null;return a.executing;}
   if(farm&&farmAction){a.executing=executeFarm(farm,v,a.position,spatial.depot,farmAction);a.farmAction=a.executing?farmAction.kind:null;return a.executing;}
   if(prey&&fauna){const wasAlive=prey.alive;a.executing=collectMeat(fauna,prey,v.id,a.position,v.inventory);a.huntAction=a.executing?(wasAlive?'capture':'collect'):null;return a.executing;}
-  a.archeryAction=range&&lane?executeTraining(range,lane,v,a.position):null;a.maceAction=field&&station?executeMace(field,station,v,a.position):null;a.executing=station?a.maceAction!==null:lane?a.archeryAction!==null:collection&&workshop?collectTool(workshop,v.id,v.job,a.position):craft&&order&&workshop?executeCraft(workshop,order,v.inventory,spatial.depot,a.position,craft):foodAction&&kitchen?executeFoodWork(kitchen,world,v,source,spatial.depot,a.position,foodAction):building&&action?executeCrew(spatial.crews,building,v,spatial.depot,a.position,action,hasTool(workshop,v.id,'martillo')?2:1):true;a.crafting=a.executing&&craft?.kind==='craft';a.buildAction=a.executing&&action?action.kind:null;if(bed&&a.executing)v.energy=Math.min(100,v.energy+sleepBonus(bed));return a.executing;}
+  a.archeryAction=range&&lane?executeTraining(range,lane,v,a.position):null;a.maceAction=field&&station?executeMace(field,station,v,a.position):null;a.executing=station?a.maceAction!==null:lane?a.archeryAction!==null:collection&&workshop?collectTool(workshop,v.id,v.job,a.position):craft&&order&&workshop?executeCraft(workshop,order,v.inventory,spatial.depot,a.position,craft):foodAction&&kitchen?executeFoodWork(kitchen,world,v,source,spatial.depot,a.position,foodAction):building&&action?executeCrew(spatial.crews,building,v,spatial.depot,a.position,action,toolPower(workshop,v.id,v.job)):true;a.crafting=a.executing&&craft?.kind==='craft';a.buildAction=a.executing&&action?action.kind:null;if(bed&&a.executing)v.energy=Math.min(100,v.energy+sleepBonus(bed));return a.executing;}
  const travel=advanceRoute(a.position,a.route!,a.nextIndex,1);
  if(pen&&fauna&&tameAction?.kind==='escort')followTame(pen,fauna,v.id,a.position,travel.position);
  a.position=travel.position;a.nextIndex=travel.nextIndex;

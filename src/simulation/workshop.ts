@@ -1,19 +1,35 @@
 import {createInventory,freeCapacity,quantity,transfer,withdraw,type Inventory} from './inventory.ts';
 import type {Job} from './world.ts';
+import {hasTechnology,type TechnologyWorld} from './technology.ts';
 import type {Point} from '../world/navigation.ts';
-export const recipes={hacha:{madera:2,piedra:2,work:3,job:'leñador'},pico:{madera:2,piedra:3,work:4,job:'cantero'},martillo:{madera:2,piedra:1,work:3,job:'constructor'}} as const;
+export type ToolTier='piedra'|'cobre'|'bronce';
+export const recipes={
+ hacha:{madera:2,piedra:2,cobre:0,bronce:0,work:3,job:'leñador',tier:'piedra',base:'hacha'},
+ pico:{madera:2,piedra:3,cobre:0,bronce:0,work:4,job:'cantero',tier:'piedra',base:'pico'},
+ martillo:{madera:2,piedra:1,cobre:0,bronce:0,work:3,job:'constructor',tier:'piedra',base:'martillo'},
+ 'hacha de cobre':{madera:2,piedra:0,cobre:2,bronce:0,work:4,job:'leñador',tier:'cobre',base:'hacha'},
+ 'pico de cobre':{madera:2,piedra:0,cobre:3,bronce:0,work:5,job:'cantero',tier:'cobre',base:'pico'},
+ 'martillo de cobre':{madera:2,piedra:0,cobre:2,bronce:0,work:4,job:'constructor',tier:'cobre',base:'martillo'},
+ 'hacha de bronce':{madera:2,piedra:0,cobre:0,bronce:2,work:5,job:'leñador',tier:'bronce',base:'hacha'},
+ 'pico de bronce':{madera:2,piedra:0,cobre:0,bronce:3,work:6,job:'cantero',tier:'bronce',base:'pico'},
+ 'martillo de bronce':{madera:2,piedra:0,cobre:0,bronce:2,work:5,job:'constructor',tier:'bronce',base:'martillo'}
+} as const;
+export function tierAvailable(tier:ToolTier,world:TechnologyWorld={}):boolean{return tier==='piedra'||hasTechnology(world,tier==='cobre'?'metalurgia':'bronce');}
+export function toolPower(w:Workshop|null,id:string,job:Job):number{
+ const tools=w?.equipment.get(id)??[];return Math.max(1,...tools.filter(t=>recipes[t].job===job).map(t=>recipes[t].tier==='bronce'?4:recipes[t].tier==='cobre'?3:2));
+}
 export type Tool=keyof typeof recipes;
 export interface ToolOrder {id:string;recipient:string;tool:Tool;progress:number;materials:Inventory;status:'pending'|'ready'|'collected'}
 export interface Workshop {position:Point;orders:ToolOrder[];equipment:Map<string,Tool[]>}
 export function createWorkshop(position:Point={x:4,z:-2}):Workshop{return {position:{...position},orders:[],equipment:new Map()};}
 export function hasTool(w:Workshop|null,id:string,tool:Tool):boolean{return w?.equipment.get(id)?.includes(tool)??false;}
-export function orderTool(w:Workshop,id:string,recipient:string,tool:Tool):boolean{
- if(!id||!recipient||!Object.hasOwn(recipes,tool)||hasTool(w,recipient,tool)||w.orders.some(o=>o.id===id||(o.recipient===recipient&&o.tool===tool)))return false;
+export function orderTool(w:Workshop,id:string,recipient:string,tool:Tool,world:TechnologyWorld={}):boolean{
+ if(!id||!recipient||!Object.hasOwn(recipes,tool)||!tierAvailable(recipes[tool].tier,world)||hasTool(w,recipient,tool)||w.orders.some(o=>o.id===id||(o.recipient===recipient&&o.tool===tool)))return false;
  w.orders.push({id,recipient,tool,progress:0,materials:createInventory(5),status:'pending'});return true;
 }
 const same=(a:Point,b:Point)=>a.x===b.x&&a.z===b.z;
-type Material='madera'|'piedra';
-const materials=['madera','piedra'] as const;
+type Material='madera'|'piedra'|'cobre'|'bronce';
+const materials=['madera','piedra','cobre','bronce'] as const;
 export type CraftAction={kind:'pickup'|'deliver';resource:Material;amount:number;goal:Point}|{kind:'craft';goal:Point};
 export function planCraft(w:Workshop,o:ToolOrder,bag:Inventory,depot:{position:Point;inventory:Inventory}):CraftAction|null{
  if(o.status!=='pending')return null;
@@ -31,7 +47,7 @@ export function executeCraft(w:Workshop,o:ToolOrder,bag:Inventory,depot:{positio
   return current.kind==='pickup'?transfer(depot.inventory,bag,current.resource,amount):transfer(bag,o.materials,current.resource,amount);
  }
  o.progress++;
- if(o.progress>=recipes[o.tool].work){for(const r of materials)withdraw(o.materials,r,recipes[o.tool][r]);o.status='ready';}
+ if(o.progress>=recipes[o.tool].work){for(const r of materials)if(recipes[o.tool][r]>0)withdraw(o.materials,r,recipes[o.tool][r]);o.status='ready';}
  return true;
 }
 export function readyTool(w:Workshop,id:string,job:Job):ToolOrder|undefined{return w.orders.find(o=>o.status==='ready'&&o.recipient===id&&recipes[o.tool].job===job);}

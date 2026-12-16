@@ -107,3 +107,6 @@ Nuevo tipo de edificio `torre de vigilancia` en snapshot v1, nivel único, seis 
 
 ## Cobre (PR #79 candidato)
 Tecnología metalurgia requiere irrigación; recurso cobre, profesiones minero/fundidor y `SpatialWorld.copper` opcional con veta/horno, mineral restante 0–48 y progreso 0–2. Se valida tecnología, puntos distintos y propiedad. Mineral/combustible en bolsas existentes, se consumen al iniciar lote y progreso conserva el lote al guardar. Clientes antiguos pueden rechazar nuevos tipos. No se activa durante restauración.
+
+## Herramientas metálicas y bronce (PR #80 candidato)
+Nuevos recursos estaño/bronce, tecnología bronce, seis herramientas de metal con recetas y equipo persistente; se mantiene el formato v1. `CopperWorks.tin`, `bronzeProgress` y `mode` opcionales preservan partidas de cobre existentes. Tin es mineral de estaño; la receta simplificada representa aleación directa de cobre con mineral de estaño. Se valida tecnología y territorio, stock y progreso; modo no puede cambiar con un lote activo. Los inventarios de órdenes admiten los materiales metálicos y hasta nueve herramientas por persona. No se agregan campos externos a Firestore.

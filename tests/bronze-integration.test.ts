@@ -1,0 +1,14 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createWorld} from '../src/simulation/world.ts';
+import {createChief} from '../src/simulation/chief.ts';
+import {createSpatialWorld,stepSpatial,enableCopper,enableTin} from '../src/simulation/spatial.ts';
+import {createTerritory} from '../src/simulation/territory.ts';
+import {setMetalMode} from '../src/simulation/copper.ts';
+import {deposit,quantity} from '../src/simulation/inventory.ts';
+import {researchTechnology} from '../src/simulation/technology.ts';
+import {captureSnapshot,restoreSnapshot} from '../src/persistence/snapshot.ts';
+import {exportBackup} from '../src/persistence/backup.ts';
+import {importBackup} from '../src/persistence/import.ts';
+const grid={min:-47,max:47,walkable:()=>true};
+test('bronze production works through spatial workers and survives backup',()=>{const w=createWorld();w.villagers=w.villagers.slice(0,2);const chief=createChief(w),s=createSpatialWorld(w,grid,[]);s.territory=createTerritory(s.grid,[])!;for(const r of ['madera','piedra','fruta'] as const)assert.ok(deposit(s.depot.inventory,r,60));for(const id of ['almacenaje','herramientas','irrigacion','metalurgia'] as const)assert.ok(researchTechnology(w,s.depot.inventory,id));assert.ok(enableCopper(w,s));assert.equal(enableTin(w,s),false);assert.ok(deposit(s.depot.inventory,'cobre',10));assert.ok(researchTechnology(w,s.depot.inventory,'bronce'));assert.ok(enableTin(w,s));assert.ok(setMetalMode(s.copper!,'bronce'));w.villagers[0]!.job='minero';w.villagers[1]!.job='fundidor';for(let i=0;i<240&&quantity(s.depot.inventory,'bronce')===0;i++){w.food=60;stepSpatial(w,s,chief);}assert.ok(quantity(s.depot.inventory,'bronce')>0);const snap=captureSnapshot(w,s,chief),r=restoreSnapshot(importBackup(exportBackup(snap)),grid);assert.deepEqual(captureSnapshot(r.world,r.spatial,r.chief),snap);});
