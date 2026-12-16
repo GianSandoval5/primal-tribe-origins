@@ -77,3 +77,6 @@ Los edificios de tipo `corral` conservan huella, rotación, etapa y acopio. Al c
 
 ## Atributos de liderazgo (PR #69 candidato)
 Rango, atributos y frecuencia de revisión se derivan del historial de mandatos, tick y datos del habitante actual. No se añade campo ni se migra Snapshot v1; reelegir conserva los mandatos personales, suceder no transfiere experiencia. No hay avance offline. La fuerza, inteligencia, carisma y resistencia son indicadores provisionales, no modifican todavía combate, economía ni salud.
+
+## Pesca de ribera (PR #70 candidato)
+`SpatialWorld.fishing` opcional contiene puestos, stock y reserva por habitante; peces se guardan en inventarios existentes. Agentes tienen `fishingAction` opcional. Snapshots v1 previos se aceptan sin campos nuevos; arranque de UI o primera profesión pescador crea puestos si falta el sistema, no repone puestos existentes al cargar. Se valida máximo de tres, ribera, stock, unicidad y titular. Versiones anteriores del cliente podrían rechazar el recurso y oficio nuevos.

@@ -16,8 +16,8 @@ export function reserveSeat(k:Kitchen,grid:Grid,id:string,from:Point,occupied:re
  }
  releaseSeat(k,id);if(best<0)return null;k.reservations.set(best,id);return k.seats[best]!;
 }
-type Raw='carne'|'fruta';
-const raw=['carne','fruta'] as const;
+type Raw='carne'|'fruta'|'peces';
+const raw=['carne','fruta','peces'] as const;
 export const rawSpace=(bag:Inventory)=>Math.max(0,Math.min(freeCapacity(bag),Math.floor(bag.capacity/4)-raw.reduce((n,r)=>n+quantity(bag,r),0)));
 export type FoodAction={kind:'gather'|'store'|'pickup'|'cook';resource:Raw;goal:Point};
 export function planFoodWork(k:Kitchen,v:Villager,source:Point,depot:{position:Point;inventory:Inventory},food:number):FoodAction|null {

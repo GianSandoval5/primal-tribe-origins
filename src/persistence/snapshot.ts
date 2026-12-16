@@ -8,6 +8,8 @@ import {storageBonus,MAX_STORAGE_BUILDINGS} from '../simulation/storage.ts';
 import {createTerritory,adjacentSectors,offeringCost,owns} from '../simulation/territory.ts';
 import type {ChiefState} from '../simulation/chief.ts';
 import {validCouncil} from '../simulation/council.ts';
+import {FISH_STOCK,MAX_FISH_SITES} from '../simulation/fishing.ts';
+import {riverFishingCell} from '../simulation/fishing-spatial.ts';
 import {createWorldGrid,type Grid,type Point} from '../world/navigation.ts';
 export const SAVE_VERSION=1;
 export type SpatialData=Omit<SpatialWorld,'grid'>;
@@ -57,6 +59,7 @@ export function validateSnapshot(s:Snapshot):void{
  if(d.archery)check(d.archery.experience instanceof Map&&Array.isArray(d.archery.lanes),'arquería');
  if(d.mace)check(d.mace.experience instanceof Map&&Array.isArray(d.mace.stations),'mazo');
  if(d.pen)check(d.pen.tasks instanceof Map&&Array.isArray(d.pen.slots),'corral');
+ if(d.fishing){const sites=d.fishing.sites;check(Array.isArray(sites)&&sites.length>0&&sites.length<=MAX_FISH_SITES,'pesca');const owners=new Set<string>();const positions=new Set<string>();for(const s of sites){check(point(s.position)&&riverFishingCell(s.position)&&integer(s.stock,0,FISH_STOCK)&&(s.owner===null||w.villagers.some(v=>v.id===s.owner&&v.job==='pescador'))&&!d.buildings.some(b=>b.footprint.some(p=>same(p,s.position))||same(b.access,s.position)),'puesto de pesca');const key=s.position.x+','+s.position.z;check(!positions.has(key),'puesto de pesca duplicado');positions.add(key);if(s.owner!==null){check(!owners.has(s.owner),'reserva de pesca duplicada');owners.add(s.owner);}}}
  if(d.social)check(d.social.bonds instanceof Map,'relaciones');
  if(d.fauna){check(Array.isArray(d.fauna.animals),'fauna');unique(d.fauna.animals.map(a=>a.id),'IDs de animales');for(const a of d.fauna.animals)check(point(a.position)&&point(a.previous)&&integer(a.meat),'animal');}
  if(d.territory){const t=d.territory,expected=createTerritory(createWorldGrid(),[])!;check(JSON.stringify(t.sectors)===JSON.stringify(expected.sectors)&&t.founderId===expected.founderId,'sectores');check(Array.isArray(t.owned)&&Array.isArray(t.history)&&t.owned[0]===t.founderId&&t.owned.length===t.history.length+1,'historial territorial');const replay={...expected,owned:[expected.founderId],history:[] as typeof t.history};for(const [i,h] of t.history.entries()){check(h.sectorId===t.owned[i+1]&&adjacentSectors(replay).some(x=>x.id===h.sectorId),'sector no contiguo');const cost=offeringCost(replay);for(const r of ['madera','piedra','fruta'] as const)check(h.offering[r]===cost[r],'coste histórico');replay.owned.push(h.sectorId);replay.history.push(h);}check(!t.altar||(point(t.altar)&&owns(t,t.altar)),'altar');if(t.ritual){const q=t.ritual,cost=offeringCost(t);check(adjacentSectors(t).some(x=>x.id===q.sectorId)&&integer(q.progress,0,2),'ritual');for(const r of ['madera','piedra','fruta'] as const)check(q.cost[r]===cost[r]&&[q.remaining[r],q.carried[r],q.delivered[r]].every(n=>integer(n))&&q.remaining[r]+q.carried[r]+q.delivered[r]===q.cost[r],'reserva de ofrenda');}}
