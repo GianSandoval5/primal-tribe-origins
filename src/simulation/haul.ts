@@ -1,6 +1,7 @@
 import {createInventory,freeCapacity,quantity,transfer,type Inventory} from './inventory.ts';
 import {harvest,reserveHarvest,releaseReservation,type HarvestResource,type ResourceNode,type HarvestTarget} from './resources.ts';
 import {findPath,advanceRoute,type Grid,type Point} from '../world/navigation.ts';
+import {chooseDeliveryPoint} from './storage.ts';
 export type HaulPhase='idle'|'to-resource'|'harvesting'|'to-depot'|'depositing'|'blocked'|'storage-full';
 export interface HaulState { phase:HaulPhase; target:HarvestTarget|null; delivering:boolean; route:Point[]|null; destination:Point|null; nextIndex:number }
 export interface HaulAgent { id:string; position:Point; inventory:Inventory }
@@ -23,7 +24,7 @@ function move(state:HaulState,agent:HaulAgent,grid:Grid,goal:Point):'arrived'|'m
  agent.position=travel.position;state.nextIndex=travel.nextIndex;return 'moving';
 }
 // A tick moves one cell or performs one material operation, never both.
-export function tickHaul(state:HaulState,agent:HaulAgent,grid:Grid,nodes:readonly ResourceNode[],depot:Depot,resource:HarvestResource,batch=4,harvestRate=1):number {
+export function tickHaul(state:HaulState,agent:HaulAgent,grid:Grid,nodes:readonly ResourceNode[],depot:Depot,resource:HarvestResource,batch=4,harvestRate=1,additionalDepots:readonly Point[]=[]):number {
  if(!Number.isSafeInteger(harvestRate)||harvestRate<=0||!Number.isSafeInteger(batch)||batch<=0)throw new RangeError('Invalid haul batch');
  if(cargo(agent)===0)state.delivering=false;
  if(cargo(agent)>=batch||(cargo(agent)>0&&freeCapacity(agent.inventory)===0)||quantity(agent.inventory,resource==='madera'?'piedra':'madera')>0)state.delivering=true;
@@ -31,7 +32,8 @@ export function tickHaul(state:HaulState,agent:HaulAgent,grid:Grid,nodes:readonl
  if(!state.delivering&&freeCapacity(agent.inventory)>0&&!state.target){state.target=reserveHarvest(nodes,grid,agent.id,agent.position,resource);if(!state.target&&cargo(agent)>0)state.delivering=true;}
  if(state.delivering){
   releaseReservation(nodes,agent.id);state.target=null;
-  const result=move(state,agent,grid,depot.position);
+  const previous=state.phase==='to-depot'||state.phase==='storage-full'?state.destination:null;
+  const result=move(state,agent,grid,chooseDeliveryPoint(grid,agent.position,depot.position,additionalDepots,previous));
   if(result!=='arrived'){state.phase=result==='blocked'?'blocked':'to-depot';return 0;}
   let moved=0;
   for(const r of ['madera','piedra'] as const){const amount=Math.min(quantity(agent.inventory,r),freeCapacity(depot.inventory));if(amount>0&&transfer(agent.inventory,depot.inventory,r,amount))moved+=amount;}

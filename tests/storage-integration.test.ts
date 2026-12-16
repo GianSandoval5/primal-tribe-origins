@@ -1,0 +1,33 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createWorld} from '../src/simulation/world.ts';
+import {createChief} from '../src/simulation/chief.ts';
+import {createSpatialWorld,placeSpatialBuilding,stepSpatial} from '../src/simulation/spatial.ts';
+import {completed,requestUpgrade} from '../src/simulation/construction.ts';
+import {deposit,quantity,createInventory} from '../src/simulation/inventory.ts';
+import {createHaulState,createDepot,tickHaul} from '../src/simulation/haul.ts';
+import {deliveryPoints} from '../src/simulation/storage.ts';
+import {buildingGrid} from '../src/simulation/interiors.ts';
+import {researchTechnology} from '../src/simulation/technology.ts';
+import {captureSnapshot,restoreSnapshot} from '../src/persistence/snapshot.ts';
+import {exportBackup} from '../src/persistence/backup.ts';
+import {importBackup} from '../src/persistence/import.ts';
+const grid={min:-12,max:12,walkable:()=>true};
+test('constructors complete storage and upgrade, research remains additive, saves do not credit again',()=>{
+ const w=createWorld();w.villagers=w.villagers.slice(0,1);const c=createChief(w),s=createSpatialWorld(w,grid,[]);w.villagers[0]!.job='constructor';
+ const b=placeSpatialBuilding(s,'store','almacén',{x:-5,z:0},3)!;assert.ok(b);
+ deposit(s.depot.inventory,'madera',32);deposit(s.depot.inventory,'piedra',16);assert.equal(s.depot.inventory.capacity,240);
+ assert.ok(researchTechnology(w,s.depot.inventory,'almacenaje'));assert.equal(s.depot.inventory.capacity,300);
+ for(let i=0;i<1800&&!completed(b);i++){w.food=60;stepSpatial(w,s,c);}assert.ok(completed(b));assert.equal(s.depot.inventory.capacity,420);
+ assert.ok(requestUpgrade(b));for(let i=0;i<1200&&b.upgrade!==null;i++){w.food=60;stepSpatial(w,s,c);}assert.equal(b.level,2);assert.equal(s.depot.inventory.capacity,480);
+ const snap=captureSnapshot(w,s,c),r=restoreSnapshot(importBackup(exportBackup(snap)),grid);assert.deepEqual(captureSnapshot(r.world,r.spatial,r.chief),snap);
+ stepSpatial(r.world,r.spatial,r.chief);assert.equal(r.spatial.depot.inventory.capacity,480);
+});
+test('physical delivery uses nearby completed storage and transfers into the shared inventory only on arrival',()=>{
+ const w=createWorld();w.villagers=w.villagers.slice(0,1);const s=createSpatialWorld(w,grid,[]);const b=placeSpatialBuilding(s,'store','almacén',{x:-5,z:0},3)!;assert.ok(b);b.stage=6;
+ const depot=createDepot({x:0,z:8},360),bag=createInventory(12);deposit(bag,'madera',4);
+ const agent={id:'worker',position:{...b.access},inventory:bag},state=createHaulState(),nav=buildingGrid(grid,[b]);
+ const points=deliveryPoints([b]);assert.equal(tickHaul(state,agent,nav,[],depot,'madera',4,1,points),0);assert.equal(quantity(depot.inventory,'madera'),0);
+ for(let i=0;i<10&&quantity(bag,'madera')>0;i++)tickHaul(state,agent,nav,[],depot,'madera',4,1,points);
+ assert.deepEqual(agent.position,b.center);assert.equal(quantity(depot.inventory,'madera'),4);assert.equal(quantity(bag,'madera'),0);
+});

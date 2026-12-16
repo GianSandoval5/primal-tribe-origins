@@ -7,7 +7,7 @@ export function constructionView(b:Building){
  return {stage:completed(b)?'terminada':stages[b.stage]!.name,percent:Math.floor(done/total*100),marked:b.stage>=1,base:b.stage>=2,posts:b.stage>=3,walls:b.stage>=4,roof:b.stage>=5,finished:completed(b),wood:quantity(b.materials,'madera'),stone:quantity(b.materials,'piedra')};
 }
 export function upgradeView(b:Building){
- const next=b.kind!=='cabaña'||b.level===5?null:hutUpgrades[(b.level+1) as 2|3|4|5];
+ const next=(b.kind!=='cabaña'&&b.kind!=='almacén')||b.level===5?null:hutUpgrades[(b.level+1) as 2|3|4|5];
  const active=b.upgrade!==null;
  return {level:b.level,active,next,percent:active?Math.floor(Math.min(b.work,hutUpgrades[b.upgrade!].work)/hutUpgrades[b.upgrade!].work*100):0,canRequest:completed(b)&&!active&&next!==null};
 }

@@ -68,3 +68,6 @@ El tipo `casa del jefe` usa el registro de edificio existente con una sola insta
 
 ## Corrales adicionales (PR #66 candidato)
 Los edificios de tipo `corral` conservan huella, rotación, etapa y acopio. Al completar se anexan 9 celdas y 3 plazas al corral comunal; nunca se reordenan índices de plazas activas. El orden de activación puede diferir del orden de colocación. Snapshot v1 valida grupos de celdas/plazas contra geometría fundadora y corrales terminados, límite y ausencia de referencias a vivienda. Las partidas antiguas sin corrales adicionales son compatibles; clientes antiguos pueden rechazar el nuevo tipo. No se vuelven a activar ni cobrar plazas restauradas. Cercas visuales, no simulación física de barreras.
+
+## Almacenes adicionales (PR #67 candidato)
+`almacén` conserva las etapas y niveles 1–5 existentes. Capacidad del inventario comunal persiste como antes; solo cambia por delta al terminar construcción o mejora, no se recalcula al restaurar. Se valida capacidad mínima acumulada de edificios terminados más investigación, máximo diez almacenes, y ausencia de referencias a vivienda. Las partidas sin almacenes nuevos mantienen formato v1. Los clientes antiguos pueden rechazar el nuevo tipo. No hay inventarios por edificio; rutas de entrega existentes conservan destino y estado.
