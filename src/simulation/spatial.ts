@@ -266,7 +266,7 @@ export function stepSpatial(world:World,spatial:SpatialWorld,chief?:ChiefState):
  if(spatial.families)planInfantCare(spatial.families,world,spatial.buildings,spatial.grid,new Map([...spatial.agents].map(([id,a])=>[id,a.position])),spatial.kitchen!==null,spatial.territory?.ritual?.chiefId??null);
  if(spatial.social){const excluded=faunaProtected(spatial);for(const slot of spatial.slots.values())for(const activity of ['comer','dormir','descansar','esperar alimento'] as const)excluded.push(destinationFor(activity,'sin asignar',slot));
   excluded.push(...[...spatial.crews.values()].map(s=>s.point));
-  planMeeting(spatial.social,world,spatial.grid,new Map([...spatial.agents].map(([id,a])=>[id,a.position])),excluded,spatial.kitchen!==null,spatial.territory?.ritual?.chiefId??null,p=>!spatial.territory||owns(spatial.territory,p));
+  planMeeting(spatial.social,world,spatial.grid,new Map([...spatial.agents].map(([id,a])=>[id,a.position])),excluded,spatial.kitchen!==null,spatial.territory?.ritual?.chiefId??null,p=>!spatial.territory||owns(spatial.territory,p),spatial.lifecycle?.deceased);
   if(spatial.families&&spatial.social.meeting?.ids.some(id=>careDuty(spatial.families!,world,spatial.buildings,id))){spatial.social.meeting=null;spatial.social.nextMeeting=world.tick+8;}}
  pruneCrews(spatial.crews,spatial.buildings,world.villagers);
  for(const [id,owner] of spatial.beds)if(!world.villagers.some(v=>v.id===owner))spatial.beds.delete(id);
@@ -282,7 +282,7 @@ export function stepSpatial(world:World,spatial:SpatialWorld,chief?:ChiefState):
  }
  step(world,v=>arrive(world,spatial,v,chief),spatial.kitchen!==null);
  if(spatial.social?.meeting){const ids=spatial.social.meeting.ids;const ready=new Set(ids.filter(id=>spatial.agents.get(id)?.socialAction==='waiting'));
-  if(recordConversation(spatial.social,world,ready))for(const id of ids)spatial.agents.get(id)!.socialAction='talking';}
+  if(recordConversation(spatial.social,world,ready,spatial.lifecycle?.deceased))for(const id of ids)spatial.agents.get(id)!.socialAction='talking';}
  if(spatial.lifecycle){
   const life=spatial.lifecycle;
   recordLearning(life,world,new Map([...spatial.agents].map(([id,a])=>[id,a.position])),new Set(world.villagers.filter(v=>v.activity==='descansar'&&spatial.agents.get(v.id)?.executing).map(v=>v.id)));
@@ -300,7 +300,7 @@ export function stepSpatial(world:World,spatial:SpatialWorld,chief?:ChiefState):
   }
   if(spatial.families)for(const [key,n] of spatial.families.nurseries){const child=world.villagers.find(v=>v.id===n.childId);if(!child||child.ageYears>=3)spatial.families.nurseries.delete(key);}
  }
- if(spatial.families&&spatial.homes){for(const {child,position} of tickFamilies(spatial.families,world,spatial.homes,spatial.buildings,spatial.grid,new Map([...spatial.agents].map(([id,a])=>[id,a.position])))){
+ if(spatial.families&&spatial.homes){for(const {child,position} of tickFamilies(spatial.families,world,spatial.homes,spatial.buildings,spatial.grid,new Map([...spatial.agents].map(([id,a])=>[id,a.position])),spatial.lifecycle?.deceased)){
   spatial.slots.set(child.id,Math.max(-1,...spatial.slots.values())+1);spatial.agents.set(child.id,{position,previous:{...position},destination:{...position},route:null,nextIndex:0,blocked:false,executing:false});world.villagers.push(child);
  }}
 
