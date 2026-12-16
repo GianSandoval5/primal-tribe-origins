@@ -5,7 +5,7 @@ export function sectorRows(t:Territory){
  const zs=[...new Set(t.sectors.map(s=>s.z))].sort((a,b)=>a-b);
  return zs.map(z=>t.sectors.filter(s=>s.z===z).sort((a,b)=>a.x-b.x));
 }
-export function sectorState(t:Territory,s:Sector){return t.owned.includes(s.id)?'owned':adjacentSectors(t).some(a=>a.id===s.id)?'available':'locked';}
+export function sectorState(t:Territory,s:Sector){return t.owned.includes(s.id)?'owned':t.rivals?.some(c=>c.sectorId===s.id)?'rival':adjacentSectors(t).some(a=>a.id===s.id)?'available':'locked';}
 export function sectorLabel(s:Sector){return `Sector ${s.x}, ${s.z}`;}
 export function boundaryEdges(t:Territory,selected:string|null):Boundary[]{
  const edges:Boundary[]=[];
@@ -22,5 +22,5 @@ export function boundaryEdges(t:Territory,selected:string|null):Boundary[]{
  return edges;
 }
 export const expansionLabels:Record<ExpansionReason,string>={
- 'unknown-sector':'Sector desconocido','already-owned':'Ya pertenece a la tribu','not-adjacent':'Primero reclama un sector contiguo','no-chief':'Se necesita un líder adulto vigente','unreachable':'No existe una ruta desde el territorio propio','insufficient-resources':'Recursos insuficientes en el almacén','essential-reserve':'La ofrenda debe preservar las reservas esenciales'
+ 'unknown-sector':'Sector desconocido','already-owned':'Ya pertenece a la tribu','rival-occupied':'Sector ocupado por una tribu rival; no se puede reclamar con una ofrenda','not-adjacent':'Primero reclama un sector contiguo','no-chief':'Se necesita un líder adulto vigente','unreachable':'No existe una ruta desde el territorio propio','insufficient-resources':'Recursos insuficientes en el almacén','essential-reserve':'La ofrenda debe preservar las reservas esenciales'
 };

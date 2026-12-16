@@ -3,13 +3,14 @@ import {quantity,withdraw,type Inventory} from './inventory.ts';
 import {currentChief,type ChiefState} from './chief.ts';
 import type {World} from './world.ts';
 import type {Ritual} from './ritual.ts';
+import type {RivalCamp} from './rivals.ts';
 export const SECTOR_SIZE=24;
 export type Offering={madera:number;piedra:number;fruta:number};
 const materials=['madera','piedra','fruta'] as const;
 export const essentialReserve:Readonly<Offering>={madera:12,piedra:6,fruta:8};
 export interface Sector {id:string;x:number;z:number;minX:number;maxX:number;minZ:number;maxZ:number}
 export interface Expansion {sectorId:string;chiefId:string;tick:number;offering:Offering}
-export interface Territory {sectors:Sector[];founderId:string;owned:string[];history:Expansion[];altar?:Point;ritual?:Ritual}
+export interface Territory {sectors:Sector[];founderId:string;owned:string[];history:Expansion[];altar?:Point;ritual?:Ritual;rivals?:RivalCamp[]}
 const index=(n:number)=>Math.floor((n+SECTOR_SIZE/2)/SECTOR_SIZE);
 const idFor=(x:number,z:number)=>`sector:${x},${z}`;
 export function sectorAt(t:Territory,p:Point):Sector|undefined{return t.sectors.find(s=>p.x>=s.minX&&p.x<=s.maxX&&p.z>=s.minZ&&p.z<=s.maxZ);}
@@ -40,13 +41,14 @@ function reachable(t:Territory,grid:Grid,origin:Point,s:Sector):boolean {
  }
  return false;
 }
-export type ExpansionReason='unknown-sector'|'already-owned'|'not-adjacent'|'no-chief'|'unreachable'|'insufficient-resources'|'essential-reserve';
+export type ExpansionReason='unknown-sector'|'already-owned'|'rival-occupied'|'not-adjacent'|'no-chief'|'unreachable'|'insufficient-resources'|'essential-reserve';
 export type ExpansionResult={ok:true;cost:Offering}|{ok:false;reason:ExpansionReason;cost:Offering};
 export function quoteExpansion(t:Territory,grid:Grid,origin:Point,bag:Inventory,world:World,chief:ChiefState,actorId:string,sectorId:string):ExpansionResult {
  const cost=offeringCost(t),s=t.sectors.find(s=>s.id===sectorId);
  const fail=(reason:ExpansionReason):ExpansionResult=>({ok:false,reason,cost});
  if(!s)return fail('unknown-sector');
  if(t.owned.includes(s.id))return fail('already-owned');
+ if(t.rivals?.some(c=>c.sectorId===s.id))return fail('rival-occupied');
  if(!adjacentSectors(t).some(o=>o.id===s.id))return fail('not-adjacent');
  if(currentChief(world,chief)?.id!==actorId)return fail('no-chief');
  if(!reachable(t,grid,origin,s))return fail('unreachable');
