@@ -8,7 +8,7 @@ import {assignJob} from './simulation/orders.ts';
 import {lifeStage} from './simulation/identity.ts';
 import {createLandscape} from './render/landscape.ts';
 import {terrainHeight,WORLD_SIZE} from './world/terrain.ts';
-import {createSpatialWorld,stepSpatial,displayPosition,placeSpatialHut,enableKitchen,enableWorkshop,enableArchery,enableMace,enableFauna,enableFarm,enablePen,enableTerritory,enableSocial} from './simulation/spatial.ts';
+import {createSpatialWorld,stepSpatial,displayPosition,placeSpatialHut,enableKitchen,enableWorkshop,enableArchery,enableMace,enableFauna,enableFarm,enablePen,enableTerritory,enableSocial,enableHomes} from './simulation/spatial.ts';
 import {gridPoint,type Point} from './world/navigation.ts';
 import {requestUpgrade,type Rotation} from './simulation/construction.ts';
 import {quantity} from './simulation/inventory.ts';
@@ -41,6 +41,8 @@ import {createTerritoryModel,updateTerritoryModel,createAltarModel} from './rend
 import {startRitual,cancelRitual,offeringTotal} from './simulation/ritual.ts';
 import {crewCapacity} from './simulation/crew.ts';
 import {bondStage} from './simulation/social.ts';
+import {homeOf} from './simulation/homes.ts';
+import {familySleeping} from './render/home-view.ts';
 const world=createWorld();
 const chief=createChief(world);
 const spatial=createSpatialWorld(world);
@@ -55,6 +57,7 @@ enablePen(spatial);
 if(spatial.pen)enableHusbandry(spatial.pen);
 enableTerritory(spatial);
 enableSocial(spatial);
+enableHomes(spatial);
 function activityLabel(v:Villager):string {
  const a=spatial.agents.get(v.id);
  if(!a)return 'Sin destino';
@@ -283,7 +286,8 @@ function syncBuildings(){
   let model=hutModels.get(b.id);
   if(!model){model=createHutModel(b);hutModels.set(b.id,model);scene.add(model.root);enableModelShadows(model.root);}
   const occupied=[...spatial.agents.values()].some(a=>insideHut(b,a.position)||insideHut(b,a.previous));
-  updateHutModel(model,b,openedHuts.has(b.id),occupied);
+  const home=spatial.homes?.get(b.id);
+  updateHutModel(model,b,openedHuts.has(b.id),occupied,!!home);
   const v=constructionView(b),row=document.createElement('div');
   row.className='building-row';const title=document.createElement('strong');
   const upgrade=upgradeView(b);
@@ -293,7 +297,7 @@ function syncBuildings(){
   if(!v.finished||upgrade.active){const crew=document.createElement('small');const assigned=[...spatial.crews].filter(([,slot])=>slot.buildingId===b.id);const active=assigned.filter(([id])=>{const a=spatial.agents.get(id);return a?.buildTarget===b.id&&a.buildAction==='work'&&a.executing;}).length;crew.textContent='Cuadrilla automática: '+assigned.length+'/'+crewCapacity(b)+' · Trabajando: '+active;row.append(crew);}
   if(v.finished){
    const owner=spatial.beds.get(b.id),occupancy=document.createElement('small');
-   occupancy.textContent=owner?'Cama reservada: '+(world.villagers.find(v=>v.id===owner)?.name??owner):'Cama disponible · 1 plaza';
+   occupancy.textContent=home?'Hogar familiar · 2 camas · '+home.members.map(id=>world.villagers.find(v=>v.id===id)?.name??id).join(' y '):owner?'Cama reservada: '+(world.villagers.find(v=>v.id===owner)?.name??owner):b.level>=2?'Disponible para familia · 1 cama individual hasta asignar hogar':'Cama disponible · 1 plaza';
    const roof=document.createElement('button');roof.type='button';roof.textContent=openedHuts.has(b.id)?'Techo automático':'Ver interior';roof.setAttribute('aria-pressed',String(openedHuts.has(b.id)));
    roof.onclick=()=>{if(openedHuts.has(b.id))openedHuts.delete(b.id);else openedHuts.add(b.id);syncBuildings();};
    row.append(occupancy,roof);
@@ -371,7 +375,7 @@ function syncTerritory(){
  const t=spatial.territory;
  if(!t){territoryStatus.textContent='Territorio no disponible';claimButton.disabled=true;focusSector.disabled=true;focusAltar.disabled=true;return;}
  const count=t.owned.length;
- territoryStatus.textContent='Sectores propios: '+count+'/'+t.sectors.length+' · Habitantes: '+world.villagers.length+' · Camas: '+spatial.buildings.filter(b=>constructionView(b).finished).length;
+ territoryStatus.textContent='Sectores propios: '+count+'/'+t.sectors.length+' · Habitantes: '+world.villagers.length+' · Camas: '+spatial.buildings.filter(b=>constructionView(b).finished).reduce((n,b)=>n+(spatial.homes?.has(b.id)?2:1),0);
  const key=t.owned.join('|')+';'+selectedSector;
  if(key!==sectorGridKey){sectorGridKey=key;const rows=sectorRows(t);sectorGrid.style.gridTemplateColumns='repeat('+Math.max(...rows.map(r=>r.length))+',minmax(0,1fr))';
   sectorGrid.replaceChildren(...rows.flatMap(row=>row.map(s=>{const button=document.createElement('button');const state=sectorState(t,s);button.type='button';button.className='sector-cell '+state;button.textContent=s.id===t.founderId?'Inicio':s.x+','+s.z;button.setAttribute('aria-label',sectorLabel(s)+' · '+(state==='owned'?'Propio':state==='available'?'Contiguo':'Lejano'));button.setAttribute('aria-pressed',String(s.id===selectedSector));button.onclick=()=>{selectedSector=s.id;offeringMessage.textContent='';syncTerritory();};return button;})));
@@ -432,7 +436,8 @@ function updateDetail(){
  if(info.tool){const cost=recipes[info.tool];requestButton.textContent='Encargar '+info.tool+' · '+cost.madera+' madera / '+cost.piedra+' piedra';}
  appointChief.hidden=!eligibleChief(v)||chief.id===v.id;
  const partner=world.villagers.find(p=>p.id===v.partnerId);
- socialStatus.textContent=partner?'Pareja: '+partner.name:'Sin pareja';
+ const home=spatial.homes?homeOf(spatial.homes,v.id):undefined;
+ socialStatus.textContent=(partner?'Pareja: '+partner.name:'Sin pareja')+(home?' · Hogar: '+home.buildingId:partner?' · Esperando cabaña libre de nivel 2 o superior':'');
  const bonds=[...(spatial.social?.bonds.values()??[])].filter(b=>b.ids.includes(v.id)).sort((a,b)=>Math.min(...b.affinity)-Math.min(...a.affinity));
  socialBonds.replaceChildren(...bonds.map(b=>{const other=world.villagers.find(p=>p.id===b.ids.find(id=>id!==v.id));const row=document.createElement('small');row.className='chief-term';row.textContent=(other?.name??'Habitante ausente')+' · '+(other?.id===v.partnerId?'Pareja':bondStage(b))+' · '+b.encounters+' encuentros · Afinidad mutua '+Math.min(...b.affinity)+'/100';return row;}));
  detailName.textContent=(chief.id===v.id?(v.sex==='mujer'?'Jefa · ':'Jefe · '):'')+v.name+' · '+v.ageYears+' años';
@@ -485,6 +490,7 @@ renderer.setAnimationLoop(now=>{const delta=Math.min((now-last)/1000,.25);last=n
  const p=displayPosition(a,acc);
  const dx=a.position.x-a.previous.x,dz=a.position.z-a.previous.z;
  const moving=dx!==0||dz!==0;
+ const familyRest=v.activity==='dormir'&&a.executing&&!moving?familySleeping(spatial.homes,spatial.buildings,v.id,a.position):null;
  const sleeping=spatial.buildings.find(b=>spatial.beds.get(b.id)===v.id&&v.activity==='dormir'&&a.executing&&!moving&&a.position.x===b.center.x&&a.position.z===b.center.z);
  g.position.set(p.x,terrainHeight(p.x,p.z),p.z);
  if(moving)g.rotation.y=Math.atan2(dx,dz);
@@ -521,6 +527,7 @@ renderer.setAnimationLoop(now=>{const delta=Math.min((now-last)/1000,.25);last=n
   if(other){g.rotation.y=Math.atan2(other.position.x-a.position.x,other.position.z-a.position.z);
    const wave=Math.sin(elapsed*4+i*Math.PI*.5);m.body.rotation.x=.045+wave*.035;m.leftArm.rotation.x=-.28-wave*.20;m.rightArm.rotation.x=-.55+wave*.32;}
  }
- if(sleeping){const bed=bedPose(sleeping);g.position.set(bed.x,terrainHeight(sleeping.center.x,sleeping.center.z)+.46,bed.z);g.rotation.y=bed.yaw;m.body.position.y=.04;}
+ if(familyRest){const {building,pose}=familyRest;g.position.set(pose.x,terrainHeight(building.center.x,building.center.z)+.46,pose.z);g.rotation.y=pose.yaw;m.body.position.y=.04;}
+ else if(sleeping){const bed=bedPose(sleeping);g.position.set(bed.x,terrainHeight(sleeping.center.x,sleeping.center.z)+.46,bed.z);g.rotation.y=bed.yaw;m.body.position.y=.04;}
  else if(spatial.buildings.some(b=>b.stage>=2&&insideHut(b,p)))g.position.y+=.24;
 });if(faunaModel&&spatial.fauna)updateFaunaModel(faunaModel,spatial.fauna,acc,elapsed,spatial.pen);if(kitchenModel&&spatial.kitchen)updateKitchenModel(kitchenModel,spatial.kitchen,world.food,world.villagers.some(v=>{const a=spatial.agents.get(v.id)!;return kitchenAction(spatial.kitchen,v,a,a.position.x!==a.previous.x||a.position.z!==a.previous.z)==='cooking';}),elapsed);fire.scale.y=1+Math.sin(elapsed*10)*.1;}if(following){const m=avatars.find(a=>a.root.userData.villagerId===selectedId);if(m){const shift=m.root.position.clone().add(new THREE.Vector3(0,.8,0)).sub(controls.target);shift.multiplyScalar(Math.min(1,delta*5));controls.target.add(shift);camera.position.add(shift);}}controls.update();const half=WORLD_SIZE/2;const dx=Math.max(-half,Math.min(half,controls.target.x))-controls.target.x;const dz=Math.max(-half,Math.min(half,controls.target.z))-controls.target.z;if(dx||dz){controls.target.x+=dx;controls.target.z+=dz;camera.position.x+=dx;camera.position.z+=dz;}const sx=Math.round(controls.target.x/2)*2,sz=Math.round(controls.target.z/2)*2;if(sun.target.position.x!==sx||sun.target.position.z!==sz){sun.target.position.set(sx,0,sz);sun.position.set(sx-24,38,sz+16);}renderer.render(scene,camera);});
