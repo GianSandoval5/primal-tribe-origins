@@ -38,3 +38,5 @@
 #council-panel{border:1px solid #c5a053;border-radius:8px;padding:8px;margin:10px 0;display:grid;gap:6px}#council-panel h2,#council-panel p{margin:4px 0}#council-panel p,#council-panel small{font-size:12px;overflow-wrap:anywhere}#council-panel select,#council-panel button{width:100%;min-width:0;margin:0!important}#council-panel label{font-size:12px;font-weight:600}
 
 #chief-attributes{display:grid;gap:6px;margin:8px 0}#chief-attributes strong{font-size:12px}.chief-attribute{display:grid;gap:3px;font-size:12px}.chief-attribute progress{width:100%;height:8px;accent-color:#c5a053}
+
+.sector-cell.rival{background:#794239;color:#fff3e5;border-color:#b7654d}#rival-camps{display:grid;gap:5px;margin:6px 0}

@@ -89,3 +89,6 @@ Los puntos fronterizos se derivan de los sectores propios y la cuadrícula; no s
 
 ## Torres de vigilancia (PR #73 candidato)
 Nuevo tipo de edificio `torre de vigilancia` en snapshot v1, nivel único, seis etapas y máximo diez planos/torres; requiere territorio propio. Se validan huella, acceso, ausencia de camas/hogares y no mejoras. El apoyo de defensa se deriva de la torre terminada y guardia presente en su acceso, no se guarda un contador duplicado. Partidas anteriores compatibles; clientes antiguos pueden rechazar el tipo nuevo.
+
+## Campamentos rivales (PR #74 candidato)
+`Territory.rivals` opcional, 1–2 campamentos descubiertos voluntariamente, IDs deterministas, sector no propio y centro entero con huella 3x3 dentro de su sector. No se genera al restaurar ni se ocupa el sector de una ofrenda en curso. `Raid.rivalId` opcional referencia un campamento existente; antiguas incursiones genéricas siguen siendo válidas. Modelos de centinelas derivados del campamento, no son habitantes simulados ni datos adicionales.

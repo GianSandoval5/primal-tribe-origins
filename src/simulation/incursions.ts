@@ -1,5 +1,5 @@
 export interface RaidPoint {x:number;z:number}
-export interface Raid {position:RaidPoint;started:number;deadline:number;defense:number}
+export interface Raid {position:RaidPoint;started:number;deadline:number;defense:number;rivalId?:string}
 export type RaidOutcome='repelled'|'breached';
 export interface RaidState {nextTick:number;active:Raid|null;repelled:number;breached:number;lastOutcome:RaidOutcome|null}
 export const RAID_INTERVAL=120,RAID_DURATION=24,DEFENSE_TARGET=6,GUARD_RADIUS=5;

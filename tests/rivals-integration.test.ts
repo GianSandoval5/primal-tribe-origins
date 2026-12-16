@@ -1,0 +1,14 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createWorld} from '../src/simulation/world.ts';
+import {createChief} from '../src/simulation/chief.ts';
+import {createSpatialWorld,stepSpatial} from '../src/simulation/spatial.ts';
+import {createTerritory,quoteExpansion} from '../src/simulation/territory.ts';
+import {enableRivals} from '../src/simulation/rivals-spatial.ts';
+import {enableRaids} from '../src/simulation/raid-spatial.ts';
+import {captureSnapshot,restoreSnapshot} from '../src/persistence/snapshot.ts';
+import {exportBackup} from '../src/persistence/backup.ts';
+import {importBackup} from '../src/persistence/import.ts';
+import {sectorState} from '../src/render/territory-view.ts';
+const grid={min:-47,max:47,walkable:()=>true};
+test('discovery blocks rival sector claims, links reachable raid and survives backup',()=>{const w=createWorld(),c=createChief(w),s=createSpatialWorld(w,grid,[]);s.territory=createTerritory(s.grid,[])!;assert.ok(enableRivals(s));assert.equal(enableRivals(s),false);const t=s.territory,r=t.rivals![0]!;assert.equal(t.rivals!.length,2);assert.equal(sectorState(t,t.sectors.find(p=>p.id===r.sectorId)!),'rival');const quote=quoteExpansion(t,s.grid,s.depot.position,s.depot.inventory,w,c,c.id!,r.sectorId);assert.equal(quote.ok,false);if(!quote.ok)assert.equal(quote.reason,'rival-occupied');assert.ok(enableRaids(w,s));s.raids!.nextTick=1;stepSpatial(w,s,c);assert.ok(t.rivals!.some(r=>r.id===s.raids!.active?.rivalId));const snap=captureSnapshot(w,s,c),restored=restoreSnapshot(importBackup(exportBackup(snap)),grid);assert.deepEqual(captureSnapshot(restored.world,restored.spatial,restored.chief),snap);});
