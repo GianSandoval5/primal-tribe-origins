@@ -18,7 +18,7 @@ test('a residence under construction survives JSON backup and cannot be duplicat
 });
 test('chief walks to a completed residence, rests and releases ownership after election',()=>{
  const w=createWorld();w.villagers=w.villagers.slice(0,2);const c=createChief(w),grid={min:-12,max:12,walkable:()=>true},s=createSpatialWorld(w,grid,[]);
- const b=placeSpatialBuilding(s,'chief','casa del jefe',{x:6,z:0},0)!;assert.ok(b);b.stage=6;
+ const b=placeSpatialBuilding(s,'chief','casa del jefe',{x:5,z:-3},0)!;assert.ok(b);b.stage=6;
  const leader=w.villagers[0]!,other=w.villagers[1]!;leader.energy=0;other.energy=0;
  for(let i=0;i<30&&leader.energy===0;i++)stepSpatial(w,s,c);
  assert.ok(leader.energy>0);assert.equal(s.agents.get(leader.id)!.position.x,b.center.x);assert.equal(s.beds.get(b.id),leader.id);
