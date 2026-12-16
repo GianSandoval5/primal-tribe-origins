@@ -3,6 +3,7 @@ import type {Pen} from '../simulation/pen.ts';
 import type {Fauna} from '../simulation/fauna.ts';
 import {terrainHeight} from '../world/terrain.ts';
 import {penSlots} from './pen-view.ts';
+import type {Point} from '../world/navigation.ts';
 function box(g:THREE.Group,color:number,x:number,y:number,z:number,w:number,h:number,d:number){
  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color,flatShading:true}));m.position.set(x,y,z);g.add(m);return m;
 }
@@ -26,10 +27,12 @@ export function createPenModel(p:Pen){
  box(trough,rail,0,.23,0,.8,.12,.42);
  for(const z of [-.19,.19])box(trough,wood,0,.35,z,.8,.22,.07);
  for(const x of [-.37,.37])box(trough,wood,x,.35,0,.07,.22,.35);
- const markers=p.slots.map(s=>{const m=new THREE.Mesh(new THREE.RingGeometry(.34,.4,20),new THREE.MeshBasicMaterial({color:0xa8ba86,side:THREE.DoubleSide,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set(s.x-p.center.x,terrainHeight(s.x,s.z)-root.position.y+.035,s.z-p.center.z);root.add(m);return m;});
+ const markers=p.slots.map(s=>createMarker(root,p.center,s));
  return {root,markers};
 }
+function createMarker(root:THREE.Group,center:Point,s:Point){const m=new THREE.Mesh(new THREE.RingGeometry(.34,.4,20),new THREE.MeshBasicMaterial({color:0xa8ba86,side:THREE.DoubleSide,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set(s.x-center.x,terrainHeight(s.x,s.z)-root.position.y+.035,s.z-center.z);root.add(m);return m;}
 export function updatePenModel(m:ReturnType<typeof createPenModel>,p:Pen,f:Fauna){
+ while(m.markers.length<p.slots.length)m.markers.push(createMarker(m.root,p.center,p.slots[m.markers.length]!));
  const colors={free:0xa8ba86,reserved:0xe3bf65,occupied:0x65b887,blocked:0xb08770};
  for(const slot of penSlots(p,f))m.markers[slot.index]?.material.color.setHex(colors[slot.state]);
 }

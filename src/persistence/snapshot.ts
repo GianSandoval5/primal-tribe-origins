@@ -3,6 +3,7 @@ import {jobs,type World,type Villager} from '../simulation/world.ts';
 import {validTechnologies,hasTechnology,STORAGE_BONUS} from '../simulation/technology.ts';
 import {resources,type Inventory} from '../simulation/inventory.ts';
 import {hutStages,completed} from '../simulation/construction.ts';
+import {validExpandedPen} from '../simulation/pen-expansion.ts';
 import {createTerritory,adjacentSectors,offeringCost,owns} from '../simulation/territory.ts';
 import type {ChiefState} from '../simulation/chief.ts';
 import {createWorldGrid,type Grid,type Point} from '../world/navigation.ts';
@@ -38,7 +39,9 @@ export function validateSnapshot(s:Snapshot):void{
  for(const n of d.nodes)check(n.position&&Number.isFinite(n.position.x)&&Number.isFinite(n.position.z)&&Math.abs(n.position.x)<=47&&Math.abs(n.position.z)<=47&&integer(n.remaining)&&['madera','piedra'].includes(n.resource)&&(n.reservedBy===null||ids.has(n.reservedBy)),'nodo de recursos');
  const buildingIds=new Set(d.buildings.map(b=>b.id));const cells=new Set<string>();
  const residences=d.buildings.filter(b=>b.kind==='casa del jefe');check(residences.length<=1,'residencia duplicada');const residence=residences[0];if(residence)check(residence.level===1&&residence.upgrade===null&&!d.homes?.has(residence.id)&&!d.families?.pregnancies.has(residence.id)&&!d.families?.nurseries.has(residence.id)&&(!d.beds.has(residence.id)||(completed(residence)&&chief.id!==null&&d.beds.get(residence.id)===chief.id)),'residencia del líder');
- for(const b of d.buildings){check((b.kind==='cabaña'||b.kind==='casa del jefe')&&point(b.center)&&point(b.access)&&integer(b.rotation,0,3)&&integer(b.level,1,5)&&integer(b.stage,0,hutStages.length)&&integer(b.work)&&Array.isArray(b.footprint)&&b.footprint.length===9,'edificio');check(b.upgrade===null||(completed(b)&&b.upgrade===b.level+1&&b.upgrade<=5),'mejora');const dir=[{x:0,z:2},{x:2,z:0},{x:0,z:-2},{x:-2,z:0}][b.rotation]!;check(same(b.access,{x:b.center.x+dir.x,z:b.center.z+dir.z}),'puerta');for(const p of b.footprint)check(Math.abs(p.x-b.center.x)<=1&&Math.abs(p.z-b.center.z)<=1,'huella');for(const p of [...b.footprint,b.access]){const key=p.x+','+p.z;check(point(p)&&!cells.has(key),'solapamiento de edificios');cells.add(key);}inventory(b.materials);}
+ for(const b of d.buildings){check((b.kind==='cabaña'||b.kind==='casa del jefe'||b.kind==='corral')&&point(b.center)&&point(b.access)&&integer(b.rotation,0,3)&&integer(b.level,1,5)&&integer(b.stage,0,hutStages.length)&&integer(b.work)&&Array.isArray(b.footprint)&&b.footprint.length===9,'edificio');check(b.upgrade===null||(completed(b)&&b.upgrade===b.level+1&&b.upgrade<=5),'mejora');const dir=[{x:0,z:2},{x:2,z:0},{x:0,z:-2},{x:-2,z:0}][b.rotation]!;check(same(b.access,{x:b.center.x+dir.x,z:b.center.z+dir.z}),'puerta');for(const p of b.footprint)check(Math.abs(p.x-b.center.x)<=1&&Math.abs(p.z-b.center.z)<=1,'huella');for(const p of [...b.footprint,b.access]){const key=p.x+','+p.z;check(point(p)&&!cells.has(key),'solapamiento de edificios');cells.add(key);}inventory(b.materials);}
+ for(const b of d.buildings)if(b.kind==='corral')check(b.level===1&&b.upgrade===null&&!d.beds.has(b.id)&&!d.homes?.has(b.id)&&!d.families?.pregnancies.has(b.id)&&!d.families?.nurseries.has(b.id),'corral construible');
+ check(validExpandedPen(d.pen,d.buildings),'plazas de corrales');
  for(const [id,owner] of d.beds)check(buildingIds.has(id)&&ids.has(owner),'cama');
  for(const [id,slot] of d.crews)check(ids.has(id)&&buildingIds.has(slot.buildingId)&&point(slot.point),'cuadrilla');
  if(d.homes){check(d.homes instanceof Map,'hogares');for(const [id,h] of d.homes)check(buildingIds.has(id)&&h.buildingId===id&&h.members.length===2&&h.members.every(x=>ids.has(x)),'hogar');}
