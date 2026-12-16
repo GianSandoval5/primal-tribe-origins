@@ -2,13 +2,14 @@ import type {Grid,Point} from '../world/navigation.ts';
 import {quantity,withdraw,type Inventory} from './inventory.ts';
 import {currentChief,type ChiefState} from './chief.ts';
 import type {World} from './world.ts';
+import type {Ritual} from './ritual.ts';
 export const SECTOR_SIZE=24;
 export type Offering={madera:number;piedra:number;fruta:number};
 const materials=['madera','piedra','fruta'] as const;
 export const essentialReserve:Readonly<Offering>={madera:12,piedra:6,fruta:8};
 export interface Sector {id:string;x:number;z:number;minX:number;maxX:number;minZ:number;maxZ:number}
 export interface Expansion {sectorId:string;chiefId:string;tick:number;offering:Offering}
-export interface Territory {sectors:Sector[];founderId:string;owned:string[];history:Expansion[];altar?:Point}
+export interface Territory {sectors:Sector[];founderId:string;owned:string[];history:Expansion[];altar?:Point;ritual?:Ritual}
 const index=(n:number)=>Math.floor((n+SECTOR_SIZE/2)/SECTOR_SIZE);
 const idFor=(x:number,z:number)=>`sector:${x},${z}`;
 export function sectorAt(t:Territory,p:Point):Sector|undefined{return t.sectors.find(s=>p.x>=s.minX&&p.x<=s.maxX&&p.z>=s.minZ&&p.z<=s.maxZ);}
