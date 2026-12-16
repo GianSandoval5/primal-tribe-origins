@@ -116,3 +116,6 @@ Tecnología hierro, recursos mineral de hierro/hierro y tres herramientas nuevas
 
 ## Fortificaciones y refugios (PR #82 candidato)
 Tres nuevos tipos de edificio v1 con seis etapas y huella 3x3, nivel único, territorio propio, límites 40 murallas/10 puertas/10 refugios. No son hogares. `AgentTravel.refugeAction` opcional walking/sheltered/null, estado derivado de alerta y destino; no se activa al restaurar. Pasos aliados de puerta y restricciones hostiles derivadas de edificios terminados. Guardados anteriores compatibles.
+
+## Agua y bienestar (PR #83 candidato)
+Tipos pozo/clínica construibles, nivel único, territorio propio, límites 10/10. `SpatialWorld.wellbeing` opcional con mapa de stock por pozo terminado, 0–12. `Villager.thirst` y `health` opcionales 0–100, también en archivo de fallecidos; actividad de bienestar opcional en agente. Sin cambios al restaurar; activación voluntaria tras construir un pozo. Niños menores de tres años no participan en esta simulación. No se modifican reglas Firestore ni versión.
