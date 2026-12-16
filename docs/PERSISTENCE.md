@@ -59,3 +59,6 @@ La hora, estaciones, perfiles meteorológicos y pulso de tormenta se derivan de 
 La representación atmosférica del PR #55 usa solo tick y fracción visual; no persiste partículas, luces, colores, nubes ni mallas. Ajustes visuales del dispositivo no modifican la partida.
 
 PR #56: crecimiento y riego climático se derivan del tick y estado existente de parcela; no requiere nuevos campos ni migración. La lógica de crecimiento futura cambia respecto a versiones previas, sin alterar el contenido de las copias existentes.
+
+## Investigación y eras (PR #61, candidato)
+`World.technologies` es una lista opcional ordenada de IDs aprendidos; ausencia equivale a Edad de Piedra sin bonificaciones. Se conserva Snapshot v1, se aceptan copias anteriores sin el campo y se rechazan IDs desconocidos, duplicados y prerrequisitos fuera de orden. La capacidad del depósito ya es parte del snapshot; no volver a cobrar ni añadir 60 unidades al cargar. Era y bonificaciones se derivan de los IDs, no se duplican. Los clientes antiguos pueden rechazar copias nuevas con tecnologías; no se promete compatibilidad hacia atrás con binarios antiguos. Validar en CI antes de integrar. No se añaden campos a documentos Firestore exteriores: el payload sigue siendo JSON v1.

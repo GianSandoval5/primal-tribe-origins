@@ -1,5 +1,6 @@
 import {createSpatialWorld,type SpatialWorld} from '../simulation/spatial.ts';
 import {jobs,type World,type Villager} from '../simulation/world.ts';
+import {validTechnologies,hasTechnology,STORAGE_BONUS} from '../simulation/technology.ts';
 import {resources,type Inventory} from '../simulation/inventory.ts';
 import {hutStages,completed} from '../simulation/construction.ts';
 import {createTerritory,adjacentSectors,offeringCost,owns} from '../simulation/territory.ts';
@@ -26,12 +27,13 @@ export function captureSnapshot(world:World,spatial:SpatialWorld,chief:ChiefStat
 export function validateSnapshot(s:Snapshot):void{
  check(s&&s.version===SAVE_VERSION&&s.terrain==='default-42','versión o terreno no compatible');
  const {world:w,chief,spatial:d}=s;check(w&&d&&chief&&integer(w.tick)&&integer(w.food)&&Array.isArray(w.villagers)&&w.villagers.length<=1000,'mundo');
+ check(validTechnologies(w.technologies),'tecnologías');
  w.villagers.forEach(person);unique(w.villagers.map(v=>v.id),'IDs de habitantes');const ids=new Set(w.villagers.map(v=>v.id));
  check(d.agents instanceof Map&&d.slots instanceof Map&&d.hauling instanceof Map&&d.beds instanceof Map&&d.crews instanceof Map,'mapas espaciales');
  check(d.agents.size===ids.size&&d.slots.size===ids.size&&new Set(d.slots.values()).size===ids.size,'registro espacial');
  for(const [id,a] of d.agents){check(ids.has(id)&&integer(d.slots.get(id))&&point(a.position)&&point(a.previous)&&point(a.destination)&&typeof a.blocked==='boolean'&&typeof a.executing==='boolean','agente');route(a.route,a.nextIndex);}
  for(const [id,h] of d.hauling){check(ids.has(id)&&(!h.destination||point(h.destination)),'transporte');route(h.route,h.nextIndex);}
- check(d.depot&&point(d.depot.position),'almacén');inventory(d.depot.inventory);
+ check(d.depot&&point(d.depot.position),'almacén');inventory(d.depot.inventory);if(hasTechnology(w,'almacenaje'))check(d.depot.inventory.capacity>=STORAGE_BONUS,'capacidad de tecnología');
  check(Array.isArray(d.nodes)&&Array.isArray(d.buildings),'recursos y edificios');unique(d.nodes.map(n=>n.id),'IDs de recursos');unique(d.buildings.map(b=>b.id),'IDs de edificios');
  for(const n of d.nodes)check(n.position&&Number.isFinite(n.position.x)&&Number.isFinite(n.position.z)&&Math.abs(n.position.x)<=47&&Math.abs(n.position.z)<=47&&integer(n.remaining)&&['madera','piedra'].includes(n.resource)&&(n.reservedBy===null||ids.has(n.reservedBy)),'nodo de recursos');
  const buildingIds=new Set(d.buildings.map(b=>b.id));const cells=new Set<string>();

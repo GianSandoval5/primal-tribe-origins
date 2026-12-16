@@ -1,9 +1,10 @@
 import {createInventory,type Inventory} from './inventory.ts';
+import type {TechnologyId} from './technology.ts';
 import {founderIdentity,type Identity} from './identity.ts';
 export type Job = 'recolector' | 'constructor' | 'cazador' | 'cocinero' | 'guardia' | 'sin asignar' | 'leñador' | 'cantero' | 'artesano' | 'arquero' | 'guerrero de mazo' | 'agricultor' | 'domador';
 export type Activity = 'trabajar' | 'comer' | 'dormir' | 'descansar' | 'esperar alimento';
 export interface Villager extends Identity { id: string; name: string; job: Job; activity: Activity; hunger: number; energy: number; work: number; inventory: Inventory }
-export interface World { tick: number; food: number; villagers: Villager[] }
+export interface World { tick: number; food: number; villagers: Villager[]; technologies?:TechnologyId[] }
 export const jobs: Job[] = ['recolector','constructor','cazador','cocinero','guardia','sin asignar','leñador','cantero','artesano','arquero','guerrero de mazo','agricultor','domador'];
 const clamp = (value: number) => Math.max(0, Math.min(100, value));
 const producesFood = (job: Job) => job === 'cazador' || job === 'recolector';

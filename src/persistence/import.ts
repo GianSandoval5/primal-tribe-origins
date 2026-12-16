@@ -1,6 +1,7 @@
 import {BACKUP_FORMAT} from './backup.ts';
 import {validateSnapshot,type Snapshot} from './snapshot.ts';
 import {jobs} from '../simulation/world.ts';
+import {technologyIds} from '../simulation/technology.ts';
 import {resources} from '../simulation/inventory.ts';
 export const MAX_BACKUP_BYTES=2_000_000;
 type Rule=(v:unknown)=>unknown;
@@ -26,7 +27,7 @@ const person=shape({id,name:str,sex:one('hombre','mujer'),ageYears:num(0,1000),a
 const tool=one('hacha','pico','martillo'),order=shape({id,recipient:id,tool,progress:n,materials:bag,status:one('pending','ready','collected')});
 const offering=shape({madera:n,piedra:n,fruta:n});
 const agent=shape({position:point,previous:point,destination:point,route:path,nextIndex:n,blocked:bool,executing:bool},{crafting:bool,archeryAction:nullable(one('shoot','retrieve')),maceAction:nullable(one('practice','reset')),huntAction:nullable(one('capture','collect')),farmAction:nullable(one('store','water','sow','irrigate','harvest')),tameAction:nullable(one('pickup','feed','escort')),careAction:nullable(one('pickup','feed')),ritualAction:nullable(one('pickup','deliver','ceremony')),buildAction:nullable(one('pickup','deliver','work')),buildTarget:owner,socialPartner:owner,socialAction:nullable(one('walking','waiting','talking')),infantCare:nullable(one('walking','feeding'))});
-const schema=shape({version:one(1),terrain:one('default-42'),world:shape({tick:n,food:n,villagers:list(person,1000)}),chief:shape({id:owner,history:list(shape({villagerId:id,name:str,startTick:n,endTick:nullable(n),reason:one('founder','chosen','succession')}))}),spatial:shape({
+const schema=shape({version:one(1),terrain:one('default-42'),world:shape({tick:n,food:n,villagers:list(person,1000)},{technologies:list(one(...technologyIds),technologyIds.length)}),chief:shape({id:owner,history:list(shape({villagerId:id,name:str,startTick:n,endTick:nullable(n),reason:one('founder','chosen','succession')}))}),spatial:shape({
  agents:map(id,agent,1000),slots:map(id,n,1000),nodes:list(shape({id,resource:one('madera','piedra'),position:nature,remaining:n,reservedBy:owner})),depot:shape({position:point,inventory:bag}),
  hauling:map(id,shape({phase:one('idle','to-resource','harvesting','to-depot','depositing','blocked','storage-full'),target:nullable(shape({nodeId:id,approach:point,path:list(point,9025)})),delivering:bool,route:path,destination:nullable(point),nextIndex:n}),1000),
  buildings:list(shape({id,kind:one('cabaña'),center:point,rotation:num(0,3),footprint:list(point,9),access:point,level:num(1,5),upgrade:nullable(num(2,5)),stage:num(0,6),work:n,materials:bag}),1000),beds:map(id,id,1000),crews:map(id,shape({buildingId:id,point}),1000),

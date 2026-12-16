@@ -25,12 +25,12 @@ export function farmClimate(tick:number){
  const e=environmentAt(tick),wet=e.rain>=.55,slow=e.season==='invierno'||e.rain>=.85;
  return {naturalIrrigation:wet,growth:slow?(tick%2===0?1:0):wet&&tick%3===0?2:1,slow};
 }
-export function growFarm(f:Farm,tick?:number){
+export function growFarm(f:Farm,tick?:number,researchBonus=0){
  const climate=tick===undefined?{naturalIrrigation:false,growth:1}:farmClimate(tick);
  for(const p of f.plots){
   // Only an already sown plot can receive natural irrigation; never create seeds or fruit.
   if(p.stage==='sown'&&climate.naturalIrrigation){p.stage='growing';p.growth=0;p.owner=null;continue;}
-  if(p.stage==='growing'){p.growth=Math.min(GROW_TICKS,p.growth+climate.growth);if(p.growth>=GROW_TICKS){p.stage='ripe';p.fruit=YIELD;}}
+  if(p.stage==='growing'){p.growth=Math.min(GROW_TICKS,p.growth+climate.growth+(climate.growth>0&&researchBonus===1?1:0));if(p.growth>=GROW_TICKS){p.stage='ripe';p.fruit=YIELD;}}
  }
 }
 export type FarmAction={kind:'store'|'water'|'sow'|'irrigate'|'harvest';goal:Point;plot?:Plot};
