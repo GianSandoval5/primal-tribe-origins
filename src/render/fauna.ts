@@ -4,6 +4,8 @@ import {terrainHeight} from '../world/terrain.ts';
 import {animalView,animalGait} from './fauna-view.ts';
 import {escortedPosition} from './pen-view.ts';
 import type {Pen} from '../simulation/pen.ts';
+import {growthView,missingAnimalIds} from './husbandry-view.ts';
+import {enableModelShadows} from './lighting.ts';
 function part(g:THREE.Group,geo:THREE.BufferGeometry,color:number,x:number,y:number,z:number){
  const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color,flatShading:true}));m.position.set(x,y,z);g.add(m);return m;
 }
@@ -44,12 +46,15 @@ export function createFaunaModel(f:Fauna){
  return {root,models};
 }
 export function updateFaunaModel(model:ReturnType<typeof createFaunaModel>,f:Fauna,fraction:number,time:number,pen:Pen|null=null){
+ const missing=new Set(missingAnimalIds(f,new Set(model.models.keys())));
+ for(const a of f.animals){if(missing.has(a.id)){const m=createAnimalModel(a);enableModelShadows(m.root);model.root.add(m.root);model.models.set(a.id,m);}}
  for(const a of f.animals){const m=model.models.get(a.id);if(!m)continue;const v=animalView(a,fraction),gait=animalGait(a.species,v.moving,time);
   const pos=escortedPosition(a,pen,fraction);m.root.visible=v.alive||v.remains;m.root.position.set(pos.x,terrainHeight(pos.x,pos.z),pos.z);
   if(v.yaw!==null)m.root.rotation.y=v.yaw;
-  m.body.visible=v.alive;m.body.position.y=gait.bounce;
+  const growth=growthView(a);m.body.visible=v.alive;m.body.scale.setScalar(growth.scale);m.body.position.y=gait.bounce*growth.scale;
+  m.ring.scale.setScalar(growth.scale);
   m.legs.forEach((leg,i)=>{leg.rotation.x=gait.stride*(i===0||i===3?1:-1);});
   m.bundle.visible=v.remains;m.bundle.scale.set(.27*Math.max(.25,v.stock),.17,.35*Math.max(.25,v.stock));
-  m.ring.visible=(v.reserved||!!a.domesticated)&&(v.alive||v.remains);m.ring.material.color.setHex(a.domesticated?0x65b887:0xe5cb77);
+  m.ring.visible=(v.reserved||!!a.domesticated)&&(v.alive||v.remains);m.ring.material.color.setHex(a.domesticated?(growth.hungry?0xd49b56:0x65b887):0xe5cb77);
  }
 }

@@ -31,6 +31,8 @@ import {cameraPreset,cameraModes,renderQuality,panelInitiallyOpen,type CameraMod
 import {enableModelShadows,createLighting} from './render/lighting.ts';
 import {createPenModel,updatePenModel} from './render/pen.ts';
 import {penSlots,penSummary,tameView} from './render/pen-view.ts';
+import {enableHusbandry} from './simulation/husbandry.ts';
+import {growthView,careView} from './render/husbandry-view.ts';
 const world=createWorld();
 const spatial=createSpatialWorld(world);
 // The initial camp has a communal open-air kitchen; no finished hut is granted.
@@ -41,6 +43,7 @@ enableMace(spatial);
 enableFauna(spatial);
 enableFarm(spatial);
 enablePen(spatial);
+if(spatial.pen)enableHusbandry(spatial.pen);
 function activityLabel(v:Villager):string {
  const a=spatial.agents.get(v.id);
  if(!a)return 'Sin destino';
@@ -72,6 +75,9 @@ function activityLabel(v:Villager):string {
   if(quantity(v.inventory,'agua')>0)return 'Transportando agua';
  }
  if(v.job==='domador'&&v.activity==='trabajar'){
+  const care=careView(v,a,false);
+  if(care==='pickup')return 'Recogiendo fruta para el corral';
+  if(care==='feed')return 'Cuidando animal doméstico';
   const taming=tameView(v,a,false);
   if(taming==='pickup')return 'Recogiendo fruta para domesticar';
   if(taming==='feed')return 'Alimentando animal';
@@ -136,9 +142,9 @@ function syncPen(){
  focusPen.disabled=!p||!f;
  if(!p||!f){penStatus.textContent='Corral no disponible';penSlotList.replaceChildren();return;}
  const summary=penSummary(p,f);
- penStatus.textContent='Domesticados: '+summary.occupied+'/'+summary.capacity+' · Reservadas: '+summary.reserved+' · Libres: '+summary.free+' · Asigna un domador (1 fruta por intento).';
+ penStatus.textContent='Domesticados: '+summary.occupied+'/'+summary.capacity+' · Reservadas: '+summary.reserved+' · Libres: '+summary.free+' · Asigna un domador para alimentar y criar.';
  const labels={free:'Libre',reserved:'Reservada',occupied:'Ocupada',blocked:'Bloqueada'};
- penSlotList.replaceChildren(...penSlots(p,f).map(slot=>{const row=document.createElement('small');row.className='pen-slot';row.textContent='Plaza '+(slot.index+1)+' · '+labels[slot.state]+(slot.resident?' · '+slot.resident.species:slot.handler?' · '+(world.villagers.find(v=>v.id===slot.handler)?.name??slot.handler):'');return row;}));
+ penSlotList.replaceChildren(...penSlots(p,f).map(slot=>{const row=document.createElement('small');row.className='pen-slot';row.textContent='Plaza '+(slot.index+1)+' · '+labels[slot.state]+(slot.resident?' · '+slot.resident.species+' · '+growthView(slot.resident).stage+(growthView(slot.resident).sex?' · '+growthView(slot.resident).sex+' · Nutrición '+growthView(slot.resident).nutrition+'%':''):slot.handler?' · '+(world.villagers.find(v=>v.id===slot.handler)?.name??slot.handler):'');return row;}));
  if(penModel)updatePenModel(penModel,p,f);
 }
 const faunaModel=spatial.fauna?createFaunaModel(spatial.fauna):null;
@@ -383,7 +389,7 @@ renderer.setAnimationLoop(now=>{const delta=Math.min((now-last)/1000,.25);last=n
  const farming=farmView(v,a,moving);
  if(farming){m.body.rotation.x=farming==='store'?.12:.26;m.leftArm.rotation.x=-.65;m.rightArm.rotation.x=-.9+Math.sin(acc*Math.PI)*.3;}
  const taming=tameView(v,a,moving);
- if(taming==='feed'){m.body.rotation.x=.28;m.leftArm.rotation.x=-.9;m.rightArm.rotation.x=-.8+Math.sin(acc*Math.PI)*.25;}
+ if(taming==='feed'||careView(v,a,moving)==='feed'){m.body.rotation.x=.28;m.leftArm.rotation.x=-.9;m.rightArm.rotation.x=-.8+Math.sin(acc*Math.PI)*.25;}
  if(sleeping){const bed=bedPose(sleeping);g.position.set(bed.x,terrainHeight(sleeping.center.x,sleeping.center.z)+.46,bed.z);g.rotation.y=bed.yaw;m.body.position.y=.04;}
  else if(spatial.buildings.some(b=>b.stage>=2&&insideHut(b,p)))g.position.y+=.24;
 });if(faunaModel&&spatial.fauna)updateFaunaModel(faunaModel,spatial.fauna,acc,elapsed,spatial.pen);if(kitchenModel&&spatial.kitchen)updateKitchenModel(kitchenModel,spatial.kitchen,world.food,world.villagers.some(v=>{const a=spatial.agents.get(v.id)!;return kitchenAction(spatial.kitchen,v,a,a.position.x!==a.previous.x||a.position.z!==a.previous.z)==='cooking';}),elapsed);fire.scale.y=1+Math.sin(elapsed*10)*.1;}if(following){const m=avatars.find(a=>a.root.userData.villagerId===selectedId);if(m){const shift=m.root.position.clone().add(new THREE.Vector3(0,.8,0)).sub(controls.target);shift.multiplyScalar(Math.min(1,delta*5));controls.target.add(shift);camera.position.add(shift);}}controls.update();const half=WORLD_SIZE/2;const dx=Math.max(-half,Math.min(half,controls.target.x))-controls.target.x;const dz=Math.max(-half,Math.min(half,controls.target.z))-controls.target.z;if(dx||dz){controls.target.x+=dx;controls.target.z+=dz;camera.position.x+=dx;camera.position.z+=dz;}const sx=Math.round(controls.target.x/2)*2,sz=Math.round(controls.target.z/2)*2;if(sun.target.position.x!==sx||sun.target.position.z!==sz){sun.target.position.set(sx,0,sz);sun.position.set(sx-24,38,sz+16);}renderer.render(scene,camera);});
