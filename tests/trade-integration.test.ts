@@ -1,0 +1,14 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createWorld} from '../src/simulation/world.ts';
+import {createChief} from '../src/simulation/chief.ts';
+import {createSpatialWorld,stepSpatial} from '../src/simulation/spatial.ts';
+import {createTerritory} from '../src/simulation/territory.ts';
+import {enableRivals} from '../src/simulation/rivals-spatial.ts';
+import {dispatchTrade} from '../src/simulation/trade-spatial.ts';
+import {deposit,quantity} from '../src/simulation/inventory.ts';
+import {captureSnapshot,restoreSnapshot} from '../src/persistence/snapshot.ts';
+import {exportBackup} from '../src/persistence/backup.ts';
+import {importBackup} from '../src/persistence/import.ts';
+const grid={min:-47,max:47,walkable:()=>true};
+test('allied expedition survives backup and settles once in the spatial engine',()=>{const w=createWorld(),chief=createChief(w),s=createSpatialWorld(w,grid,[]);for(const v of w.villagers)v.job='sin asignar';s.territory=createTerritory(s.grid,[])!;assert.ok(enableRivals(s));const camp=s.territory.rivals![0]!;camp.diplomacy={trust:80,nextGiftTick:0,peaceUntil:0,allied:true};deposit(s.depot.inventory,'madera',30);const wood=quantity(s.depot.inventory,'madera'),stone=quantity(s.depot.inventory,'piedra');assert.equal(dispatchTrade(w,s,chief,camp.id,'wood-stone'),null);assert.equal(quantity(s.depot.inventory,'madera'),wood-6);assert.notEqual(dispatchTrade(w,s,chief,camp.id,'wood-stone'),null);stepSpatial(w,s,chief);const snap=captureSnapshot(w,s,chief),r=restoreSnapshot(importBackup(exportBackup(snap)),grid);assert.deepEqual(captureSnapshot(r.world,r.spatial,r.chief),snap);for(let i=0;i<400&&r.spatial.trade;i++){r.world.food=60;stepSpatial(r.world,r.spatial,r.chief);}assert.equal(r.spatial.trade,undefined);assert.equal(quantity(r.spatial.depot.inventory,'piedra'),stone+4);assert.equal(r.spatial.territory!.rivals![0]!.market!.madera,30);stepSpatial(r.world,r.spatial,r.chief);assert.equal(quantity(r.spatial.depot.inventory,'piedra'),stone+4);});
