@@ -3,8 +3,8 @@ import {farmResearchBonus,harvestResearchBonus} from './technology.ts';
 import {createWorldGrid,findPath,advanceRoute,type Grid,type Point} from '../world/navigation.ts';
 import {createDepot,createHaulState,interruptHaul,tickHaul,type Depot,type HaulState} from './haul.ts';
 import {createResourceNodes,releaseReservation,type ResourceNode,type HarvestResource} from './resources.ts';
-import {placeHut,sleepBonus,type Building,type Rotation,type BuildAction} from './construction.ts';
-import {buildingGrid,reserveBed,releaseBed} from './interiors.ts';
+import {placeBuilding,sleepBonus,type Building,type BuildingKind,type Rotation,type BuildAction} from './construction.ts';
+import {buildingGrid,reserveBed,releaseBed,reserveChiefResidence,reconcileResidenceBeds} from './interiors.ts';
 import {createKitchen,reserveSeat,releaseSeat,planFoodWork,executeFoodWork,type Kitchen} from './kitchen.ts';
 import {createWorkshop,hasTool,readyTool,collectTool,planCraft,executeCraft,type Workshop} from './workshop.ts';
 import {createArcheryRange,canTrain,reserveLane,releaseLane,trainingGoal,executeTraining,type ArcheryRange,type ArcheryAction} from './archery.ts';
@@ -34,7 +34,7 @@ export function destinationFor(activity:Activity,job:Job,slot:number):Point {
 }
 export function createSpatialWorld(world:World,base:Grid=createWorldGrid(),nodes:ResourceNode[]=createResourceNodes(),depot:Depot=createDepot()):SpatialWorld {
  const buildings:Building[]=[];
- const grid=buildingGrid({...base,walkable:p=>!(p.x===0&&p.z===0)&&base.walkable(p)},buildings,b=>spatial.homes!==null&&b.level>=2);
+ const grid=buildingGrid({...base,walkable:p=>!(p.x===0&&p.z===0)&&base.walkable(p)},buildings,b=>spatial.homes!==null&&b.kind==='cabaña'&&b.level>=2);
  const agents=new Map<string,AgentTravel>(),slots=new Map<string,number>();
  world.villagers.forEach((v,i)=>{
   slots.set(v.id,i);const position=destinationFor('descansar',v.job,i);
@@ -121,6 +121,9 @@ export function enableKitchen(spatial:SpatialWorld):boolean {
  spatial.kitchen=k;return true;
 }
 export function placeSpatialHut(spatial:SpatialWorld,id:string,center:Point,rotation:Rotation):Building|null {
+ return placeSpatialBuilding(spatial,id,'cabaña',center,rotation);
+}
+export function placeSpatialBuilding(spatial:SpatialWorld,id:string,kind:BuildingKind,center:Point,rotation:Rotation):Building|null {
  const protectedCells=[spatial.depot.position,...[...spatial.agents.values()].flatMap(a=>[a.position,a.previous]),...[...spatial.crews.values()].map(s=>s.point)];
  for(const slot of spatial.slots.values())for(const activity of ['comer','dormir','descansar','esperar alimento'] as const)protectedCells.push(destinationFor(activity,'sin asignar',slot));
  if(spatial.workshop)protectedCells.push(spatial.workshop.position);
@@ -132,7 +135,7 @@ export function placeSpatialHut(spatial:SpatialWorld,id:string,center:Point,rota
  if(spatial.social?.meeting)protectedCells.push(...spatial.social.meeting.points);
  if(spatial.territory?.altar)protectedCells.push(spatial.territory.altar);
  if(spatial.fauna)protectedCells.push(...spatial.fauna.animals.filter(a=>a.meat>0).flatMap(a=>[a.position,a.previous]));
- const candidate=placeHut([...spatial.buildings],spatial.grid,id,center,rotation,protectedCells);
+ const candidate=placeBuilding([...spatial.buildings],spatial.grid,id,kind,center,rotation,protectedCells);
  if(!candidate)return null;
  if(spatial.territory&&[...candidate.footprint,candidate.access].some(p=>!owns(spatial.territory!,p)))return null;
  const proposed=buildingGrid(spatial.grid,[candidate]);
@@ -219,7 +222,8 @@ function arrive(world:World,spatial:SpatialWorld,v:Villager,chief?:ChiefState):b
  const occupied=[...spatial.agents.entries()].filter(([id])=>id!==v.id).map(([,other])=>other.position);
  const family=v.activity==='dormir'&&spatial.homes?familySleep(spatial.homes,spatial.buildings,spatial.grid,v.id,a.position,occupied):null;
  if(home)releaseBed(spatial.beds,v.id);
- const bed=v.activity==='dormir'?(home?family?.building??null:reserveBed(spatial.buildings.filter(b=>!spatial.homes?.has(b.id)&&!spatial.families?.nurseries.has(b.id)),spatial.beds,spatial.grid,v.id,a.position,occupied)):null;
+ const residence=v.activity==='dormir'&&!home?reserveChiefResidence(spatial.buildings,spatial.beds,spatial.grid,chief?.id??null,v.id,a.position,occupied):null;
+ const bed=v.activity==='dormir'?(home?family?.building??null:residence??reserveBed(spatial.buildings.filter(b=>b.kind==='cabaña'&&!spatial.homes?.has(b.id)&&!spatial.families?.nurseries.has(b.id)),spatial.beds,spatial.grid,v.id,a.position,occupied)):null;
  const source=destinationFor('trabajar',v.job,slot);
  const foodWorker=kitchen&&v.activity==='trabajar'&&['recolector','cazador','cocinero'].includes(v.job);
  const foodAction=foodWorker?planFoodWork(kitchen!,v,source,spatial.depot,world.food):null;
@@ -264,6 +268,7 @@ function arrive(world:World,spatial:SpatialWorld,v:Villager,chief?:ChiefState):b
  return false;
 }
 export function stepSpatial(world:World,spatial:SpatialWorld,chief?:ChiefState):void {
+ reconcileResidenceBeds(spatial.buildings,spatial.beds,chief?.id??null);
  if(spatial.homes)reconcileHomes(spatial.homes,world,spatial.buildings,spatial.grid,new Map([...spatial.agents].map(([id,a])=>[id,a.position])),spatial.beds);
  if(spatial.families)planInfantCare(spatial.families,world,spatial.buildings,spatial.grid,new Map([...spatial.agents].map(([id,a])=>[id,a.position])),spatial.kitchen!==null,spatial.territory?.ritual?.chiefId??null);
  if(spatial.social){const excluded=faunaProtected(spatial);for(const slot of spatial.slots.values())for(const activity of ['comer','dormir','descansar','esperar alimento'] as const)excluded.push(destinationFor(activity,'sin asignar',slot));

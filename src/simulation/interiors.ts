@@ -35,3 +35,13 @@ export function reserveBed(buildings:readonly Building[],beds:Map<string,string>
  if(best)beds.set(best.id,agentId);
  return best;
 }
+// The reservation belongs to the office, not to a historical leader.
+export function reconcileResidenceBeds(buildings:readonly Building[],beds:Map<string,string>,chiefId:string|null):void {
+ for(const b of buildings)if(b.kind==='casa del jefe'&&(!completed(b)||beds.get(b.id)!==chiefId))beds.delete(b.id);
+}
+export function reserveChiefResidence(buildings:readonly Building[],beds:Map<string,string>,grid:Grid,chiefId:string|null,agentId:string,from:Point,occupied:readonly Point[]):Building|null {
+ if(chiefId!==agentId)return null;
+ const b=buildings.find(b=>b.kind==='casa del jefe'&&completed(b));
+ if(!b||occupied.some(p=>same(p,b.center))||!findPath(grid,from,b.center))return null;
+ releaseBed(beds,agentId);beds.set(b.id,agentId);return b;
+}
