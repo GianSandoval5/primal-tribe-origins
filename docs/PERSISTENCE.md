@@ -71,3 +71,6 @@ Los edificios de tipo `corral` conservan huella, rotación, etapa y acopio. Al c
 
 ## Almacenes adicionales (PR #67 candidato)
 `almacén` conserva las etapas y niveles 1–5 existentes. Capacidad del inventario comunal persiste como antes; solo cambia por delta al terminar construcción o mejora, no se recalcula al restaurar. Se valida capacidad mínima acumulada de edificios terminados más investigación, máximo diez almacenes, y ausencia de referencias a vivienda. Las partidas sin almacenes nuevos mantienen formato v1. Los clientes antiguos pueden rechazar el nuevo tipo. No hay inventarios por edificio; rutas de entrega existentes conservan destino y estado.
+
+## Consejo tribal (PR #68 candidato)
+`World.council` opcional contiene solo `mode` (manual/asistido/delegado) y `priority` (alimento/construcción/defensa/bienestar). Ausencia equivale a manual/alimento. Snapshot v1 valida enum y campos; las asignaciones se guardan como profesiones existentes, nunca se ejecuta una orden al restaurar. Consejeros y propuestas se derivan del estado actual; no se almacenan duplicados. Binarios antiguos pueden rechazar el campo nuevo.

@@ -19,6 +19,7 @@ import {createTerritory,owns,type Territory} from './territory.ts';
 import {findAltarSite} from './altar.ts';
 import {canPerformRitual,ritualGoal,executeRitual,type RitualAction} from './ritual.ts';
 import type {ChiefState} from './chief.ts';
+import {applySpatialCouncil} from './council-spatial.ts';
 import {canBuild,reserveCrew,releaseCrew,pruneCrews,executeCrew,type Crews} from './crew.ts';
 import {createSocial,planMeeting,availableForMeeting,recordConversation,type Social} from './social.ts';
 import {homeOf,reconcileHomes,familySleep,type Homes} from './homes.ts';
@@ -279,6 +280,7 @@ export function stepSpatial(world:World,spatial:SpatialWorld,chief?:ChiefState):
   excluded.push(...[...spatial.crews.values()].map(s=>s.point));
   planMeeting(spatial.social,world,spatial.grid,new Map([...spatial.agents].map(([id,a])=>[id,a.position])),excluded,spatial.kitchen!==null,spatial.territory?.ritual?.chiefId??null,p=>!spatial.territory||owns(spatial.territory,p),spatial.lifecycle?.deceased);
   if(spatial.families&&spatial.social.meeting?.ids.some(id=>careDuty(spatial.families!,world,spatial.buildings,id))){spatial.social.meeting=null;spatial.social.nextMeeting=world.tick+8;}}
+ if(chief&&world.council?.mode==='delegado')applySpatialCouncil(world,spatial,chief,true);
  pruneCrews(spatial.crews,spatial.buildings,world.villagers);
  for(const [id,owner] of spatial.beds)if(!world.villagers.some(v=>v.id===owner))spatial.beds.delete(id);
  if(spatial.kitchen)for(const [seat,owner] of spatial.kitchen.reservations)if(!world.villagers.some(v=>v.id===owner))spatial.kitchen.reservations.delete(seat);

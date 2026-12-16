@@ -34,3 +34,5 @@
 #environment-status{color:#f0dfb3;font-size:12px;white-space:nowrap}@media(max-width:650px){header #environment-status{grid-column:1/-1;font-size:11px;line-height:1.25;white-space:normal}}
 
 #technology-panel{border:1px solid #c5a053;border-radius:8px;padding:8px;margin:10px 0}#technology-panel p{font-size:12px;margin:6px 0}.technology-row{display:grid;gap:4px;padding:8px 0;border-top:1px solid #647451}.technology-row button{width:100%;white-space:normal;margin:0!important}.technology-row small{overflow-wrap:anywhere}
+
+#council-panel{border:1px solid #c5a053;border-radius:8px;padding:8px;margin:10px 0;display:grid;gap:6px}#council-panel h2,#council-panel p{margin:4px 0}#council-panel p,#council-panel small{font-size:12px;overflow-wrap:anywhere}#council-panel select,#council-panel button{width:100%;min-width:0;margin:0!important}#council-panel label{font-size:12px;font-weight:600}
