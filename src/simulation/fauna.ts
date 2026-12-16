@@ -1,8 +1,9 @@
 import {findPath,type Grid,type Point} from '../world/navigation.ts';
 import {deposit,freeCapacity,type Inventory} from './inventory.ts';
+import type {AnimalCare} from './husbandry.ts';
 export const species={conejo:4,ciervo:12,jabalí:8} as const;
 export type Species=keyof typeof species;
-export interface Animal {id:string;species:Species;position:Point;previous:Point;alive:boolean;meat:number;owner:string|null;domesticated?:boolean}
+export interface Animal {id:string;species:Species;position:Point;previous:Point;alive:boolean;meat:number;owner:string|null;domesticated?:boolean;care?:AnimalCare}
 export interface Fauna {animals:Animal[]}
 const same=(a:Point,b:Point)=>a.x===b.x&&a.z===b.z;
 const directions:Point[]=[{x:1,z:0},{x:0,z:1},{x:-1,z:0},{x:0,z:-1}];

@@ -4,8 +4,9 @@ import {transfer,quantity,withdraw,freeCapacity,type Inventory} from './inventor
 import {lifeStage} from './identity.ts';
 import type {Animal,Fauna} from './fauna.ts';
 import type {Villager} from './world.ts';
+import type {Husbandry} from './husbandry.ts';
 export interface TameTask {animalId:string;slot:number;phase:'feed'|'escort'}
-export interface Pen {center:Point;cells:Point[];slots:Point[];tasks:Map<string,TameTask>}
+export interface Pen {center:Point;cells:Point[];slots:Point[];tasks:Map<string,TameTask>;husbandry?:Husbandry}
 export type TameAction={kind:'pickup'|'feed'|'escort';goal:Point};
 const same=(a:Point,b:Point)=>a.x===b.x&&a.z===b.z;
 export function createPen(grid:Grid,origin:Point,protectedCells:readonly Point[]):Pen|null {
