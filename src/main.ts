@@ -7,8 +7,8 @@ import {isSelectionTap} from './render/pose.ts';
 import {assignJob} from './simulation/orders.ts';
 import {lifeStage} from './simulation/identity.ts';
 import {createLandscape} from './render/landscape.ts';
-import {terrainHeight,WORLD_SIZE} from './world/terrain.ts';
-import {createSpatialWorld,stepSpatial,displayPosition,placeSpatialBuilding,enableKitchen,enableWorkshop,enableArchery,enableMace,enableFauna,enableFarm,enablePen,enableTerritory,enableSocial,enableHomes,enableFamilies,enableLifecycle} from './simulation/spatial.ts';
+import {terrainHeight,WORLD_SIZE,riverCenter} from './world/terrain.ts';
+import {createSpatialWorld,stepSpatial,displayPosition,placeSpatialBuilding,enableKitchen,enableWorkshop,enableArchery,enableMace,enableFauna,enableFarm,enablePen,enableFishing,enableTerritory,enableSocial,enableHomes,enableFamilies,enableLifecycle} from './simulation/spatial.ts';
 import {gridPoint,type Point} from './world/navigation.ts';
 import {requestUpgrade,buildingCost,type BuildingKind,type Rotation} from './simulation/construction.ts';
 import {reconcileResidenceBeds} from './simulation/interiors.ts';
@@ -94,10 +94,12 @@ enableHomes(spatial);
 enableFamilies(spatial);
 enableLifecycle(spatial);
 }
+if(!spatial.fishing)enableFishing(spatial);
 function activityLabel(v:Villager):string {
  const a=spatial.agents.get(v.id);
  if(!a)return 'Sin destino';
  if(v.ageYears<3)return 'Descansando en la cuna';
+ if(v.job==='pescador'&&v.activity==='trabajar')return a.blocked?'Esperando pesca o espacio':a.fishingAction==='catch'?'Pescando':a.fishingAction==='store'?'Entregando peces':quantity(v.inventory,'peces')>0?'Llevando peces al depósito':'Caminando a la ribera';
  if(a.infantCare==='feeding')return 'Alimentando al bebé';
  if(a.infantCare==='walking')return 'En camino al hogar para cuidar al bebé';
  if(a.socialAction==='talking')return 'Conversando con '+(world.villagers.find(p=>p.id===a.socialPartner)?.name??'otro habitante');
@@ -201,6 +203,8 @@ altarStock.visible=false;
 enableModelShadows(landscape);if(ground instanceof THREE.Mesh)ground.castShadow=false;
 mesh(new THREE.CylinderGeometry(1,1,.2,10),0x66635a,0,.1,0);const fire=mesh(new THREE.ConeGeometry(.5,1.2,7),0xff8a36,0,.7,0);
 const depotModel=createDepotModel(spatial.depot.position);scene.add(depotModel.root);
+const fishingMarkers=new Map<string,THREE.Mesh<THREE.RingGeometry,THREE.MeshBasicMaterial>>();
+function syncFishing(){for(const s of spatial.fishing?.sites??[]){const key=s.position.x+','+s.position.z;let marker=fishingMarkers.get(key);if(!marker){marker=new THREE.Mesh(new THREE.RingGeometry(.28,.42,24),new THREE.MeshBasicMaterial({color:0x59b6cc,side:THREE.DoubleSide,depthWrite:false}));marker.rotation.x=-Math.PI/2;marker.position.set(s.position.x,terrainHeight(s.position.x,s.position.z)+.07,s.position.z);scene.add(marker);fishingMarkers.set(key,marker);}marker.material.color.setHex(s.stock===0?0x84766a:s.owner?0xe3bf65:0x59b6cc);}}
 const kitchenModel=spatial.kitchen?createKitchenModel(spatial.kitchen):null;if(kitchenModel)scene.add(kitchenModel.root);
 const farmModel=spatial.farm?createFarmModel(spatial.farm):null;
 if(farmModel&&spatial.farm){scene.add(farmModel.root);updateFarmModel(farmModel,spatial.farm);}
@@ -517,7 +521,7 @@ function updateDetail(){
  const bonds=[...(spatial.social?.bonds.values()??[])].filter(b=>b.ids.includes(v.id)).sort((a,b)=>Math.min(...b.affinity)-Math.min(...a.affinity));
  socialBonds.replaceChildren(...bonds.map(b=>{const other=world.villagers.find(p=>p.id===b.ids.find(id=>id!==v.id));const row=document.createElement('small');row.className='chief-term';row.textContent=(other?.name??'Habitante ausente')+' · '+(other?.id===v.partnerId?'Pareja':bondStage(b))+' · '+b.encounters+' encuentros · Afinidad mutua '+Math.min(...b.affinity)+'/100';return row;}));
  detailName.textContent=(chief.id===v.id?(v.sex==='mujer'?'Jefa · ':'Jefe · '):'')+v.name+' · '+v.ageYears+' años';
- detailStatus.textContent=v.sex+' · '+lifeStage(v.ageYears)+' · '+v.job+' · '+activityLabel(v)+' · Hambre '+v.hunger+' · Energía '+v.energy+' · Carga: '+quantity(v.inventory,'madera')+' madera / '+quantity(v.inventory,'piedra')+' piedra / '+quantity(v.inventory,'carne')+' carne / '+quantity(v.inventory,'fruta')+' fruta';
+ detailStatus.textContent=v.sex+' · '+lifeStage(v.ageYears)+' · '+v.job+' · '+activityLabel(v)+' · Hambre '+v.hunger+' · Energía '+v.energy+' · Carga: '+quantity(v.inventory,'madera')+' madera / '+quantity(v.inventory,'piedra')+' piedra / '+quantity(v.inventory,'carne')+' carne / '+quantity(v.inventory,'fruta')+' fruta / '+quantity(v.inventory,'peces')+' peces';
 }
 function createPersonRow(v:Villager){
  const row=document.createElement('div');row.className='person';
@@ -737,7 +741,7 @@ function syncLife(){
 }
 const refreshTechnology=mountTechnologyPanel(management,world,spatial.depot.inventory,()=>hud());
 const refreshCouncil=mountCouncilPanel(management,world,spatial,chief,()=>hud());
-function hud(){refreshTechnology();refreshCouncil();syncPopulation();syncLife();syncGenealogy();const k=spatial.kitchen;kitchenStatus.textContent=k?'Porciones: '+world.food+'/'+k.capacity+' · Asientos reservados: '+k.reservations.size+'/'+k.seats.length:'Cocina no disponible';kitchenStock.textContent='Carne cruda: '+quantity(spatial.depot.inventory,'carne')+' · Fruta: '+quantity(spatial.depot.inventory,'fruta');stats.textContent='Habitantes: '+world.villagers.length+' · Alimento: '+world.food+' · Tiempo: '+world.tick;world.villagers.forEach((v,i)=>{labels[i]!.select.disabled=v.ageYears<18;labels[i]!.select.value=v.job;labels[i]!.name.textContent=(chief.id===v.id?'Líder · ':'')+v.name+' · '+v.ageYears+' años';labels[i]!.status.textContent=activityLabel(v)+' · Hambre '+v.hunger+' · Energía '+v.energy+' · Trabajo '+v.work;});updateDetail();syncBuildings();syncWorkshop();syncArchery();syncMace();syncFauna();syncFarm();syncPen();syncChief();syncTerritory();}hud();
+function hud(){refreshTechnology();refreshCouncil();syncFishing();syncPopulation();syncLife();syncGenealogy();const k=spatial.kitchen;kitchenStatus.textContent=k?'Porciones: '+world.food+'/'+k.capacity+' · Asientos reservados: '+k.reservations.size+'/'+k.seats.length:'Cocina no disponible';kitchenStock.textContent='Carne cruda: '+quantity(spatial.depot.inventory,'carne')+' · Fruta: '+quantity(spatial.depot.inventory,'fruta')+' · Peces: '+quantity(spatial.depot.inventory,'peces')+' · Reservas del río: '+(spatial.fishing?.sites.reduce((n,s)=>n+s.stock,0)??0);stats.textContent='Habitantes: '+world.villagers.length+' · Alimento: '+world.food+' · Tiempo: '+world.tick;world.villagers.forEach((v,i)=>{labels[i]!.select.disabled=v.ageYears<18;labels[i]!.select.value=v.job;labels[i]!.name.textContent=(chief.id===v.id?'Líder · ':'')+v.name+' · '+v.ageYears+' años';labels[i]!.status.textContent=activityLabel(v)+' · Hambre '+v.hunger+' · Energía '+v.energy+' · Trabajo '+v.work;});updateDetail();syncBuildings();syncWorkshop();syncArchery();syncMace();syncFauna();syncFarm();syncPen();syncChief();syncTerritory();}hud();
 let last=performance.now(),acc=0,elapsed=0;
 renderer.setAnimationLoop(now=>{const delta=Math.min((now-last)/1000,.25);last=now;if(!paused){acc+=delta;elapsed+=delta;while(acc>=1){const before=spatial.territory?.history.length;stepSpatial(world,spatial,chief);reconcileChief(world,chief);if(before!==spatial.territory?.history.length)offeringMessage.textContent='Ceremonia completada. Nuevo territorio disponible.';acc-=1;hud();void maybeAutosave();}avatars.forEach((m,i)=>{
  const v=world.villagers[i]!,g=m.root,a=spatial.agents.get(v.id)!;
@@ -751,7 +755,7 @@ renderer.setAnimationLoop(now=>{const delta=Math.min((now-last)/1000,.25);last=n
  if(moving)g.rotation.y=Math.atan2(dx,dz);
  else if(a.executing&&v.activity==='comer')g.rotation.y=Math.atan2(-p.x,-p.z);
  const ritual=spatial.territory?.ritual,carried=ritual?.chiefId===v.id?ritual.carried:null;
- const wood=quantity(v.inventory,'madera')+(carried?.madera??0),stone=quantity(v.inventory,'piedra')+(carried?.piedra??0);const meat=quantity(v.inventory,'carne'),fruit=quantity(v.inventory,'fruta')+(carried?.fruta??0);const water=quantity(v.inventory,'agua');m.cargo.visible=wood+stone+meat+fruit+water>0;m.waterCargo.visible=water>0;m.meatCargo.visible=meat>0;m.fruitCargo.visible=fruit>0;m.woodCargo.visible=wood>0;m.stoneCargo.visible=stone>0;m.stoneCargo.position.x=wood>0?.23:0;
+ const wood=quantity(v.inventory,'madera')+(carried?.madera??0),stone=quantity(v.inventory,'piedra')+(carried?.piedra??0);const meat=quantity(v.inventory,'carne')+quantity(v.inventory,'peces'),fruit=quantity(v.inventory,'fruta')+(carried?.fruta??0);const water=quantity(v.inventory,'agua');m.cargo.visible=wood+stone+meat+fruit+water>0;m.waterCargo.visible=water>0;m.meatCargo.visible=meat>0;m.fruitCargo.visible=fruit>0;m.woodCargo.visible=wood>0;m.stoneCargo.visible=stone>0;m.stoneCargo.position.x=wood>0?.23:0;
  const action=kitchenAction(spatial.kitchen,v,a,moving);
  if(action==='dining')g.rotation.y=diningYaw(a.position);
  if(action==='cooking')g.rotation.y=Math.PI;
@@ -774,6 +778,7 @@ renderer.setAnimationLoop(now=>{const delta=Math.min((now-last)/1000,.25);last=n
  if(melee){const pose=macePose(melee.action,acc);g.rotation.y=melee.yaw;m.leftArm.rotation.x=pose.leftArm;m.rightArm.rotation.x=pose.rightArm;m.body.rotation.x=pose.tilt;}
  const hunt=huntView(v,a,moving);
  if(hunt){m.body.rotation.x=hunt==='collect'?.30:.12;m.leftArm.rotation.x=-.65;m.rightArm.rotation.x=-.8+Math.sin(acc*Math.PI)*.25;}
+ if(v.job==='pescador'&&a.fishingAction==='catch'&&a.executing&&!moving){g.rotation.y=Math.atan2(riverCenter(p.z)-p.x,0);m.body.rotation.x=.18;m.leftArm.rotation.x=-.85;m.rightArm.rotation.x=-1.0+Math.sin(acc*Math.PI)*.25;}
  const farming=farmView(v,a,moving);
  if(farming){m.body.rotation.x=farming==='store'?.12:.26;m.leftArm.rotation.x=-.65;m.rightArm.rotation.x=-.9+Math.sin(acc*Math.PI)*.3;}
  const taming=tameView(v,a,moving);

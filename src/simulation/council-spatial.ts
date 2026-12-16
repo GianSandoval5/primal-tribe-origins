@@ -8,7 +8,7 @@ import type {SpatialWorld} from './spatial.ts';
 import type {ChiefState} from './chief.ts';
 export function councilNeeds(s:SpatialWorld):CouncilNeeds {
  const pending=s.buildings.filter(needsConstruction),bag=s.depot.inventory;
- return {kitchen:!!s.kitchen,rawFood:quantity(bag,'carne')+quantity(bag,'fruta'),farm:!!s.farm,construction:pending.length,
+ return {kitchen:!!s.kitchen,rawFood:quantity(bag,'carne')+quantity(bag,'fruta')+quantity(bag,'peces'),farm:!!s.farm,construction:pending.length,
  woodMissing:Math.max(0,pending.reduce((n,b)=>n+missing(b,'madera'),0)-quantity(bag,'madera')),
  stoneMissing:Math.max(0,pending.reduce((n,b)=>n+missing(b,'piedra'),0)-quantity(bag,'piedra')),
  woodAvailable:s.nodes.some(n=>n.resource==='madera'&&n.remaining>0),stoneAvailable:s.nodes.some(n=>n.resource==='piedra'&&n.remaining>0),archery:!!s.archery,

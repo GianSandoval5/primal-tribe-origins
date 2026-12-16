@@ -33,8 +33,8 @@ export function recommendCouncil(world:CouncilWorld,chiefId:string|null,needs:Co
  const workers=(job:string)=>world.villagers.filter(v=>adult(v)&&v.job===job).length;
  const advice=(job:CouncilJob,reason:string):CouncilAdvice=>({id:idle.id,job,reason});
  const food=():CouncilAdvice|null=>{
-  if(needs.kitchen&&workers('cocinero')===0&&(needs.rawFood>0||workers('recolector')+workers('cazador')+workers('agricultor')>0))return advice('cocinero','Preparar alimento en la cocina comunal');
-  if(workers('recolector')+workers('cazador')+workers('agricultor')<Math.max(1,Math.ceil(world.villagers.length/4)))return advice('recolector','Reforzar el suministro de alimentos');
+  if(needs.kitchen&&workers('cocinero')===0&&(needs.rawFood>0||workers('recolector')+workers('cazador')+workers('agricultor')+workers('pescador')>0))return advice('cocinero','Preparar alimento en la cocina comunal');
+  if(workers('recolector')+workers('cazador')+workers('agricultor')+workers('pescador')<Math.max(1,Math.ceil(world.villagers.length/4)))return advice('recolector','Reforzar el suministro de alimentos');
   if(needs.farm&&workers('agricultor')===0)return advice('agricultor','Aprovechar las parcelas existentes');
   return null;
  };
