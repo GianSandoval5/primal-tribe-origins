@@ -1,4 +1,5 @@
 # Roadmap y registro de entregas
+- Hito 18: [alertas climáticas del HUD y evidencia PR #62](ENVIRONMENT_ALERTS.md).
 Hitos lógicos, no números obligatorios de PR. Actualizar estados y evidencia después de cada integración.
 | Hito | Entrega | Estado |
 |---|---|---|
