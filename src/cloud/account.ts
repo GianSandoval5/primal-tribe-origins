@@ -1,6 +1,7 @@
 import {accountError,type CloudConfig} from './config.ts';
+import {mountCloudPanel,type CloudLocalActions} from './panel.ts';
 // Loaded only when the account panel is explicitly activated. Local play never awaits Auth.
-export async function connectAccount(panel:HTMLElement,config:CloudConfig){
+export async function connectAccount(panel:HTMLElement,config:CloudConfig,local:CloudLocalActions){
  const status=panel.querySelector<HTMLElement>('[data-account-status]')!;
  const connect=panel.querySelector<HTMLButtonElement>('[data-account-connect]')!;
  const form=panel.querySelector<HTMLFormElement>('form')!;
@@ -15,6 +16,7 @@ export async function connectAccount(panel:HTMLElement,config:CloudConfig){
   const [{initializeApp,getApps},sdk]=await Promise.all([import('firebase/app'),import('firebase/auth')]);
   const app=getApps().find(a=>a.name==='primal-tribe-account')??initializeApp(config,'primal-tribe-account');
   const auth=sdk.getAuth(app);auth.languageCode='es';
+  const updateCloud=mountCloudPanel(panel,auth,local);
   let busy=false,ready=false;
   function controls(){
    const user=auth.currentUser;
@@ -30,7 +32,7 @@ export async function connectAccount(panel:HTMLElement,config:CloudConfig){
   register.onclick=()=>{if(form.reportValidity())void run(()=>sdk.createUserWithEmailAndPassword(auth,email.value.trim(),password.value));};
   google.onclick=()=>{void run(()=>sdk.signInWithPopup(auth,new sdk.GoogleAuthProvider()));};
   logout.onclick=()=>{void run(()=>sdk.signOut(auth));};
-  sdk.onAuthStateChanged(auth,user=>{ready=true;status.textContent=user?'Cuenta: '+(user.email??user.displayName??'Sesión activa')+' · Partidas todavía locales.':'Modo invitado. Puedes iniciar sesión o seguir jugando.';controls();},error=>{status.textContent=accountError(error);});
+  sdk.onAuthStateChanged(auth,user=>{ready=true;status.textContent=user?'Cuenta: '+(user.email??user.displayName??'Sesión activa')+' · Copias de nube opcionales.':'Modo invitado. Puedes iniciar sesión o seguir jugando.';updateCloud(user?.uid??null);controls();},error=>{updateCloud(null);status.textContent=accountError(error);});
   connect.hidden=true;controls();
  }catch(error){status.textContent=accountError(error);connect.disabled=false;}
 }
