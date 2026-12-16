@@ -1,0 +1,12 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createWorld} from '../src/simulation/world.ts';
+import {createChief} from '../src/simulation/chief.ts';
+import {createSpatialWorld,placeSpatialBuilding,stepSpatial} from '../src/simulation/spatial.ts';
+import {createTerritory} from '../src/simulation/territory.ts';
+import {enableRaids} from '../src/simulation/raid-spatial.ts';
+import {captureSnapshot,restoreSnapshot} from '../src/persistence/snapshot.ts';
+import {exportBackup} from '../src/persistence/backup.ts';
+import {importBackup} from '../src/persistence/import.ts';
+const grid={min:-47,max:47,walkable:()=>true};
+test('civilian moves into a finished refuge during an alert and keeps job after backup',()=>{const w=createWorld();w.villagers=w.villagers.slice(0,1);const v=w.villagers[0]!,chief=createChief(w),s=createSpatialWorld(w,grid,[]);v.job='recolector';assert.equal(placeSpatialBuilding(s,'r','refugio',{x:-5,z:0},3),null);s.territory=createTerritory(s.grid,[])!;const b=placeSpatialBuilding(s,'r','refugio',{x:-5,z:0},3);assert.ok(b);b.stage=6;const a=s.agents.get(v.id)!;a.position={...b.access};a.previous={...b.access};a.destination={...b.access};a.route=null;assert.ok(enableRaids(w,s));s.raids!.active={position:{x:-10,z:0},started:0,deadline:24,defense:0};for(let i=0;i<5;i++)stepSpatial(w,s,chief);assert.equal(a.refugeAction,'sheltered');assert.deepEqual(a.position,b.center);assert.equal(v.job,'recolector');const snap=captureSnapshot(w,s,chief),r=restoreSnapshot(importBackup(exportBackup(snap)),grid);assert.deepEqual(captureSnapshot(r.world,r.spatial,r.chief),snap);r.spatial.raids!.active=null;stepSpatial(r.world,r.spatial,r.chief);assert.equal(r.spatial.agents.get(v.id)!.refugeAction,null);assert.equal(r.world.villagers[0]!.job,'recolector');});

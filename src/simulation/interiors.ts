@@ -1,4 +1,5 @@
 import {completed,type Building} from './construction.ts';
+import {gateCorridor,gateStep} from './fortifications.ts';
 import {findPath,type Grid,type Point} from '../world/navigation.ts';
 const same=(a:Point,b:Point)=>a.x===b.x&&a.z===b.z;
 export function doorway(b:Building):Point {
@@ -11,11 +12,12 @@ export function familyBedPoints(b:Building):[Point,Point]{
 }
 export function nurseryPoint(b:Building):Point {return {x:b.center.x-(b.access.x-b.center.x)/2,z:b.center.z-(b.access.z-b.center.z)/2};}
 export function buildingGrid(base:Grid,buildings:readonly Building[],family:(b:Building)=>boolean=()=>false):Grid {
- return {...base,walkable:p=>base.walkable(p)&&buildings.every(b=>!b.footprint.some(q=>same(p,q))||(completed(b)&&b.kind!=='torre de vigilancia'&&(b.kind==='corral'||same(p,b.center)||same(p,doorway(b))||(family(b)&&(familyBedPoints(b).some(q=>same(p,q))||(b.level>=3&&same(p,nurseryPoint(b)))))))),
+ return {...base,walkable:p=>base.walkable(p)&&buildings.every(b=>!b.footprint.some(q=>same(p,q))||gateCorridor(b,p)||(completed(b)&&b.kind!=='torre de vigilancia'&&b.kind!=='muralla'&&b.kind!=='puerta defensiva'&&(b.kind==='corral'||same(p,b.center)||same(p,doorway(b))||(family(b)&&(familyBedPoints(b).some(q=>same(p,q))||(b.level>=3&&same(p,nurseryPoint(b)))))))),
  canStep:(from,to)=>base.canStep?.(from,to)!==false&&buildings.every(b=>{
   const inside=(p:Point)=>b.footprint.some(q=>same(p,q));
   if(inside(from)===inside(to)||b.kind==='corral'&&completed(b))return true;
-  return completed(b)&&b.kind!=='torre de vigilancia'&&((same(from,doorway(b))&&same(to,b.access))||(same(to,doorway(b))&&same(from,b.access)));
+  if(b.kind==='puerta defensiva')return completed(b)&&gateStep(b,from,to);
+  return completed(b)&&b.kind!=='torre de vigilancia'&&b.kind!=='muralla'&&((same(from,doorway(b))&&same(to,b.access))||(same(to,doorway(b))&&same(from,b.access)));
  })};
 }
 export function releaseBed(beds:Map<string,string>,agentId:string):void {
