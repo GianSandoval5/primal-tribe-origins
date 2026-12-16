@@ -13,3 +13,6 @@ Persistir identidad de todos los animales, estado doméstico, sexo, edad, nutric
 Persistir ChiefState.id e historial de mandatos con ID del habitante, nombre, inicio/fin y motivo de elección. Validar el líder adulto existente y reconciliar vacancias al cargar; no duplicar el mandato vigente. El distintivo 3D se deriva del ID del líder.
 
 El altar inicial se guarda como coordenada determinista de Territory.altar, validada dentro de tierra propia y protegida de construcciones. Al restaurar, las fronteras se derivan de los sectores reclamados; no guardar geometrías ni recrear pagos. En esta versión las ofrendas son instantáneas, aún sin tareas de transporte o ceremonia.
+
+## Ofrendas en tránsito y cuadrillas
+Persistir Territory.ritual con sector, líder responsable, coste reservado, cantidades aún en depósito reservado, carga ceremonial, entregas y progreso. Verificar que por recurso restante+carga+entregado coincide con coste, y que el débito se registró una única vez; al completar no volver a descontar del almacén. Cancelación actual: devolución atómica si hay capacidad; si no, conservar reserva. Carga ceremonial separada de inventario personal, máximo cuatro unidades por viaje. Futuras cuadrillas de construcción: guardar reservas de puestos y obra por habitante, sin duplicar acopios ni progreso; validar capacidad y liberar reservas inválidas al cargar.
