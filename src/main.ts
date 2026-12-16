@@ -39,6 +39,7 @@ import {quoteExpansion,essentialReserve,owns} from './simulation/territory.ts';
 import {sectorRows,sectorState,sectorLabel,expansionLabels} from './render/territory-view.ts';
 import {createTerritoryModel,updateTerritoryModel,createAltarModel} from './render/territory.ts';
 import {startRitual,cancelRitual,offeringTotal} from './simulation/ritual.ts';
+import {crewCapacity} from './simulation/crew.ts';
 const world=createWorld();
 const chief=createChief(world);
 const spatial=createSpatialWorld(world);
@@ -100,6 +101,14 @@ function activityLabel(v:Villager):string {
   if(a.blocked)return 'Esperando fruta, animal o plaza accesible';
   if(task?.phase==='feed')return 'En camino al animal';
   return 'Buscando alimento para domesticar';
+ }
+ if(v.job==='constructor'&&v.activity==='trabajar'){
+  const target=a.buildTarget?' · '+a.buildTarget:'';
+  if(a.buildAction==='work')return 'Construyendo o mejorando'+target;
+  if(a.buildAction==='pickup')return 'Recogiendo materiales'+target;
+  if(a.buildAction==='deliver')return 'Entregando materiales'+target;
+  if(a.blocked)return 'Esperando obra, materiales o puesto libre';
+  if(a.buildTarget)return 'En camino a obra'+target;
  }
  if(isCrafting(v,a,false))return 'Fabricando herramienta';
  if(a.blocked)return 'Tarea bloqueada: '+v.activity;
@@ -276,6 +285,7 @@ function syncBuildings(){
   title.textContent='Cabaña '+b.id.split('-').at(-1)+' · Nv. '+b.level+' · '+(upgrade.active?'Mejorando a '+b.upgrade:v.stage);
   const progress=document.createElement('progress');progress.max=100;progress.value=upgrade.active?upgrade.percent:v.percent;progress.setAttribute('aria-label','Progreso '+b.id);
   const stock=document.createElement('small');stock.textContent='Acopio: '+v.wood+' madera · '+v.stone+' piedra';row.append(title,progress,stock);
+  if(!v.finished||upgrade.active){const crew=document.createElement('small');const assigned=[...spatial.crews].filter(([,slot])=>slot.buildingId===b.id);const active=assigned.filter(([id])=>{const a=spatial.agents.get(id);return a?.buildTarget===b.id&&a.buildAction==='work'&&a.executing;}).length;crew.textContent='Cuadrilla automática: '+assigned.length+'/'+crewCapacity(b)+' · Trabajando: '+active;row.append(crew);}
   if(v.finished){
    const owner=spatial.beds.get(b.id),occupancy=document.createElement('small');
    occupancy.textContent=owner?'Cama reservada: '+(world.villagers.find(v=>v.id===owner)?.name??owner):'Cama disponible · 1 plaza';
@@ -306,7 +316,16 @@ const avatars=world.villagers.map(v=>{
  const bow=createPracticeBow();bow.position.set(0,-.55,.08);bow.visible=false;model.leftArm.add(bow);
  const mace=createPracticeMace();mace.position.set(0,-.55,.08);mace.visible=false;model.rightArm.add(mace);
  const chiefEmblem=createChiefEmblem();model.body.add(chiefEmblem);
- return {...model,cargo,woodCargo,stoneCargo,meatCargo,fruitCargo,waterCargo,toolModels,craftHammer,bow,mace,chiefEmblem};
+ const helmet=new THREE.Group();helmet.position.y=1.55;model.body.add(helmet);
+ const helmetShell=mesh(new THREE.SphereGeometry(.225,12,8,0,Math.PI*2,0,Math.PI/2),0xe9bf22,0,0,0,helmet);
+ const brim=mesh(new THREE.CylinderGeometry(.25,.25,.042,12),0xd5a51c,0,-.005,0,helmet);brim.scale.z=1.12;
+ mesh(new THREE.BoxGeometry(.06,.035,.24),0xf4d34f,0,.205,0,helmet);
+ helmet.visible=v.job==='constructor';
+ const buildMallet=new THREE.Group();buildMallet.position.set(0,-.55,.10);model.rightArm.add(buildMallet);
+ mesh(new THREE.CylinderGeometry(.035,.035,.27,7),0x875832,0,.08,0,buildMallet);
+ const malletHead=mesh(new THREE.CylinderGeometry(.085,.085,.24,7),0x6d492d,0,.22,0,buildMallet);malletHead.rotation.z=Math.PI/2;
+ buildMallet.visible=false;
+ return {...model,cargo,woodCargo,stoneCargo,meatCargo,fruitCargo,waterCargo,toolModels,craftHammer,bow,mace,chiefEmblem,helmet,buildMallet};
 });
 const people=document.querySelector<HTMLElement>('#people')!;
 const detail=document.querySelector<HTMLElement>('#detail')!;
@@ -378,7 +397,7 @@ function syncChief(){
  chiefRename.hidden=!leader;focusChief.disabled=!leader;
  if(shownChiefId!==chief.id){shownChiefId=chief.id;chiefName.value=leader?.name??'';chiefMessage.textContent='';}
  chiefHistory.replaceChildren(...chief.history.slice(-5).reverse().map(term=>{const row=document.createElement('small');row.className='chief-term';row.textContent=term.name+' · '+(term.reason==='founder'?'Fundación':term.reason==='chosen'?'Elección':'Sucesión')+' · '+term.startTick+'–'+(term.endTick??'actualidad');return row;}));
- for(const m of avatars)m.chiefEmblem.visible=!!leader&&m.root.userData.villagerId===leader.id;
+ for(const m of avatars){m.chiefEmblem.visible=!!leader&&m.root.userData.villagerId===leader.id;m.chiefEmblem.position.y=m.helmet.visible?1.79:1.58;}
 }
 chiefRename.onsubmit=e=>{e.preventDefault();if(renameChief(world,chief,chiefName.value)){chiefName.value=currentChief(world,chief)!.name;chiefMessage.textContent='Nombre actualizado';hud();}else chiefMessage.textContent='Escribe un nombre válido de 2 a 32 caracteres.';};
 focusChief.onclick=()=>{const leader=currentChief(world,chief);if(leader){selectVillager(leader.id);setFollowing(true);}};
@@ -467,6 +486,11 @@ renderer.setAnimationLoop(now=>{const delta=Math.min((now-last)/1000,.25);last=n
  animateVillager(m,a.executing?v:{...v,activity:'descansar'},moving,elapsed+i*.25,action);
  const tool=carriedTool(spatial.workshop,v);
  for(const item of m.toolModels)item.model3d.visible=item.tool===tool;
+ m.helmet.visible=v.job==='constructor';m.chiefEmblem.position.y=m.helmet.visible?1.79:1.58;
+ const building=spatial.buildings.find(b=>b.id===a.buildTarget);
+ const working=!!building&&v.job==='constructor'&&a.buildAction==='work'&&a.executing&&!moving;
+ m.buildMallet.visible=working;
+ if(working&&building){g.rotation.y=Math.atan2(building.center.x-p.x,building.center.z-p.z);m.body.rotation.x=.15;m.leftArm.rotation.x=-.55;m.rightArm.rotation.x=-.85+Math.sin(elapsed*10)*.55;}
  const crafting=isCrafting(v,a,moving);m.craftHammer.visible=crafting;
  if(crafting){g.rotation.y=Math.PI;m.rightArm.rotation.x=-.85+Math.sin(elapsed*8)*.5;m.leftArm.rotation.x=-.6;}
  const practice=practiceView(spatial.archery,v,a,moving);m.bow.visible=practice?.action==='shoot';
