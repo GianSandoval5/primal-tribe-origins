@@ -40,7 +40,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
       - name: Validate Firestore isolation with local emulators
         if: github.event_name == 'pull_request' || inputs.validate_firebase
         run: npx --yes firebase-tools emulators:exec --only auth,firestore --project demo-primal-tribe "node tests/emulator/cloud-rules.mjs"
