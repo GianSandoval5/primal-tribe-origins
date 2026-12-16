@@ -45,9 +45,25 @@ import {homeOf} from './simulation/homes.ts';
 import {familySleeping} from './render/home-view.ts';
 import {nurseryFor,GESTATION_TICKS} from './simulation/families.ts';
 import {familyTree,peopleIndex,type Relative} from './simulation/genealogy.ts';
-const world=createWorld();
-const chief=createChief(world);
-const spatial=createSpatialWorld(world);
+import {IndexedDbSaveRepository,SAVE_SLOTS,validSlot,type SaveRepository,type SaveSummary} from './persistence/repository.ts';
+import {captureSnapshot,restoreSnapshot} from './persistence/snapshot.ts';
+
+async function boot(){
+const app=document.querySelector<HTMLDivElement>('#app')!;
+app.textContent='Abriendo partida local…';
+const requested=new URL(location.href).searchParams.get('partida')??'1';
+let activeSlot=validSlot(requested)?requested:'1',startupError='',startupMessage='Nueva partida sin guardar.';
+let repository:SaveRepository|null=null;
+let restored:ReturnType<typeof restoreSnapshot>|null=null;
+try{
+ repository=new IndexedDbSaveRepository();
+ const saved=await repository.load(activeSlot);
+ if(saved){restored=restoreSnapshot(saved.snapshot);startupMessage='Partida '+activeSlot+' recuperada · Tiempo '+saved.tick+'.';}
+}catch(error){startupError='No se pudo abrir la partida '+activeSlot+': '+(error instanceof Error?error.message:String(error));}
+const world=restored?.world??createWorld();
+const chief=restored?.chief??createChief(world);
+const spatial=restored?.spatial??createSpatialWorld(world);
+if(!restored){
 // The initial camp has a communal open-air kitchen; no finished hut is granted.
 enableKitchen(spatial);
 enableWorkshop(spatial);
@@ -62,6 +78,7 @@ enableSocial(spatial);
 enableHomes(spatial);
 enableFamilies(spatial);
 enableLifecycle(spatial);
+}
 function activityLabel(v:Villager):string {
  const a=spatial.agents.get(v.id);
  if(!a)return 'Sin destino';
@@ -132,8 +149,7 @@ function activityLabel(v:Villager):string {
  if(!a.executing)return 'En camino: '+v.activity;
  return v.activity;
 }
-const app=document.querySelector<HTMLDivElement>('#app')!;
-app.innerHTML='<main id="view"></main><header><strong>PRIMAL TRIBE: Origins</strong><span id="stats"></span><span id="materials"></span><button id="reset-camera">Centrar</button><button id="pause">Pausar</button><select id="camera-mode" aria-label="Vista de cámara"></select><button id="toggle-management" aria-controls="management" aria-expanded="true">Gestión</button></header><aside id="management"><h2>Tribu fundadora</h2><p>Toca a un habitante o selecciónalo de la lista.</p><section id="chief-panel"><h2>Liderazgo de la tribu</h2><p id="chief-status"></p><button id="focus-chief" type="button">Seguir líder</button><form id="chief-rename"><label for="chief-name">Nombre del líder</label><input id="chief-name" maxlength="32" minlength="2" required><button type="submit">Guardar nombre</button></form><small id="chief-message" role="status"></small><div id="chief-history"></div></section><section id="territory-panel"><h2>Territorio · Madre Tierra</h2><p id="territory-status"></p><div id="sector-grid" aria-label="Mapa de sectores"></div><small>Verde: propio · Arena: contiguo · Gris: lejano</small><p id="offering-cost"></p><p id="offering-quote"></p><button id="focus-sector" type="button">Ver sector</button><button id="focus-altar" type="button">Ver altar</button><button id="claim-sector" type="button">Iniciar ofrenda</button><button id="cancel-offering" type="button" hidden>Cancelar y recuperar recursos</button><p id="ritual-status"></p><progress id="ritual-progress" max="100" value="0" aria-label="Recursos entregados al altar" hidden></progress><small id="offering-message" role="status"></small><div id="expansion-history"></div></section><section id="detail" aria-label="Habitante seleccionado" hidden><strong id="detail-name"></strong><p id="detail-status"></p><button id="follow" aria-pressed="false">Seguir con cámara</button><button id="clear-selection">Cerrar ficha</button><button id="appoint-chief" type="button" hidden>Nombrar líder</button><p id="worker-tools"></p><p id="social-status"></p><div id="social-bonds"></div><button id="view-family" type="button">Consultar familia</button><p id="archery-skill"></p><p id="mace-skill"></p><button id="request-tool" hidden></button></section><section id="build-panel"><h2>Construcción</h2><p>Cabaña · 12 madera y 6 piedra</p><button id="build-hut" aria-pressed="false">Colocar cabaña</button><button id="rotate-hut" disabled>Girar 90°</button><button id="confirm-hut" disabled>Confirmar</button><p id="build-message" role="status">Selecciona un plano para comenzar.</p><div id="buildings"></div></section><section id="kitchen-panel"><h2>Cocina comunal</h2><p id="kitchen-status"></p><small id="kitchen-stock"></small></section><section id="workshop-panel"><h2>Taller comunal</h2><p id="workshop-status"></p><div id="tool-orders"></div></section><section id="archery-panel"><h2>Campo de arquería</h2><p id="archery-status"></p><div id="archery-lanes"></div></section><section id="mace-panel"><h2>Campo de mazo</h2><p id="mace-status"></p><div id="mace-stations"></div></section><section id="fauna-panel"><h2>Fauna silvestre</h2><p id="fauna-status"></p><small id="fauna-stock"></small></section><section id="farm-panel"><h2>Agricultura</h2><p id="farm-status"></p><div id="farm-plots"></div></section><section id="pen-panel"><h2>Corral comunal</h2><p id="pen-status"></p><button id="focus-pen" type="button">Ver corral</button><div id="pen-slots"></div></section><section id="life-panel"><h2>Generaciones de la tribu</h2><p id="life-summary"></p><div id="life-history"></div></section><section id="genealogy-panel"><h2>Árbol genealógico</h2><label for="genealogy-person">Habitante o antepasado</label><select id="genealogy-person"></select><p id="genealogy-status"></p><button id="genealogy-focus" type="button" disabled>Localizar en el mundo 3D</button><div id="genealogy-tree"></div></section><div id="people"></div></aside>';
+app.innerHTML='<main id="view"></main><header><strong>PRIMAL TRIBE: Origins</strong><span id="stats"></span><span id="materials"></span><button id="reset-camera">Centrar</button><button id="pause">Pausar</button><select id="camera-mode" aria-label="Vista de cámara"></select><button id="toggle-management" aria-controls="management" aria-expanded="true">Gestión</button></header><aside id="management"><h2>Tribu fundadora</h2><p>Toca a un habitante o selecciónalo de la lista.</p><section id="save-panel"><h2>Partidas locales</h2><p id="active-save"></p><label for="save-slot">Elegir ranura</label><select id="save-slot"></select><div class="save-actions"><button id="save-game" type="button" disabled>Guardar partida</button><button id="load-game" type="button" disabled>Cargar o iniciar</button><button id="delete-save" type="button" disabled>Eliminar guardado</button></div><p id="save-status" role="status"></p><small>Guardado manual en este navegador. Borrar datos del sitio puede eliminar las partidas.</small></section><section id="chief-panel"><h2>Liderazgo de la tribu</h2><p id="chief-status"></p><button id="focus-chief" type="button">Seguir líder</button><form id="chief-rename"><label for="chief-name">Nombre del líder</label><input id="chief-name" maxlength="32" minlength="2" required><button type="submit">Guardar nombre</button></form><small id="chief-message" role="status"></small><div id="chief-history"></div></section><section id="territory-panel"><h2>Territorio · Madre Tierra</h2><p id="territory-status"></p><div id="sector-grid" aria-label="Mapa de sectores"></div><small>Verde: propio · Arena: contiguo · Gris: lejano</small><p id="offering-cost"></p><p id="offering-quote"></p><button id="focus-sector" type="button">Ver sector</button><button id="focus-altar" type="button">Ver altar</button><button id="claim-sector" type="button">Iniciar ofrenda</button><button id="cancel-offering" type="button" hidden>Cancelar y recuperar recursos</button><p id="ritual-status"></p><progress id="ritual-progress" max="100" value="0" aria-label="Recursos entregados al altar" hidden></progress><small id="offering-message" role="status"></small><div id="expansion-history"></div></section><section id="detail" aria-label="Habitante seleccionado" hidden><strong id="detail-name"></strong><p id="detail-status"></p><button id="follow" aria-pressed="false">Seguir con cámara</button><button id="clear-selection">Cerrar ficha</button><button id="appoint-chief" type="button" hidden>Nombrar líder</button><p id="worker-tools"></p><p id="social-status"></p><div id="social-bonds"></div><button id="view-family" type="button">Consultar familia</button><p id="archery-skill"></p><p id="mace-skill"></p><button id="request-tool" hidden></button></section><section id="build-panel"><h2>Construcción</h2><p>Cabaña · 12 madera y 6 piedra</p><button id="build-hut" aria-pressed="false">Colocar cabaña</button><button id="rotate-hut" disabled>Girar 90°</button><button id="confirm-hut" disabled>Confirmar</button><p id="build-message" role="status">Selecciona un plano para comenzar.</p><div id="buildings"></div></section><section id="kitchen-panel"><h2>Cocina comunal</h2><p id="kitchen-status"></p><small id="kitchen-stock"></small></section><section id="workshop-panel"><h2>Taller comunal</h2><p id="workshop-status"></p><div id="tool-orders"></div></section><section id="archery-panel"><h2>Campo de arquería</h2><p id="archery-status"></p><div id="archery-lanes"></div></section><section id="mace-panel"><h2>Campo de mazo</h2><p id="mace-status"></p><div id="mace-stations"></div></section><section id="fauna-panel"><h2>Fauna silvestre</h2><p id="fauna-status"></p><small id="fauna-stock"></small></section><section id="farm-panel"><h2>Agricultura</h2><p id="farm-status"></p><div id="farm-plots"></div></section><section id="pen-panel"><h2>Corral comunal</h2><p id="pen-status"></p><button id="focus-pen" type="button">Ver corral</button><div id="pen-slots"></div></section><section id="life-panel"><h2>Generaciones de la tribu</h2><p id="life-summary"></p><div id="life-history"></div></section><section id="genealogy-panel"><h2>Árbol genealógico</h2><label for="genealogy-person">Habitante o antepasado</label><select id="genealogy-person"></select><p id="genealogy-status"></p><button id="genealogy-focus" type="button" disabled>Localizar en el mundo 3D</button><div id="genealogy-tree"></div></section><div id="people"></div></aside>';
 const view=document.querySelector<HTMLElement>('#view')!;
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xaecbd2);scene.fog=new THREE.Fog(0xaecbd2,65,140);
 const camera=new THREE.PerspectiveCamera(52,1,.1,200);
@@ -529,6 +545,60 @@ let paused=false;const pause=document.querySelector<HTMLButtonElement>('#pause')
 function resize(){const w=view.clientWidth,h=view.clientHeight;if(w<=0||h<=0)return;renderer.setPixelRatio(renderQuality(w,devicePixelRatio).pixelRatio);renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}new ResizeObserver(resize).observe(view);resize();
 enableModelShadows(scene);if(ground instanceof THREE.Mesh)ground.castShadow=false;
 const stats=document.querySelector<HTMLElement>('#stats')!;
+const saveSlot=document.querySelector<HTMLSelectElement>('#save-slot')!;
+const saveButton=document.querySelector<HTMLButtonElement>('#save-game')!;
+const loadButton=document.querySelector<HTMLButtonElement>('#load-game')!;
+const deleteButton=document.querySelector<HTMLButtonElement>('#delete-save')!;
+const saveStatus=document.querySelector<HTMLElement>('#save-status')!;
+const activeSave=document.querySelector<HTMLElement>('#active-save')!;
+let summaries:SaveSummary[]=[],slotsKnown=false,saveBusy=false;
+function saveControls(){
+ const chosen=saveSlot.value,exists=summaries.some(s=>s.slot===chosen);
+ activeSave.textContent='Partida actual: '+activeSlot;
+ saveButton.disabled=saveBusy||!repository||!slotsKnown||!!startupError;
+ loadButton.disabled=saveBusy||!repository||!slotsKnown;
+ deleteButton.disabled=saveBusy||!repository||!slotsKnown||!exists;
+ loadButton.textContent=exists?'Cargar partida':'Iniciar partida nueva';
+}
+function updateSlotOptions(selected=activeSlot){
+ saveSlot.replaceChildren(...SAVE_SLOTS.map(slot=>{const record=summaries.find(s=>s.slot===slot),option=document.createElement('option');option.value=slot;option.textContent='Partida '+slot+(record?' · Tiempo '+record.tick+' · '+record.population+' habitantes':' · Vacía');return option;}));
+ saveSlot.value=selected;saveControls();
+}
+async function refreshSaveSlots(){
+ if(!repository)return;
+ const selected=saveSlot.value||activeSlot;
+ try{summaries=await repository.list();slotsKnown=true;}catch(error){slotsKnown=false;saveStatus.textContent='No se pudieron consultar los guardados: '+String(error);}
+ updateSlotOptions(selected);
+}
+saveStatus.textContent=startupError?startupError+'. Se ha abierto una partida temporal sin sobrescribir el guardado. Elige otra ranura o elimina explícitamente el guardado dañado.':startupMessage;
+updateSlotOptions();
+saveSlot.onchange=saveControls;
+saveButton.onclick=async()=>{
+ const slot=saveSlot.value;if(!repository||saveBusy||!slotsKnown||startupError||!validSlot(slot))return;
+ if(slot!==activeSlot&&summaries.some(s=>s.slot===slot)&&!confirm('¿Sobrescribir la partida '+slot+' con el mundo actual?'))return;
+ saveBusy=true;saveControls();
+ try{const snapshot=captureSnapshot(world,spatial,chief);const saved=await repository.save(slot,snapshot);
+  activeSlot=slot;summaries=summaries.filter(s=>s.slot!==slot).concat(saved);
+  const url=new URL(location.href);url.searchParams.set('partida',slot);history.replaceState(null,'',url);
+  saveStatus.textContent='Partida '+slot+' guardada correctamente · Tiempo '+saved.tick+'.';
+ }catch(error){saveStatus.textContent='No se pudo completar el guardado: '+String(error);}
+ finally{saveBusy=false;updateSlotOptions(slot);}
+};
+loadButton.onclick=()=>{
+ const slot=saveSlot.value;if(saveBusy||!slotsKnown||!validSlot(slot))return;
+ if(!confirm('¿Abrir la partida '+slot+'? Los cambios no guardados del mundo actual se perderán.'))return;
+ const url=new URL(location.href);url.searchParams.set('partida',slot);
+ if(url.href===location.href)location.reload();else location.assign(url);
+};
+deleteButton.onclick=async()=>{
+ const slot=saveSlot.value;if(!repository||saveBusy||!slotsKnown||!validSlot(slot)||!summaries.some(s=>s.slot===slot))return;
+ if(!confirm('¿Eliminar definitivamente el guardado local '+slot+'?'))return;
+ saveBusy=true;saveControls();
+ try{await repository.delete(slot);summaries=summaries.filter(s=>s.slot!==slot);if(slot===activeSlot)startupError='';saveStatus.textContent='Guardado '+slot+' eliminado. El mundo actual permanece abierto.';}
+ catch(error){saveStatus.textContent='No se pudo eliminar: '+String(error);}
+ finally{saveBusy=false;updateSlotOptions(slot);}
+};
+void refreshSaveSlots();
 const genealogyPanel=document.querySelector<HTMLElement>('#genealogy-panel')!;
 const genealogySelect=document.querySelector<HTMLSelectElement>('#genealogy-person')!;
 const genealogyStatus=document.querySelector<HTMLElement>('#genealogy-status')!;
@@ -625,3 +695,5 @@ renderer.setAnimationLoop(now=>{const delta=Math.min((now-last)/1000,.25);last=n
  else if(sleeping){const bed=bedPose(sleeping);g.position.set(bed.x,terrainHeight(sleeping.center.x,sleeping.center.z)+.46,bed.z);g.rotation.y=bed.yaw;m.body.position.y=.04;}
  else if(spatial.buildings.some(b=>b.stage>=2&&insideHut(b,p)))g.position.y+=.24;
 });if(faunaModel&&spatial.fauna)updateFaunaModel(faunaModel,spatial.fauna,acc,elapsed,spatial.pen);if(kitchenModel&&spatial.kitchen)updateKitchenModel(kitchenModel,spatial.kitchen,world.food,world.villagers.some(v=>{const a=spatial.agents.get(v.id)!;return kitchenAction(spatial.kitchen,v,a,a.position.x!==a.previous.x||a.position.z!==a.previous.z)==='cooking';}),elapsed);fire.scale.y=1+Math.sin(elapsed*10)*.1;}if(following){const m=avatars.find(a=>a.root.userData.villagerId===selectedId);if(m){const shift=m.root.position.clone().add(new THREE.Vector3(0,.8,0)).sub(controls.target);shift.multiplyScalar(Math.min(1,delta*5));controls.target.add(shift);camera.position.add(shift);}}controls.update();const half=WORLD_SIZE/2;const dx=Math.max(-half,Math.min(half,controls.target.x))-controls.target.x;const dz=Math.max(-half,Math.min(half,controls.target.z))-controls.target.z;if(dx||dz){controls.target.x+=dx;controls.target.z+=dz;camera.position.x+=dx;camera.position.z+=dz;}const sx=Math.round(controls.target.x/2)*2,sz=Math.round(controls.target.z/2)*2;if(sun.target.position.x!==sx||sun.target.position.z!==sz){sun.target.position.set(sx,0,sz);sun.position.set(sx-24,38,sz+16);}renderer.render(scene,camera);});
+}
+void boot().catch(error=>{const app=document.querySelector<HTMLElement>('#app');if(app)app.textContent='No se pudo iniciar PRIMAL TRIBE: '+String(error);console.error(error);});
