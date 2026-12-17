@@ -1,37 +1,25 @@
 # PRIMAL TRIBE: Origins
 
-A 3D prehistoric settlement simulator by Gian Sandoval. Build a living tribe with autonomous villagers, individual orders, visible construction, families and generations.
+Simulador 3D de asentamientos prehistóricos creado por Gian Sandoval. Candidato **1.0.0-rc.1**: supervivencia, habitantes autónomos, construcción, familias, defensa, comercio, cinco etapas tecnológicas, aprendizaje y exploración.
 
-## Development
+## Jugar y desarrollar
 
-Node.js 22 recommended. From the repository root: `npm install`, `npm run dev`. Run `npm run check`, `npm test` and `npm run build` before merging.
+El juego funciona localmente sin cuenta. Las partidas se guardan en IndexedDB y se pueden exportar/importar; la cuenta Firebase permite copias manuales por UID, no sincronización automática. La versión candidata aún no acredita aceptación visual o publicación en Firebase.
 
-## Architecture
+Requiere Node.js >=24.12.0. Desde la raíz del repositorio: `npm install` (o `npm ci` si existe lockfile), `npm run dev`, `npm run check`, `npm run test:coverage`, `npm run build`. El dueño puede usar GitHub Actions y Cloud Shell sin instalar npm en su Mac corporativa.
 
-TypeScript simulation independent of Three.js rendering; fixed-step updates; persistent work assignments separated from interruptible personal needs. Persistence is planned local-first (IndexedDB); optional cloud saves must use Firebase Auth UID-scoped data. Firebase and multiplayer are not yet configured.
+## Arquitectura y alcance
 
-## Roadmap
+Simulación determinista TypeScript separada de Three.js, actualización por ticks, navegación física e inventarios. Construcciones y personajes procedurales. Las profesiones y las instalaciones de supervivencia tienen comportamiento y persistencia. No se incluye multijugador, campaña completa ni todos los objetivos del GDD.
 
-1. Foundation: scene, camera, deterministic simulation and CI.
-2. Villagers: navigation, task assignment, animated work and needs.
-3. Buildings: material delivery, construction stages, interiors and upgrades.
-4. Wildlife, hunting, cooking, training and farming.
-5. Relationships, births, aging, genealogy, chief succession.
-6. Local saves, mobile optimization, accessibility and deployment. Optional Firebase sync later.
+## Integración y publicación
 
-All visual assets in the foundation are procedural placeholders.
+Game CI automático para PR a main; protección exige verify. Pruebas de Firebase en emuladores obligatorias. No hay despliegue automático. El workflow manual **Prepare Firebase release candidate** empaqueta el build raíz, reglas, índices y sumas SHA-256 para Cloud Shell. La configuración web Firebase debe estar en las variables/secrets VITE_FIREBASE_* del repositorio. El workflow no necesita claves administrativas ni acceso de escritura a Firebase.
 
-## Project documentation
+- [Guía de publicación y checklist](docs/RELEASE.md)
+- [Diseño del juego](docs/GAME_DESIGN.md)
+- [Roadmap y evidencia](docs/ROADMAP.md)
+- [Persistencia y seguridad](docs/PERSISTENCE.md)
+- [Reglas de desarrollo](AGENTS.md)
 
-- [Game design](docs/GAME_DESIGN.md)
-- [Roadmap](docs/ROADMAP.md)
-- [Local-first persistence](docs/PERSISTENCE.md)
-- [Development and PR rules](AGENTS.md)
-
-GitHub Actions is manual only; do not run it without owner approval. Verify changes outside Actions when possible and record limitations. Firebase is deferred.
-
-## Alpha preview (0.1.0)
-
-Target URL: https://giansandoval5.github.io/primal-tribe-origins/ (available only after a successful Pages deployment).
-
-Repository Settings → Pages → Build and deployment → Source: GitHub Actions. From Actions → Publish Alpha to GitHub Pages → Run workflow, select main. The manual workflow installs dependencies, runs the complete test suite and type-check/build with the repository base path, then publishes dist only on success. No automatic deploy on push or PR. Do not select a generated default deployment workflow. No npm installation on the owner's Mac is needed. Current alpha has no save/load; reloading restarts the game. Known limitations and upcoming work are in the roadmap.
+La antigua publicación manual de GitHub Pages se conserva como alternativa de preview, no como despliegue automático. Firebase Hosting se publica únicamente con autorización expresa y destino verificado.
