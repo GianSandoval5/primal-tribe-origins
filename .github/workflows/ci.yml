@@ -43,7 +43,7 @@ jobs:
           java-version: '25'
       - name: Validate Firestore isolation with local emulators
         if: github.event_name == 'pull_request' || inputs.validate_firebase
-        run: npx --yes firebase-tools emulators:exec --only auth,firestore --project demo-primal-tribe "node tests/emulator/cloud-rules.mjs"
+        run: npx --yes firebase-tools emulators:exec --only auth,firestore --project demo-primal-tribe "node tests/emulator/cloud-rules.mjs && node --experimental-strip-types tests/emulator/cloud-flow.mjs"
       - uses: actions/upload-artifact@v4
         with:
           name: web-build
