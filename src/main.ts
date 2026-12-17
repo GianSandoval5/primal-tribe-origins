@@ -23,6 +23,7 @@ import {readyForDefense} from './simulation/training-readiness.ts';
 import {gatheringJob,gatheringBatch} from './simulation/gathering.ts';
 import {weapons,weaponRecipes,weaponAvailable,selectProduction,assignWeapon,equippedWeapon,type Weapon} from './simulation/arsenal.ts';
 import {createWeaponModel} from './render/weapon.ts';
+import {socialDialogue} from './render/dialogue.ts';
 import {resourceNotice} from './simulation/notices.ts';
 import {createNotice,updateNotice} from './render/notices.ts';
 import {isServiceBuilding,canPlaceService,kitchenSeats,kitchenCapacity,practiceLane,practiceStation} from './simulation/services.ts';
@@ -689,7 +690,7 @@ function syncPopulation(){
  for(const v of world.villagers){
   const old=existing.get(v.id);existing.delete(v.id);
   const stage=lifeStage(v.ageYears);if(old&&old.stage!==stage)removeAvatar(old);
-  const model=old&&old.stage===stage?old:createAvatar(v);model.ring.visible=v.id===selectedId;updateNotice(model.notice,resourceNotice(v,world,spatial));
+  const model=old&&old.stage===stage?old:createAvatar(v);model.ring.visible=v.id===selectedId;updateNotice(model.notice,resourceNotice(v,world,spatial)??socialDialogue(v,world,spatial));
   if(v.ageYears>=3)model.body.scale.setScalar(v.appearance.height/1.75);
   nextAvatars.push(model);
   const row=rows.get(v.id)??createPersonRow(v);rows.delete(v.id);row.select.value=v.job;nextRows.push(row);
