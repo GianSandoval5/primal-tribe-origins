@@ -6,7 +6,7 @@ import {preparePlayableCamp} from '../src/simulation/settlement.ts';
 import {createChief} from '../src/simulation/chief.ts';
 import {createTerritory} from '../src/simulation/territory.ts';
 import {buildingStages} from '../src/simulation/construction.ts';
-import {enableTableService,totalPlates} from '../src/simulation/table-service.ts';
+import {enableTableService} from '../src/simulation/table-service.ts';
 import {deposit,quantity} from '../src/simulation/inventory.ts';
 import {captureSnapshot,restoreSnapshot} from '../src/persistence/snapshot.ts';
 import {exportBackup} from '../src/persistence/backup.ts';
@@ -72,6 +72,7 @@ test('only a finished staffed kitchen admits diners and partial batches serve wi
  assert.ok(b);
  stepSpatial(w,s,undefined,true);
  assert.equal(activeKitchen(s),null);
+ deposit(s.depot.inventory,'fruta',5);
  b.stage=buildingStages(b.kind).length;
  stepSpatial(w,s,undefined,true);
  const k=activeKitchen(s)!;assert.ok(k);assert.equal(k.buildingId,b.id);
@@ -80,7 +81,6 @@ test('only a finished staffed kitchen admits diners and partial batches serve wi
  assert.equal(k.reservations.size,0);
  assert.equal(w.food,5);
  cook.job='cocinero';
- deposit(s.depot.inventory,'fruta',5);
  assert.equal(hasStaffedKitchen(w,s),true);
  stepSpatial(w,s,undefined,true);
  assert.equal(k.reservations.size,4);
