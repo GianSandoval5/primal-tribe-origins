@@ -448,12 +448,7 @@ function createAvatar(v:Villager){
  const stage=lifeStage(v.ageYears);
  const visual=stage==='anciano'?{...v,appearance:{...v.appearance,hair:0xb7b2a3}}:v;
  const model=createVillagerModel(visual);scene.add(model.root);
- if(v.ageYears<3){
-  model.body.clear();model.body.scale.setScalar(1);
-  const wrap=mesh(new THREE.CapsuleGeometry(.115,.20,4,8),v.appearance.clothing,0,.12,-.065,model.body);wrap.rotation.x=Math.PI/2;
-  mesh(new THREE.IcosahedronGeometry(.10,1),v.appearance.skin,0,.135,.155,model.body);
-  const band=mesh(new THREE.BoxGeometry(.19,.04,.18),0xb69a71,0,.20,-.065,model.body);band.rotation.y=.12;
- }
+
  const p=spatial.agents.get(v.id)!.position;
  model.root.position.set(p.x,terrainHeight(p.x,p.z),p.z);
  const cargo=new THREE.Group();model.body.add(cargo);const woodCargo=mesh(new THREE.BoxGeometry(.42,.22,.42),0x906139,0,1,-.33,cargo);const stoneCargo=mesh(new THREE.DodecahedronGeometry(.22),0x96928a,0,1,-.33,cargo);const metalCargo=mesh(new THREE.DodecahedronGeometry(.19),0x649a82,.22,1.15,-.38,cargo);const meatCargo=mesh(new THREE.DodecahedronGeometry(.18),0xa47955,.23,1.1,-.38,cargo);
