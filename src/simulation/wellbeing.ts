@@ -1,3 +1,4 @@
+import {institutionSlots,selectInstitutionSlot} from './institution-slots.ts';
 import {completed,type Building,type BuildingKind} from './construction.ts';
 import {quantity,transfer,withdraw,type Inventory} from './inventory.ts';
 import {findPath,type Grid,type Point} from '../world/navigation.ts';
@@ -32,14 +33,12 @@ export function drink(w:Wellbeing,b:Building,v:Villager,position:Point):boolean{
  w.stock.set(b.id,stock-1);v.thirst=Math.max(0,v.thirst!-50);return true;
 }
 export function clinicGoal(buildings:readonly Building[],grid:Grid,from:Point,reserved:readonly Point[]):Building|null{
- let best:Building|null=null,length=Infinity;
- for(const b of buildings){if(b.kind!=='clínica'||!completed(b)||reserved.some(p=>same(p,b.center)))continue;const route=findPath(grid,from,b.center);if(route&&route.length<length){best=b;length=route.length;}}
- return best;
+ return selectInstitutionSlot(buildings,'clínica',grid,from,reserved)?.building??null;
 }
 export function needsCare(v:Villager):boolean{return v.ageYears>=3&&(v.health??100)<70;}
 export function pickCareSupply(healer:Villager,depot:Inventory):boolean{return healer.ageYears>=18&&healer.job==='curandero'&&quantity(healer.inventory,'fruta')===0&&quantity(depot,'fruta')>8&&transfer(depot,healer.inventory,'fruta',1);}
 export function treatPatient(b:Building,healer:Villager,patient:Villager,healerPosition:Point,patientPosition:Point):boolean{
- if(b.kind!=='clínica'||!completed(b)||healer.id===patient.id||healer.job!=='curandero'||healer.ageYears<18||healer.activity!=='trabajar'||!needsCare(patient)||!same(healerPosition,b.access)||!same(patientPosition,b.center)||!withdraw(healer.inventory,'fruta',1))return false;
+ if(b.kind!=='clínica'||!completed(b)||healer.id===patient.id||healer.job!=='curandero'||healer.ageYears<18||healer.activity!=='trabajar'||!needsCare(patient)||!same(healerPosition,b.access)||!institutionSlots(b).some(p=>same(p,patientPosition))||!withdraw(healer.inventory,'fruta',1))return false;
  patient.health=Math.min(100,(patient.health??100)+15);return true;
 }
 export function validWellbeing(w:Wellbeing,buildings:readonly Building[]):boolean{

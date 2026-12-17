@@ -33,7 +33,8 @@ import {createCopperWorks,planMetals,executeMetals,TIN_STOCK,IRON_STOCK,type Cop
 import type {TradeJourney} from './trade.ts';
 import {canPlaceWatchtower} from './watchtower.ts';
 import {isFortification,canPlaceFortification,canShelter,refugeGoal} from './fortifications.ts';
-import {createWellbeing,refreshWells,tickWellbeing,waterGoal,drink,clinicGoal,needsCare,pickCareSupply,treatPatient,isWellbeingBuilding,canPlaceWellbeing,type Wellbeing} from './wellbeing.ts';
+import {institutionSlots,selectInstitutionSlot} from './institution-slots.ts';
+import {createWellbeing,refreshWells,tickWellbeing,waterGoal,drink,needsCare,pickCareSupply,treatPatient,isWellbeingBuilding,canPlaceWellbeing,type Wellbeing} from './wellbeing.ts';
 import {quantity} from './inventory.ts';
 import {privateResidenceGrid,foundChiefResidence,chiefLeisureGoal,chiefRest,type ChiefLeisure} from './chief-residence.ts';
 import {arsenalTurn,reconcileArsenal,equippedWeapon,canHuntWith,canFishWith,huntingGoal,captureWithWeapon,type Arsenal,type WeaponAction} from './arsenal.ts';
@@ -345,13 +346,13 @@ function arriveAgent(world:World,spatial:SpatialWorld,v:Villager,chief?:ChiefSta
   if((v.thirst??0)>=60){const well=waterGoal(wellness,spatial.buildings,spatial.grid,a.position);if(well){v.activity='descansar';return travelTo(well.access,'water',()=>{const ok=drink(wellness,well,v,a.position);if(ok)a.wellbeingAction='drinking';return ok;});}}
   if(needsCare(v)&&v.activity!=='dormir'){
    const reserved=[...spatial.agents.entries()].filter(([id])=>id!==v.id).flatMap(([,other])=>other.wellbeingAction==='clinic'||other.wellbeingAction==='patient'?[other.position,other.destination]:[other.position]);
-   const clinic=clinicGoal(spatial.buildings,spatial.grid,a.position,reserved);
-   if(clinic){v.activity='descansar';return travelTo(clinic.center,'clinic',()=>{a.wellbeingAction='patient';return true;});}
+   const clinic=selectInstitutionSlot(spatial.buildings,'clínica',spatial.grid,a.position,reserved);
+   if(clinic){v.activity='descansar';return travelTo(clinic.point,'clinic',()=>{a.wellbeingAction='patient';return true;});}
   }
   if(v.job==='curandero'&&v.activity==='trabajar'){
    const patient=world.villagers.find(p=>p.id!==v.id&&needsCare(p)&&spatial.agents.get(p.id)?.wellbeingAction==='patient');
    const patientAgent=patient&&spatial.agents.get(patient.id);
-   const clinic=patientAgent&&spatial.buildings.find(b=>b.kind==='clínica'&&same(b.center,patientAgent.position));
+   const clinic=patientAgent&&spatial.buildings.find(b=>b.kind==='clínica'&&institutionSlots(b).some(p=>same(p,patientAgent.position)));
    if(patient&&patientAgent&&clinic){
     if(quantity(v.inventory,'fruta')===0)return travelTo(spatial.depot.position,'supply',()=>pickCareSupply(v,spatial.depot.inventory));
     return travelTo(clinic.access,'healing',()=>treatPatient(clinic,v,patient,a.position,patientAgent.position));
@@ -369,10 +370,10 @@ function arriveAgent(world:World,spatial:SpatialWorld,v:Villager,chief?:ChiefSta
   };
   const reserved=[...spatial.agents.entries()].filter(([id])=>id!==v.id).flatMap(([,other])=>other.educationAction?[other.position,other.destination]:[other.position]);
   if(canStudy(v,life)&&world.villagers.some(t=>t.ageYears>=18&&t.job==='maestro')){
-   const school=schoolGoal(spatial.buildings,spatial.grid,a.position,reserved);if(school){v.activity='descansar';return travelSchool(school.center,'to-school','studying');}
+   const school=selectInstitutionSlot(spatial.buildings,'escuela',spatial.grid,a.position,reserved);if(school){v.activity='descansar';return travelSchool(school.point,'to-school','studying');}
   }
   if(v.job==='maestro'&&v.activity==='trabajar'){
-   const school=canTeach(v)?schoolGoal(spatial.buildings,spatial.grid,a.position,reserved,true,b=>world.villagers.some(p=>{const student=spatial.agents.get(p.id);return canStudy(p,life)&&student?.educationAction==='studying'&&same(student.position,b.center);})):null;
+   const school=canTeach(v)?schoolGoal(spatial.buildings,spatial.grid,a.position,reserved,true,b=>world.villagers.some(p=>{const student=spatial.agents.get(p.id);return canStudy(p,life)&&student?.educationAction==='studying'&&institutionSlots(b).some(p=>same(student.position,p));})):null;
    if(school)return travelSchool(school.access,'to-teach','teaching');
    a.blocked=true;a.route=null;return false;
   }
