@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createWorld} from '../src/simulation/world.ts';
+import {createWorld,createFoundingWorld} from '../src/simulation/world.ts';
 import {createSpatialWorld,enableSocial,stepSpatial} from '../src/simulation/spatial.ts';
 import {createSocial,activeMeetings,planMeeting,recordConversation,cancelMeetings,bondFor} from '../src/simulation/social.ts';
 import {captureSnapshot} from '../src/persistence/snapshot.ts';
@@ -9,11 +9,16 @@ import {exportBackup} from '../src/persistence/backup.ts';
 import {importBackup} from '../src/persistence/import.ts';
 import {socialDialogue} from '../src/render/dialogue.ts';
 const grid={min:-47,max:47,walkable:(p:{x:number;z:number})=>Math.abs(p.x)<=47&&Math.abs(p.z)<=47};
-const setup=()=>{const w=createWorld(),s=createSocial(),positions=new Map(w.villagers.map((v,i)=>[v.id,{x:6+i%4,z:6+Math.floor(i/4)}]));return {w,s,positions};};
+const setup=()=>{const w=createFoundingWorld(),s=createSocial(),positions=new Map(w.villagers.map((v,i)=>[v.id,{x:6+i%4,z:6+Math.floor(i/4)}]));return {w,s,positions};};
 test('planner allows three simultaneous conversations with unique participants and cells',()=>{
  const {w,s,positions}=setup();planMeeting(s,w,grid,positions,[],false,null);
  const meetings=activeMeetings(s);assert.equal(meetings.length,3);assert.equal(new Set(meetings.flatMap(m=>m.ids)).size,6);assert.equal(new Set(meetings.flatMap(m=>m.points.map(p=>p.x+','+p.z))).size,6);
  const canceled=meetings[1]!;cancelMeetings(s,m=>m.ids.includes(canceled.ids[0]),w.tick);assert.equal(activeMeetings(s).length,2);assert.ok(activeMeetings(s).includes(meetings[0]!));
+});
+test('eight-founder legacy world limits social activity to two pairs',()=>{
+ const w=createWorld(),s=createSocial(),positions=new Map(w.villagers.map((v,i)=>[v.id,{x:6+i%4,z:6+Math.floor(i/4)}]));
+ planMeeting(s,w,grid,positions,[],false,null);
+ assert.equal(activeMeetings(s).length,2);
 });
 test('parallel encounters progress independently and completion preserves other meetings',()=>{
  const {w,s,positions}=setup();planMeeting(s,w,grid,positions,[],false,null);const [a,b]=activeMeetings(s);
