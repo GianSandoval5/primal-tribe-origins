@@ -3,11 +3,12 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import type {Villager} from '../simulation/world.ts';
 import {lifeStage} from '../simulation/identity.ts';
 import {expressionFor,facialPose,type Expression} from './expression.ts';
+import {jointPose,motionAction,type MotionAction} from './motion.ts';
 import {villagerPose} from './pose.ts';
 import {diningPose,cookingPose,type KitchenAction} from './kitchen-view.ts';
 
 export interface FaceRig {head:THREE.Group;eyes:THREE.Group[];brows:THREE.Group[];mouth:THREE.Group;opening:THREE.Mesh;corners:THREE.Mesh[];lip:THREE.Mesh}
-export interface VillagerModel {face:FaceRig;root:THREE.Group;body:THREE.Group;head:THREE.Group;eyes:THREE.Group[];leftArm:THREE.Group;rightArm:THREE.Group;leftLeg:THREE.Group;rightLeg:THREE.Group;leftKnee:THREE.Group;rightKnee:THREE.Group;bowl:THREE.Mesh;ladle:THREE.Mesh;ring:THREE.Mesh}
+export interface VillagerModel {face:FaceRig;root:THREE.Group;body:THREE.Group;head:THREE.Group;eyes:THREE.Group[];leftArm:THREE.Group;rightArm:THREE.Group;leftElbow:THREE.Group;rightElbow:THREE.Group;leftHand:THREE.Group;rightHand:THREE.Group;leftLeg:THREE.Group;rightLeg:THREE.Group;leftKnee:THREE.Group;rightKnee:THREE.Group;leftAnkle:THREE.Group;rightAnkle:THREE.Group;bowl:THREE.Mesh;ladle:THREE.Mesh;ring:THREE.Mesh}
 const color=(value:number,light:number)=>new THREE.Color(value).multiplyScalar(light);
 const material=(value:THREE.Color|number,roughness=.88)=>new THREE.MeshStandardMaterial({color:value,roughness});
 function hash(id:string){let n=2166136261;for(let i=0;i<id.length;i++)n=Math.imul(n^id.charCodeAt(i),16777619);return n>>>0;}
@@ -91,29 +92,34 @@ export function createVillagerModel(v:Villager):VillagerModel {
   const pivot=new THREE.Group();pivot.position.set(x,1.23,0);body.add(pivot);
   const side=x<0?-1:1;
   ellipsoid(pivot,skin,0,-.105,0,.073,.145,.073);
-  ellipsoid(pivot,skin,side*.004,-.245,0,.052,.078,.053);
-  ellipsoid(pivot,skin,side*.006,-.385,.009,.054,.145,.051);
-  mesh(pivot,new THREE.CylinderGeometry(.057,.052,.065,10),leather,side*.006,-.465,.01);
-  ellipsoid(pivot,skin,side*.008,-.535,.012,.048,.073,.036);
-  ellipsoid(pivot,skin,-side*.032,-.517,.033,.019,.035,.020);
-  pivot.rotation.z=side*.075;compact(pivot);return pivot;
+  const elbow=new THREE.Group();elbow.name='elbow';elbow.position.y=-.245;pivot.add(elbow);
+  ellipsoid(elbow,skin,side*.004,0,0,.052,.078,.053);
+  ellipsoid(elbow,skin,side*.006,-.14,.009,.054,.145,.051);
+  mesh(elbow,new THREE.CylinderGeometry(.057,.052,.065,10),leather,side*.006,-.22,.01);
+  const hand=new THREE.Group();hand.name='wrist';hand.position.set(0,-.27,0);elbow.add(hand);
+  ellipsoid(hand,skin,side*.008,-.02,.012,.048,.073,.036);
+  ellipsoid(hand,skin,-side*.032,-.002,.033,.019,.035,.020);
+  // Group the fingers into a curved grasp, while keeping the hand an independent joint.
+  for(let i=0;i<4;i++)ellipsoid(hand,skin,side*(.012+i*.011),-.048,.030,.009,.026,.013);
+  pivot.rotation.z=side*.075;compact(pivot);compact(elbow);compact(hand);return {pivot,elbow,hand};
  }
- const leftArm=arm(-shoulder-.025),rightArm=arm(shoulder+.025);
+ const la=arm(-shoulder-.025),ra=arm(shoulder+.025),leftArm=la.pivot,rightArm=ra.pivot;
  function leg(x:number){
   const hip=new THREE.Group();hip.position.set(x,.65,0);body.add(hip);
   ellipsoid(hip,skin,0,-.13,0,.087,.18,.084);
   const knee=new THREE.Group();knee.position.y=-.30;hip.add(knee);
   ellipsoid(knee,skin,0,0,.008,.063,.064,.064);
   ellipsoid(knee,skin,0,-.139,-.007,.065,.146,.067);
-  ellipsoid(knee,skin,0,-.266,.012,.052,.068,.056);
-  ellipsoid(knee,leather,0,-.29,.055,.075,.038,.117);
-  mesh(knee,new THREE.BoxGeometry(.129,.029,.17),leather,0,-.313,.055);
-  mesh(knee,new THREE.BoxGeometry(.137,.027,.041),trim,0,-.256,.062);
-  compact(hip);compact(knee);return {hip,knee};
+  const ankle=new THREE.Group();ankle.name='ankle';ankle.position.y=-.266;knee.add(ankle);
+  ellipsoid(ankle,skin,0,0,.012,.052,.068,.056);
+  ellipsoid(ankle,leather,0,-.024,.055,.075,.038,.117);
+  mesh(ankle,new THREE.BoxGeometry(.129,.029,.17),leather,0,-.047,.055);
+  mesh(ankle,new THREE.BoxGeometry(.137,.027,.041),trim,0,.010,.062);
+  compact(hip);compact(knee);compact(ankle);return {hip,knee,ankle};
  }
  const l=leg(-.103),r=leg(.103);
- const bowl=mesh(leftArm,new THREE.CylinderGeometry(.13,.095,.085,8),leather,0,-.55,.08);
- const ladle=mesh(rightArm,new THREE.CapsuleGeometry(.028,.26,3,6),leather,0,-.68,.05);
+ const bowl=mesh(la.hand,new THREE.CylinderGeometry(.13,.095,.085,8),leather,0,-.035,.08);
+ const ladle=mesh(ra.hand,new THREE.CapsuleGeometry(.028,.26,3,6),leather,0,-.165,.05);
  bowl.visible=false;ladle.visible=false;body.scale.setScalar(v.appearance.height/1.75);
  if(profile.stage==='bebé'){
   for(const child of body.children)child.visible=false;
@@ -124,7 +130,7 @@ export function createVillagerModel(v:Villager):VillagerModel {
   compact(infant);
  }
  const ring=new THREE.Mesh(new THREE.RingGeometry(.42,.49,32),new THREE.MeshBasicMaterial({color:0xfad66c,side:THREE.DoubleSide,depthWrite:false}));ring.rotation.x=-Math.PI/2;ring.position.y=.045;ring.visible=false;root.add(ring);
- return {root,body,head,eyes,face,leftArm,rightArm,leftLeg:l.hip,rightLeg:r.hip,leftKnee:l.knee,rightKnee:r.knee,bowl,ladle,ring};
+ return {root,body,head,eyes,face,leftArm,rightArm,leftElbow:la.elbow,rightElbow:ra.elbow,leftHand:la.hand,rightHand:ra.hand,leftLeg:l.hip,rightLeg:r.hip,leftKnee:l.knee,rightKnee:r.knee,leftAnkle:l.ankle,rightAnkle:r.ankle,bowl,ladle,ring};
 }
 export function createPortraitFace(v:Villager):FaceRig{
  const parent=new THREE.Group(),skin=material(v.appearance.skin,.78),hair=material(v.ageYears>=60?0xb7b2a3:v.appearance.hair);
@@ -137,8 +143,17 @@ export function animateFace(face:FaceRig,v:Villager,state:Expression,time:number
  face.opening.scale.y=.018*Math.max(.08,p.mouth);face.lip.position.y=.004+p.mouth*.012;
  face.corners.forEach((c,i)=>{c.position.y=p.smile;c.rotation.z=(i===0?-1:1)*p.smile*18;});
 }
+export function applyJointMotion(model:VillagerModel,action:MotionAction,time:number){
+ const pose=jointPose(action,time);
+ // Forward elbow flexion is negative X, matching the existing shoulder convention.
+ model.leftElbow.rotation.x=-pose.leftElbow;model.rightElbow.rotation.x=-pose.rightElbow;
+ model.leftHand.rotation.x=pose.leftWrist;model.rightHand.rotation.x=pose.rightWrist;
+ model.leftAnkle.rotation.x=pose.leftAnkle;model.rightAnkle.rotation.x=pose.rightAnkle;
+ model.leftArm.rotation.z=pose.leftSpread;model.rightArm.rotation.z=pose.rightSpread;
+}
 export function animateVillager(model:VillagerModel,v:Villager,moving:boolean,time:number,kitchen:KitchenAction='none',expression?:Expression){
  const p=villagerPose(v.activity,moving,time);
+ applyJointMotion(model,motionAction(v.activity,moving,kitchen),time);
  model.leftArm.rotation.x=p.leftArm;model.rightArm.rotation.x=p.rightArm;
  model.leftLeg.rotation.x=p.leftLeg;model.rightLeg.rotation.x=p.rightLeg;
  model.body.rotation.x=p.tilt;model.body.rotation.z=moving?Math.sin(time*8)*.025:0;

@@ -4,7 +4,7 @@ import {jobs,type Job,type Villager} from './simulation/world.ts';
 import './style.css';
 import {expressionFor} from './render/expression.ts';
 import {VillagerPortrait} from './render/portrait.ts';
-import {createVillagerModel,animateVillager} from './render/villager.ts';
+import {createVillagerModel,animateVillager,applyJointMotion} from './render/villager.ts';
 import {isSelectionTap} from './render/pose.ts';
 import {assignJob} from './simulation/orders.ts';
 import {lifeStage} from './simulation/identity.ts';
@@ -458,22 +458,22 @@ function createAvatar(v:Villager){
  const waterCargo=mesh(new THREE.CylinderGeometry(.13,.16,.24,8),0x668b9b,0,1.32,-.38,cargo);
  cargo.visible=false;
  const toolModels=(Object.keys(recipes) as Tool[]).map(tool=>{const model3d=createToolModel(tool);model3d.position.set(.30,.95,-.29);model3d.rotation.z=.25;model3d.visible=false;model.body.add(model3d);return {tool,model3d};});
- const weaponModels=weapons.map(weapon=>{const back=createWeaponModel(weapon),hand=createWeaponModel(weapon);back.position.set(-.22,1.02,-.34);back.rotation.z=-.42;hand.position.set(0,-.52,.11);hand.rotation.z=.28;model.body.add(back);model.rightArm.add(hand);back.visible=hand.visible=false;return {weapon,back,hand};});
- const pipe=new THREE.Group();mesh(new THREE.CylinderGeometry(.025,.035,.11,7),0x885c3d,0,0,0,pipe);const stem=mesh(new THREE.CylinderGeometry(.012,.012,.20,5),0x795238,0,.03,.09,pipe);stem.rotation.x=Math.PI/2;pipe.position.set(0,-.54,.08);model.rightArm.add(pipe);pipe.visible=false;
- const craftHammer=createToolModel('martillo');craftHammer.position.set(0,-.55,.10);craftHammer.visible=false;model.rightArm.add(craftHammer);
- const bow=createPracticeBow();bow.position.set(0,-.55,.08);bow.visible=false;model.leftArm.add(bow);
- const mace=createPracticeMace();mace.position.set(0,-.55,.08);mace.visible=false;model.rightArm.add(mace);
+ const weaponModels=weapons.map(weapon=>{const back=createWeaponModel(weapon),hand=createWeaponModel(weapon);back.position.set(-.22,1.02,-.34);back.rotation.z=-.42;hand.position.set(0,-.005,.11);hand.rotation.z=.28;model.body.add(back);model.rightHand.add(hand);back.visible=hand.visible=false;return {weapon,back,hand};});
+ const pipe=new THREE.Group();mesh(new THREE.CylinderGeometry(.025,.035,.11,7),0x885c3d,0,0,0,pipe);const stem=mesh(new THREE.CylinderGeometry(.012,.012,.20,5),0x795238,0,.03,.09,pipe);stem.rotation.x=Math.PI/2;pipe.position.set(0,-.025,.08);model.rightHand.add(pipe);pipe.visible=false;
+ const craftHammer=createToolModel('martillo');craftHammer.position.set(0,-.035,.10);craftHammer.visible=false;model.rightHand.add(craftHammer);
+ const bow=createPracticeBow();bow.position.set(0,-.035,.08);bow.visible=false;model.leftHand.add(bow);
+ const mace=createPracticeMace();mace.position.set(0,-.035,.08);mace.visible=false;model.rightHand.add(mace);
  const chiefEmblem=createChiefEmblem();model.body.add(chiefEmblem);
  const helmet=new THREE.Group();helmet.position.y=1.55;model.body.add(helmet);
  const helmetShell=mesh(new THREE.SphereGeometry(.225,12,8,0,Math.PI*2,0,Math.PI/2),0xe9bf22,0,0,0,helmet);
  const brim=mesh(new THREE.CylinderGeometry(.25,.25,.042,12),0xd5a51c,0,-.005,0,helmet);brim.scale.z=1.12;
  mesh(new THREE.BoxGeometry(.06,.035,.24),0xf4d34f,0,.205,0,helmet);
  helmet.visible=v.job==='constructor';
- const buildMallet=new THREE.Group();buildMallet.position.set(0,-.55,.10);model.rightArm.add(buildMallet);
+ const buildMallet=new THREE.Group();buildMallet.position.set(0,-.035,.10);model.rightHand.add(buildMallet);
  mesh(new THREE.CylinderGeometry(.035,.035,.27,7),0x875832,0,.08,0,buildMallet);
  const malletHead=mesh(new THREE.CylinderGeometry(.085,.085,.24,7),0x6d492d,0,.22,0,buildMallet);malletHead.rotation.z=Math.PI/2;
  buildMallet.visible=false;
- const staff=new THREE.Group();staff.position.set(0,-.52,.08);model.rightArm.add(staff);
+ const staff=new THREE.Group();staff.position.set(0,-.005,.08);model.rightHand.add(staff);
  mesh(new THREE.CylinderGeometry(.035,.045,.86,7),0x896d4e,0,-.13,0,staff);staff.visible=false;
  const notice=createNotice();model.root.add(notice);enableModelShadows(model.root);
  return {...model,notice,cargo,woodCargo,stoneCargo,metalCargo,meatCargo,fruitCargo,waterCargo,toolModels,weaponModels,pipe,craftHammer,bow,mace,chiefEmblem,helmet,buildMallet,staff,stage};
@@ -956,6 +956,10 @@ renderer.setAnimationLoop(now=>{if(document.hidden){last=now;return;}const rawDe
  if(taming==='feed'||careView(v,a,moving)==='feed'){m.body.rotation.x=.28;m.leftArm.rotation.x=-.9;m.rightArm.rotation.x=-.8+Math.sin(acc*Math.PI)*.25;}
  if(a.ritualAction==='ceremony'&&a.executing&&!moving){m.leftArm.rotation.x=-1.8+Math.sin(elapsed*3)*.15;m.rightArm.rotation.x=-1.8+Math.sin(elapsed*3)*.15;}
  if(a.ritualAction==='deliver'&&a.executing&&!moving){m.body.rotation.x=.25;m.leftArm.rotation.x=-.9;m.rightArm.rotation.x=-.9;}
+ if(!moving&&a.executing){
+  const motion=a.socialAction==='talking'?'talk':a.chiefLeisure==='pool'?'swim':a.chiefLeisure==='rocking'?'rock':a.chiefLeisure==='hammock'?'hammock':a.ritualAction==='ceremony'?'ceremony':practice?'aim':melee||working||crafting?'strike':a.infantCare==='feeding'||taming==='feed'||careView(v,a,moving)==='feed'?'care':a.fishingAction==='catch'?'fish':a.fruitAction==='gather'||farming||hunt==='collect'?'gather':hunt==='capture'?'strike':null;
+  if(motion)applyJointMotion(m,motion,elapsed+i*.25);
+ }
  if(a.socialAction==='talking'&&a.executing&&!moving){
   const other=a.socialPartner?spatial.agents.get(a.socialPartner):undefined;
   if(other){g.rotation.y=Math.atan2(other.position.x-a.position.x,other.position.z-a.position.z);

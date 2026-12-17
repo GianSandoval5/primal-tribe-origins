@@ -12,8 +12,8 @@ export function createWarriorModel(){
  const model=createVillagerModel(person);delete model.root.userData.villagerId;
  const cloth=new THREE.MeshStandardMaterial({color:0x9d5237,flatShading:true});
  const band=new THREE.Mesh(new THREE.CylinderGeometry(.20,.20,.06,8),cloth);band.position.set(0,1.56,0);model.body.add(band);
- const shield=new THREE.Mesh(new THREE.CylinderGeometry(.27,.27,.09,8),new THREE.MeshStandardMaterial({color:0x80623c,flatShading:true}));shield.rotation.x=Math.PI/2;shield.position.set(0,-.40,.13);model.leftArm.add(shield);
- const club=new THREE.Mesh(new THREE.CylinderGeometry(.07,.035,.58,6),new THREE.MeshStandardMaterial({color:0x694629,flatShading:true}));club.position.set(0,-.60,.08);club.rotation.x=-.5;model.rightArm.add(club);
+ const shield=new THREE.Mesh(new THREE.CylinderGeometry(.27,.27,.09,8),new THREE.MeshStandardMaterial({color:0x80623c,flatShading:true}));shield.rotation.x=Math.PI/2;shield.position.set(0,-.155,.13);model.leftElbow.add(shield);
+ const club=new THREE.Mesh(new THREE.CylinderGeometry(.07,.035,.58,6),new THREE.MeshStandardMaterial({color:0x694629,flatShading:true}));club.position.set(0,-.085,.08);club.rotation.x=-.5;model.rightHand.add(club);
  model.root.visible=false;
  return {model,person,cloth};
 }
