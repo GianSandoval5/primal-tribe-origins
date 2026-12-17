@@ -8,7 +8,10 @@ type Depot={position:Point;inventory:Inventory};
 const same=(a:Point,b:Point)=>a.x===b.x&&a.z===b.z;
 export const crewCapacity=(_b:Building)=>2; // Only huts currently have construction mechanics.
 export function canBuild(v:Villager){return v.job==='constructor'&&v.activity==='trabajar'&&Number.isFinite(v.ageYears)&&v.ageYears>=18;}
-export function workPoints(b:Building):Point[]{return [b.access,...[{x:2,z:0},{x:-2,z:0},{x:0,z:2},{x:0,z:-2}].map(p=>({x:b.center.x+p.x,z:b.center.z+p.z})).filter(p=>!same(p,b.access))];}
+export function workPoints(b:Building):Point[]{
+ const xs=b.footprint.map(p=>p.x),zs=b.footprint.map(p=>p.z);
+ return [b.access,...[{x:Math.max(...xs)+1,z:b.center.z},{x:Math.min(...xs)-1,z:b.center.z},{x:b.center.x,z:Math.max(...zs)+1},{x:b.center.x,z:Math.min(...zs)-1}].filter(p=>!same(p,b.access))];
+}
 export function releaseCrew(crews:Crews,id:string){crews.delete(id);}
 export function pruneCrews(crews:Crews,buildings:readonly Building[],workers:readonly Villager[]){
  for(const [id,s] of crews)if(!workers.some(v=>v.id===id&&canBuild(v))||!buildings.some(b=>b.id===s.buildingId&&needsConstruction(b)))crews.delete(id);
