@@ -27,7 +27,28 @@ export function decideActivity(v: Readonly<Villager>, food: number, kitchen=fals
  if(v.hunger>=65 && !producesFood(v.job) && !(kitchen && (v.job==='cocinero'||v.job==='agricultor'||v.job==='pescador'))) return 'esperar alimento';
  return v.ageYears<18||v.job==='sin asignar'?'descansar':'trabajar';
 }
+export const FOUNDING_GRACE_TICKS=240;
+export interface SettlementNeeds {canDine:(v:Villager)=>boolean}
 export type ArrivalGate = (v: Villager) => boolean;
+function settlementTurn(w:World,v:Villager,slot:number,policy:SettlementNeeds,gate?:ArrivalGate,meals?:MealService):void {
+ const grace=w.tick<=FOUNDING_GRACE_TICKS;
+ if(grace){v.hunger=0;v.energy=100;}
+ const normal=v.ageYears<18||v.job==='sin asignar'?'descansar':'trabajar';
+ const wantsMeal=!grace&&v.ageYears>=3&&(w.food>0||meals?.reserved(v.id))&&(v.hunger>=65||v.activity==='comer'&&v.hunger>30);
+ const needsSleep=!grace&&v.ageYears>=3&&(v.energy<=20||v.activity==='dormir'&&v.energy<100);
+ const dine=()=>!!wantsMeal&&policy.canDine(v);
+ v.activity=v.ageYears<3?'descansar':v.hunger>=90&&dine()?'comer':needsSleep?'dormir':dine()?'comer':normal;
+ const delivered=meals?.delivered(v.id)??false;
+ const arrived=gate?.(v)??true;
+ if(grace){v.hunger=0;v.energy=100;if(arrived&&v.activity==='trabajar')v.work++;return;}
+ // Stagger metabolism by stable population slot; walking or waiting does not consume three energy units per second.
+ if(arrived&&v.activity==='comer'){if(!delivered)w.food--;v.hunger=clamp(v.hunger-35);return;}
+ if((w.tick+slot)%4===0)v.hunger=clamp(v.hunger+1);
+ if(!arrived)return;
+ if(v.activity==='trabajar'){v.work++;if((w.tick+slot)%3===0)v.energy=clamp(v.energy-1);}
+ else if(v.activity==='dormir')v.energy=clamp(v.energy+4);
+ else if((w.tick+slot)%3===0)v.energy=clamp(v.energy+1);
+}
 export interface MealService {reserved:(id:string)=>boolean;delivered:(id:string)=>boolean}
 function performActivity(world: World, v: Villager, gate?: ArrivalGate, kitchen=false,meals?:MealService): void {
  const delivered=meals?.delivered(v.id)??false;
@@ -40,10 +61,10 @@ function performActivity(world: World, v: Villager, gate?: ArrivalGate, kitchen=
   case 'descansar': case 'esperar alimento': v.hunger=clamp(v.hunger+2);v.energy=clamp(v.energy+2);break;
  }
 }
-export function step(world: World, gate?: ArrivalGate, kitchen=false,meals?:MealService): void {
+export function step(world: World, gate?: ArrivalGate, kitchen=false,meals?:MealService,settlement?:SettlementNeeds): void {
  // Rotate the first actor so scarce food is not always allocated in founder order.
  const count=world.villagers.length;
  const start=count===0?0:world.tick%count;
  world.tick++;
- for(let i=0;i<count;i++) performActivity(world,world.villagers[(start+i)%count]!,gate,kitchen,meals);
+ for(let i=0;i<count;i++){const slot=(start+i)%count,v=world.villagers[slot]!;if(settlement)settlementTurn(world,v,slot,settlement,gate,meals);else performActivity(world,v,gate,kitchen,meals);}
 }

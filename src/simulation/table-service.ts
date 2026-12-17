@@ -52,7 +52,7 @@ function takePlate(k:Kitchen,w:World,s:SpatialWorld,v:Villager,a:AgentTravel,din
  });
 }
 // Return undefined for professions outside the physical table cycle.
-export function tableServiceTurn(k:Kitchen,w:World,s:SpatialWorld,v:Villager,a:AgentTravel):boolean|undefined{
+export function tableServiceTurn(k:Kitchen,w:World,s:SpatialWorld,v:Villager,a:AgentTravel,serveAvailable=false):boolean|undefined{
  const service=k.service;if(!service)return undefined;
  if(v.activity==='comer'){
   const plate=service.served.get(v.id);
@@ -68,10 +68,10 @@ export function tableServiceTurn(k:Kitchen,w:World,s:SpatialWorld,v:Villager,a:A
  }
  if(v.job!=='cocinero'||v.activity!=='trabajar')return undefined;
  const carried=service.carrying.get(v.id);if(carried)return deliver(k,w,s,v,a,carried);
- if(service.phase==='serving'){
+ if(serveAvailable||service.phase==='serving'){
   const diner=[...k.reservations].find(([i,id])=>id!==v.id&&!hasReservedPlate(k,id)&&w.villagers.some(p=>p.id===id&&p.activity==='comer')&&same(s.agents.get(id)?.position??{x:Infinity,z:Infinity},k.seats[i]!));
   if(diner&&w.food>0)return takePlate(k,w,s,v,a,diner[1]);
-  return go(s,a,k.hearth,'waiting',()=>{v.activity='descansar';return true;});
+  if(service.phase==='serving')return go(s,a,k.hearth,'waiting',()=>{v.activity='descansar';return true;});
  }
  const plan=planFoodWork(k,v,k.hearth,s.depot,w.food);
  if(!plan){a.blocked=true;a.route=null;return false;}
