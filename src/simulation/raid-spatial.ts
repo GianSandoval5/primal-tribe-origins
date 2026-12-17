@@ -2,6 +2,7 @@ import {createRaids,tickRaids,raidLoss,RAID_DURATION,type RaidOutcome} from './i
 import {patrolSites} from './patrol-spatial.ts';
 import {patrolOwned} from './patrol.ts';
 import {towerSupport} from './watchtower.ts';
+import {readyForDefense} from './training-readiness.ts';
 import {hostileGrid} from './fortifications.ts';
 import {raidSource} from './rivals.ts';
 import {relation} from './diplomacy.ts';
@@ -22,8 +23,8 @@ export function stepRaids(w:World,s:SpatialWorld):RaidOutcome|null {
  const camps=t.rivals?.filter(c=>relation(c,w.tick)==='hostile');
  const sites=s.raids.active||w.tick<s.raids.nextTick?[]:patrolSites(s).filter(p=>findPath(grid,s.depot.position,p)!==null&&(!camps||raidSource(camps,p,distance)!==undefined));
  const wasActive=s.raids.active!==null;
- const guards=w.villagers.flatMap(v=>{const a=s.agents.get(v.id);return v.ageYears>=18&&v.job==='guardia'&&v.activity==='trabajar'&&a?.patrolAction&&patrolOwned(t,a.position)?[a.position]:[];});
- const watching=w.villagers.flatMap(v=>{const a=s.agents.get(v.id);return v.ageYears>=18&&v.job==='guardia'&&v.activity==='trabajar'&&a?.patrolAction==='watching'&&a.executing&&patrolOwned(t,a.position)?[a.position]:[];});
+ const guards=w.villagers.flatMap(v=>{const a=s.agents.get(v.id);return v.ageYears>=18&&(v.job==='guardia'||readyForDefense(v,s))&&v.activity==='trabajar'&&a?.patrolAction&&patrolOwned(t,a.position)?[a.position]:[];});
+ const watching=w.villagers.flatMap(v=>{const a=s.agents.get(v.id);return v.ageYears>=18&&(v.job==='guardia'||readyForDefense(v,s))&&v.activity==='trabajar'&&a?.patrolAction==='watching'&&a.executing&&patrolOwned(t,a.position)?[a.position]:[];});
  const bonus=s.raids.active?towerSupport(s.buildings,s.raids.active.position,watching):0;
  const active=s.raids.active;if(active?.warrior&&w.tick<active.deadline)advanceRaidWarrior(active.warrior,active.position,(a,b)=>findPath(enemyGrid,a,b));
  const result=tickRaids(s.raids,w.tick,sites,guards,bonus);

@@ -15,11 +15,11 @@ const same=(a:Point,b:Point)=>a.x===b.x&&a.z===b.z;
 const adult=(v:Villager|undefined):v is Villager=>!!v&&Number.isFinite(v.ageYears)&&v.ageYears>=18;
 export function nurseryFor(f:Families,id:string){return [...f.nurseries.values()].find(n=>n.childId===id);}
 function housed(b:Building,p:Point|undefined){return !!p&&b.footprint.some(q=>same(p,q));}
-export function tickFamilies(f:Families,w:World,homes:Homes,buildings:readonly Building[],grid:Grid,positions:ReadonlyMap<string,Point>,history?:History):{child:Villager;position:Point}[]{
+export function tickFamilies(f:Families,w:World,homes:Homes,buildings:readonly Building[],grid:Grid,positions:ReadonlyMap<string,Point>,history?:History,foodReserve=w.food):{child:Villager;position:Point}[]{
  const born:{child:Villager;position:Point}[]=[];
  const residents=(ids:readonly string[])=>ids.map(id=>w.villagers.find(v=>v.id===id));
  const ready=(ids:readonly string[])=>residents(ids).every(v=>adult(v)&&v.hunger<65);
- const foodReady=()=>w.food>=Math.max(16,w.villagers.length*2);
+ const foodReady=()=>foodReserve>=Math.max(16,w.villagers.length*2);
  for(const [id,p] of f.pregnancies){
   const h=homes.get(id),b=buildings.find(b=>b.id===id),mother=w.villagers.find(v=>v.id===p.motherId);
   // Keep the pregnancy paused if a home or resources are unavailable; never discard it silently.

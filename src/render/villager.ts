@@ -54,7 +54,9 @@ export function animateVillager(model:VillagerModel,v:Villager,moving:boolean,ti
  model.leftLeg.rotation.x=p.leftLeg;model.rightLeg.rotation.x=p.rightLeg;
  model.body.rotation.x=p.tilt;model.body.position.y=p.lift;
  model.leftKnee.rotation.x=0;model.rightKnee.rotation.x=0;
- model.bowl.visible=!moving&&kitchen==='dining';model.ladle.visible=!moving&&kitchen==='cooking';
+ model.bowl.visible=kitchen==='serving'||!moving&&kitchen==='dining';model.ladle.visible=!moving&&kitchen==='cooking';
  if(!moving&&kitchen==='dining'){const d=diningPose(time);model.leftArm.rotation.x=d.leftArm;model.rightArm.rotation.x=d.rightArm;model.leftLeg.rotation.x=d.hip;model.rightLeg.rotation.x=d.hip;model.leftKnee.rotation.x=d.knee;model.rightKnee.rotation.x=d.knee;model.body.position.y=d.lift-.27;}
+ if(!moving&&kitchen==='waiting'){const d=diningPose(time);model.leftArm.rotation.x=-.4;model.rightArm.rotation.x=-.4;model.leftLeg.rotation.x=d.hip;model.rightLeg.rotation.x=d.hip;model.leftKnee.rotation.x=d.knee;model.rightKnee.rotation.x=d.knee;model.body.position.y=d.lift-.27;}
+ if(kitchen==='serving'){model.leftArm.rotation.x=-.9;model.rightArm.rotation.x=-1.15;}
  if(!moving&&kitchen==='cooking'){const c=cookingPose(time);model.leftArm.rotation.x=c.leftArm;model.rightArm.rotation.x=c.rightArm;model.body.rotation.x=c.tilt;}
 }

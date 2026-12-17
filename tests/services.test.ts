@@ -1,0 +1,17 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createWorld} from '../src/simulation/world.ts';
+import {createChief} from '../src/simulation/chief.ts';
+import {createSpatialWorld,placeSpatialBuilding,enableKitchen,enableArchery,enableMace,stepSpatial} from '../src/simulation/spatial.ts';
+import {createTerritory} from '../src/simulation/territory.ts';
+import {reconcileServices,kitchenSeats,validServices} from '../src/simulation/services.ts';
+import {requestUpgrade} from '../src/simulation/construction.ts';
+import {reserveSeat,planFoodWork,executeFoodWork} from '../src/simulation/kitchen.ts';
+import {findPath} from '../src/world/navigation.ts';
+import {deposit,quantity} from '../src/simulation/inventory.ts';
+import {captureSnapshot,restoreSnapshot} from '../src/persistence/snapshot.ts';
+import {exportBackup} from '../src/persistence/backup.ts';
+import {importBackup} from '../src/persistence/import.ts';
+const grid={min:-47,max:47,walkable:()=>true};
+test('finished kitchen replaces outdoor hearth, upgrades from four to eight seats and cooks actual ingredients',()=>{const w=createWorld(),s=createSpatialWorld(w,grid,[]);assert.ok(enableKitchen(s));s.territory=createTerritory(s.grid,[])!;const b=placeSpatialBuilding(s,'k','cocina',{x:-5,z:2},3);assert.ok(b);assert.equal(placeSpatialBuilding(s,'k2','cocina',{x:5,z:0},0),null);reconcileServices(s);assert.equal(s.kitchen!.buildingId,undefined);b.stage=6;reconcileServices(s);const k=s.kitchen!;assert.equal(k.buildingId,'k');assert.deepEqual(k.hearth,b.center);assert.equal(k.seats.length,4);assert.ok(requestUpgrade(b));b.level=2;b.upgrade=null;reconcileServices(s);assert.equal(k.seats.length,5);b.level=5;reconcileServices(s);assert.equal(k.seats.length,8);assert.equal(new Set(kitchenSeats(b).map(p=>p.x+','+p.z)).size,8);for(let i=0;i<8;i++)assert.ok(reserveSeat(k,s.grid,'v'+i,b.access,[]));assert.equal(reserveSeat(k,s.grid,'extra',b.access,[]),null);assert.ok(k.seats.every(p=>findPath(s.grid,b.access,p)));const cook=w.villagers[3]!;cook.activity='trabajar';w.food=0;deposit(cook.inventory,'peces',6);const plan=planFoodWork(k,cook,b.center,s.depot,w.food)!;assert.ok(executeFoodWork(k,w,cook,b.center,s.depot,b.center,plan));assert.equal(w.food,5);assert.equal(quantity(cook.inventory,'peces'),1);assert.ok(validServices(s));});
+test('built training fields append usable lanes once, keep XP, and persist alongside kitchen',()=>{const w=createWorld();w.villagers=w.villagers.slice(0,1);const v=w.villagers[0]!,chief=createChief(w),s=createSpatialWorld(w,grid,[]);s.territory=createTerritory(s.grid,[])!;assert.ok(enableKitchen(s));assert.ok(enableArchery(s));assert.ok(enableMace(s));s.archery!.experience.set(v.id,8);const a=placeSpatialBuilding(s,'range','campo de tiro',{x:-5,z:0},3),m=placeSpatialBuilding(s,'mace','campo de mazo',{x:5,z:3},1);assert.ok(a);assert.ok(m);a.stage=m.stage=6;reconcileServices(s);reconcileServices(s);assert.equal(s.archery!.lanes.length,3);assert.equal(s.mace!.stations.length,3);assert.equal(s.archery!.experience.get(v.id),8);const lane=s.archery!.lanes.at(-1)!;assert.ok(findPath(s.grid,lane.stand,lane.target));const station=s.mace!.stations.at(-1)!;assert.ok(findPath(s.grid,station.stand,station.dummy));v.job='leñador';v.gathering={leñador:4};stepSpatial(w,s,chief);const snap=captureSnapshot(w,s,chief),r=restoreSnapshot(importBackup(exportBackup(snap)),grid);assert.deepEqual(captureSnapshot(r.world,r.spatial,r.chief),snap);});

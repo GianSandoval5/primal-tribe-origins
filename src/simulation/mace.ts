@@ -8,7 +8,7 @@ const same=(a:Point,b:Point)=>a.x===b.x&&a.z===b.z;
 export function createMaceField():MaceField {
  return {stations:[-4,4].map((z,i)=>({id:'dummy-'+i,stand:{x:7,z},dummy:{x:8,z},owner:null,strikes:0})),experience:new Map()};
 }
-export function maceLevel(field:MaceField,id:string):number {return Math.min(10,1+Math.floor((field.experience.get(id)??0)/10));}
+export function maceLevel(field:MaceField,id:string):number {return Math.min(9,1+Math.floor((field.experience.get(id)??0)/10));}
 export function canPracticeMace(v:Villager):boolean {return v.job==='guerrero de mazo'&&v.activity==='trabajar'&&['adulto','anciano'].includes(lifeStage(v.ageYears));}
 export function releaseStation(field:MaceField,id:string):void {for(const s of field.stations)if(s.owner===id)s.owner=null;}
 export function maceGoal(s:MaceStation):Point {return s.strikes>=4?s.dummy:s.stand;}
@@ -28,5 +28,5 @@ export function reserveStation(field:MaceField,grid:Grid,v:Villager,from:Point):
 export function executeMace(field:MaceField,s:MaceStation,v:Villager,position:Point):MaceAction|null {
  if(!field.stations.includes(s)||s.owner!==v.id||!canPracticeMace(v)||!same(position,maceGoal(s)))return null;
  if(s.strikes>=4){s.strikes=0;return 'reset';}
- s.strikes++;field.experience.set(v.id,Math.min(90,(field.experience.get(v.id)??0)+1));return 'practice';
+ s.strikes++;field.experience.set(v.id,Math.max(field.experience.get(v.id)??0,Math.min(80,(field.experience.get(v.id)??0)+1)));return 'practice';
 }
