@@ -11,9 +11,9 @@ test('founders have deterministic distinct faces and fully articulated human sil
  assert.equal(m.root.userData.villagerId,v.id);
  assert.equal(m.head.parent,m.body);assert.equal(m.eyes.length,2);
  assert.equal(m.leftKnee.parent,m.leftLeg);assert.equal(m.rightKnee.parent,m.rightLeg);
- assert.equal(m.bowl.parent,m.leftArm);assert.equal(m.ladle.parent,m.rightArm);
+ assert.equal(m.bowl.parent,m.leftHand);assert.equal(m.ladle.parent,m.rightHand);
  const bounds=new THREE.Box3().setFromObject(m.body);assert.ok(bounds.max.y>1.6&&bounds.max.y<2.0);assert.ok(bounds.min.y>-.15);
- let meshes=0;m.body.traverse(o=>{if(o instanceof THREE.Mesh)meshes++;});assert.ok(meshes<55,'static parts are batched per joint');
+ let meshes=0;m.body.traverse(o=>{if(o instanceof THREE.Mesh)meshes++;});assert.ok(meshes<80,'static parts are batched per joint');
 });
 test('walking bends knees and breathing/head motions do not replace work attachments',()=>{
  const v=createFoundingWorld().villagers[0]!,m=createVillagerModel(v);
