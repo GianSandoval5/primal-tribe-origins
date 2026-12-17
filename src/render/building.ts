@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type {Building} from '../simulation/construction.ts';
 import {constructionView,roofVisible} from './construction-view.ts';
 import {createChiefVisual,updateChiefConstruction,type ChiefVisual} from './chief-premium.ts';
+import {createFamilyHomeVisual,updateFamilyConstruction,type FamilyHomeVisual} from './family-home.ts';
 import {terrainHeight} from '../world/terrain.ts';
 
 const wood=0x8d633e,stone=0x8e8d80,wall=0xc1a077,thatch=0xbea064;
@@ -9,7 +10,7 @@ function box(group:THREE.Group,color:number,x:number,y:number,z:number,w:number,
  const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color,flatShading:true}));
  mesh.position.set(x,y,z);group.add(mesh);return mesh;
 }
-export interface HutModel {root:THREE.Group;stages:THREE.Group[];woodStock:THREE.Group;stoneStock:THREE.Group;outline:THREE.Mesh; improvements:THREE.Group[];singleBed:THREE.Group;familyBeds:THREE.Group;singleCover:THREE.Mesh;cradle:THREE.Group;chiefVisual?:ChiefVisual}
+export interface HutModel {root:THREE.Group;stages:THREE.Group[];woodStock:THREE.Group;stoneStock:THREE.Group;outline:THREE.Mesh; improvements:THREE.Group[];singleBed:THREE.Group;familyBeds:THREE.Group;singleCover:THREE.Mesh;cradle:THREE.Group;chiefVisual?:ChiefVisual;familyVisual?:FamilyHomeVisual}
 export function createHutModel(b:Building):HutModel {
  const root=new THREE.Group();root.position.set(b.center.x,terrainHeight(b.center.x,b.center.z),b.center.z);root.rotation.y=b.rotation*Math.PI/2;
  const outline=new THREE.Mesh(new THREE.PlaneGeometry(3,3),new THREE.MeshBasicMaterial({color:0xe6cb7a,transparent:true,opacity:.25,side:THREE.DoubleSide,depthWrite:false}));outline.rotation.x=-Math.PI/2;outline.position.y=.06;root.add(outline);
@@ -58,15 +59,20 @@ export function createHutModel(b:Building):HutModel {
  for(const x of [-1.34,1.34])box(improvements[2]!,wood,x,1.55,0,.13,.18,2.76);
  box(improvements[2]!,wood,0,1.55,-1.34,2.7,.18,.13);
  for(const x of [-1.31,1.31])for(const z of [-1.31,1.31])box(improvements[3]!,wood,x,1.32,z,.22,2.2,.22);
+ // Ordinary homes use level-specific low and upper groups instead of tall generic reinforcement beams.
+ if(!chiefHouse)for(const g of improvements){g.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();for(const material of Array.isArray(o.material)?o.material:[o.material])material.dispose();}});g.clear();}
  const singleCover=box(improvements[3]!,0xc0a56a,0,.48,0,.77,.08,1.7);
- const model={root,stages,woodStock,stoneStock,outline,improvements,singleBed,familyBeds,singleCover,cradle,...(chiefVisual?{chiefVisual}:{})};updateHutModel(model,b);return model;
+ const familyVisual=!chiefHouse?createFamilyHomeVisual(b,stages,singleBed,familyBeds,cradle,improvements):undefined;
+ if(familyVisual)singleCover.position.y=.455;
+ const model={root,stages,woodStock,stoneStock,outline,improvements,singleBed,familyBeds,singleCover,cradle,...(chiefVisual?{chiefVisual}:{}),...(familyVisual?{familyVisual}:{})};updateHutModel(model,b);return model;
 }
 export function updateHutModel(model:HutModel,b:Building,opened=false,occupied=false,family=false,nursery=false){
  const v=constructionView(b);
  [v.marked,v.base,v.posts,v.walls,roofVisible(b,opened,occupied),v.finished].forEach((visible,i)=>{model.stages[i]!.visible=visible;});
  if(model.chiefVisual)updateChiefConstruction(model.chiefVisual,b,opened,occupied);
+ if(model.familyVisual)updateFamilyConstruction(model.familyVisual,b,opened,occupied);
  model.improvements.forEach((g,i)=>{g.visible=v.finished&&b.level>=i+2;});
- model.singleBed.visible=!family;model.familyBeds.visible=family;model.singleCover.visible=!family;model.cradle.visible=v.finished&&nursery&&b.level>=3;
+ model.singleBed.visible=!family;model.familyBeds.visible=family;model.singleCover.visible=!family&&!model.familyVisual;model.cradle.visible=v.finished&&nursery&&b.level>=3;
  model.outline.visible=!v.finished||b.upgrade!==null;model.woodStock.visible=v.wood>0;model.stoneStock.visible=v.stone>0;
  model.woodStock.children.forEach((m,i)=>{m.visible=i<v.wood;});model.stoneStock.children.forEach((m,i)=>{m.visible=i<v.stone;});
 }
