@@ -26,7 +26,7 @@ import {readyForDefense} from './simulation/training-readiness.ts';
 import {gatheringJob,gatheringBatch} from './simulation/gathering.ts';
 import {weapons,weaponRecipes,weaponAvailable,selectProduction,assignWeapon,equippedWeapon,type Weapon} from './simulation/arsenal.ts';
 import {createWeaponModel} from './render/weapon.ts';
-import {socialDialogue} from './render/dialogue.ts';
+import {socialDialogue,affectionateGesture} from './render/dialogue.ts';
 import {resourceNotice} from './simulation/notices.ts';
 import {createNotice,updateNotice} from './render/notices.ts';
 import {isServiceBuilding,canPlaceService,kitchenSeats,kitchenCapacity,practiceLane,practiceStation} from './simulation/services.ts';
@@ -80,7 +80,7 @@ import {sectorRows,sectorState,sectorLabel,expansionLabels} from './render/terri
 import {createTerritoryModel,updateTerritoryModel,createAltarModel} from './render/territory.ts';
 import {startRitual,cancelRitual,offeringTotal} from './simulation/ritual.ts';
 import {crewCapacity} from './simulation/crew.ts';
-import {bondStage} from './simulation/social.ts';
+import {bondStage,romanceStage,COURTSHIP_ENCOUNTERS} from './simulation/social.ts';
 import {homeOf} from './simulation/homes.ts';
 import {bedCapacity,lodgingSlots} from './simulation/bed-slots.ts';
 import {familySleeping,lodgingSleeping} from './render/home-view.ts';
@@ -669,9 +669,9 @@ function updateDetail(){
  const home=spatial.homes?homeOf(spatial.homes,v.id):undefined;
  const nursery=spatial.families?nurseryFor(spatial.families,v.id):undefined;
  const parents=v.parentIds.map(id=>world.villagers.find(p=>p.id===id)?.name??spatial.lifecycle?.deceased.get(id)?.person.name??id).join(' y ');
- socialStatus.textContent=(partner?'Pareja: '+partner.name:'Sin pareja')+(home?' · Hogar: '+home.buildingId:partner?' · Esperando cabaña libre de nivel 2 o superior':'')+(nursery?' · Cuna: '+nursery.buildingId:'')+(parents?' · Padres: '+parents:'')+(spatial.lifecycle&&v.ageYears>=3?' · Aprendizaje: '+(spatial.lifecycle.learning.get(v.id)??0)+'/100':'');
+ socialStatus.textContent=(partner?'Pareja: '+partner.name:v.ageYears<18?'Etapa de crecimiento': 'Sin pareja · Cortejo tras '+COURTSHIP_ENCOUNTERS+' encuentros mutuos')+(home?' · Hogar: '+home.buildingId:partner?' · Esperando cabaña libre de nivel 2 o superior':'')+(nursery?' · Cuna: '+nursery.buildingId:'')+(parents?' · Padres: '+parents:'')+(spatial.lifecycle&&v.ageYears>=3?' · Aprendizaje: '+(spatial.lifecycle.learning.get(v.id)??0)+'/100':'');
  const bonds=[...(spatial.social?.bonds.values()??[])].filter(b=>b.ids.includes(v.id)).sort((a,b)=>Math.min(...b.affinity)-Math.min(...a.affinity));
- socialBonds.replaceChildren(...bonds.map(b=>{const other=world.villagers.find(p=>p.id===b.ids.find(id=>id!==v.id));const row=document.createElement('small');row.className='chief-term';row.textContent=(other?.name??'Habitante ausente')+' · '+(other?.id===v.partnerId?'Pareja':bondStage(b))+' · '+b.encounters+' encuentros · Afinidad mutua '+Math.min(...b.affinity)+'/100';return row;}));
+ socialBonds.replaceChildren(...bonds.map(b=>{const other=world.villagers.find(p=>p.id===b.ids.find(id=>id!==v.id));const row=document.createElement('small');row.className='chief-term';row.textContent=(other?.name??'Habitante ausente')+' · '+(other&&spatial.social?romanceStage(world,spatial.social,v,other,spatial.lifecycle?.deceased)??bondStage(b):bondStage(b))+' · '+b.encounters+ ' encuentros · Afinidad mutua '+Math.min(...b.affinity)+'/100';return row;}));
  detailName.textContent=(chief.id===v.id?(v.sex==='mujer'?'Jefa · ':'Jefe · '):'')+v.name+' · '+v.ageYears+' años';
  detailStatus.textContent=v.sex+' · '+lifeStage(v.ageYears)+' · '+v.job+' · '+activityLabel(v)+' · Hambre '+v.hunger+' · Energía '+v.energy+(spatial.wellbeing&&v.ageYears>=3?' · Sed '+(v.thirst??0)+' · Salud '+(v.health??100):'')+(gatheringJob(v)?' · Pericia: '+(gatheringBatch(v)-2)+'/13 · '+gatheringBatch(v)+' unidades/vuelta':'')+' · Arma: '+(equippedWeapon(spatial,v.id)??(spatial.arsenal?.pending.has(v.id)?'Pendiente de recoger':'Sin arma'))+' · Carga: '+quantity(v.inventory,'madera')+' madera / '+quantity(v.inventory,'piedra')+' piedra / '+quantity(v.inventory,'carne')+' carne / '+quantity(v.inventory,'fruta')+' fruta / '+quantity(v.inventory,'peces')+' peces';
 }
@@ -980,10 +980,12 @@ renderer.setAnimationLoop(now=>{if(document.hidden){last=now;return;}const rawDe
   const motion=a.socialAction==='talking'?'talk':a.chiefLeisure==='pool'?'swim':a.chiefLeisure==='rocking'?'rock':a.chiefLeisure==='hammock'?'hammock':a.ritualAction==='ceremony'?'ceremony':practice?'aim':melee||working||crafting?'strike':a.infantCare==='feeding'||taming==='feed'||careView(v,a,moving)==='feed'?'care':a.fishingAction==='catch'?'fish':a.fruitAction==='gather'||farming||hunt==='collect'?'gather':hunt==='capture'?'strike':null;
   if(motion)applyJointMotion(m,motion,elapsed+i*.25);
  }
+ m.head.rotation.z=0;
  if(a.socialAction==='talking'&&a.executing&&!moving){
   const other=a.socialPartner?spatial.agents.get(a.socialPartner):undefined;
   if(other){g.rotation.y=Math.atan2(other.position.x-a.position.x,other.position.z-a.position.z);
-   const wave=Math.sin(elapsed*4+i*Math.PI*.5);m.body.rotation.x=.045+wave*.035;m.leftArm.rotation.x=-.28-wave*.20;m.rightArm.rotation.x=-.55+wave*.32;}
+   const wave=Math.sin(elapsed*4+i*Math.PI*.5);m.body.rotation.x=.045+wave*.035;m.leftArm.rotation.x=-.28-wave*.20;m.rightArm.rotation.x=-.55+wave*.32;
+   if(affectionateGesture(v,world,spatial)){const sway=Math.sin(elapsed*2);m.body.rotation.x=.10+sway*.025;m.head.rotation.z=.07*sway;m.leftArm.rotation.x=-.85+sway*.12;m.rightArm.rotation.x=-1.05+sway*.12;m.leftElbow.rotation.x=-.24;m.rightElbow.rotation.x=-.28;}else m.head.rotation.z=0;}
  }
  if(a.infantCare==='feeding'&&a.executing&&!moving){const n=spatial.families&&[...spatial.families.nurseries.values()].find(n=>n.parents.includes(v.id)&&spatial.buildings.some(b=>b.id===n.buildingId&&b.center.x===a.position.x&&b.center.z===a.position.z));const b=spatial.buildings.find(b=>b.id===n?.buildingId);if(b){g.rotation.y=b.rotation*Math.PI/2+Math.PI;m.body.rotation.x=.28;m.leftArm.rotation.x=-.9;m.rightArm.rotation.x=-.7+Math.sin(elapsed*5)*.20;}}
  if(familyRest){const {building,pose}=familyRest;g.position.set(pose.x,terrainHeight(building.center.x,building.center.z)+.46,pose.z);g.rotation.y=pose.yaw;m.body.position.y=.04;}
