@@ -60,7 +60,10 @@ test('equipped fisherman automatically catches and stores raw fish before a buil
  kitchen.stage=buildingStages(kitchen.kind).length;
  cook!.job='cocinero';
  stepSpatial(w,s);
- assert.equal(s.kitchen?.buildingId,kitchen.id);
+ assert.equal(s.buildings.find(b=>b.id===kitchen.id)?.stage,buildingStages(kitchen.kind).length);
+ // Read the mutable state afresh: stepSpatial activates the completed kitchen.
+ const activeKitchen=(spatial:ReturnType<typeof createSpatialWorld>)=>spatial.kitchen;
+ assert.equal(activeKitchen(s)?.buildingId,kitchen.id);
  for(let i=0;i<100&&w.food===0;i++)stepSpatial(w,s);
  assert.equal(quantity(s.depot.inventory,'peces'),0);
  assert.equal(quantity(cook!.inventory,'peces'),0);
