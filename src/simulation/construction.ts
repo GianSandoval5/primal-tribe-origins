@@ -1,3 +1,4 @@
+import {supportsExpansion} from './footprint.ts';
 import {createInventory,freeCapacity,quantity,transfer,withdraw,type Inventory} from './inventory.ts';
 import {terrainHeight} from '../world/terrain.ts';
 import type {Grid,Point} from '../world/navigation.ts';
@@ -94,7 +95,7 @@ export function placeBuilding(buildings:Building[],grid:Grid,id:string,kind:Buil
  buildings.push(b);return b;
 }
 export function requestUpgrade(b:Building):boolean {
- if((b.kind!=='cabaña'&&b.kind!=='almacén'&&b.kind!=='cocina'&&b.kind!=='armería')||!completed(b)||b.upgrade!==null||b.level===5)return false;
+ if(!supportsExpansion(b.kind)||!completed(b)||b.upgrade!==null||b.level===5)return false;
  b.upgrade=(b.level+1) as 2|3|4|5;b.work=0;return true;
 }
 export function needsConstruction(b:Building):boolean {return !completed(b)||b.upgrade!==null;}
@@ -102,7 +103,7 @@ export function workRequirement(b:Building):{madera:number;piedra:number;work:nu
  return !completed(b)?buildingStages(b.kind)[b.stage]!:b.upgrade===null?null:hutUpgrades[b.upgrade];
 }
 export function missing(b:Building,r:Material):number {const requirement=workRequirement(b);return requirement?Math.max(0,requirement[r]-quantity(b.materials,r)):0;}
-export function sleepBonus(b:Building):number {return completed(b)&&(b.kind==='cabaña'||b.kind==='casa del jefe')?(b.kind==='casa del jefe'?6:(b.level-1)*3):0;}
+export function sleepBonus(b:Building):number {return completed(b)&&(b.kind==='cabaña'||b.kind==='casa del jefe')?(b.kind==='casa del jefe'?6+(b.level-1)*2:(b.level-1)*3):0;}
 export type BuildAction={kind:'pickup'|'deliver';resource:Material;amount:number;goal:Point}|{kind:'work';goal:Point}|{kind:'wait'};
 export function planBuild(b:Building,bag:Inventory,depot:{position:Point;inventory:Inventory},site:Point=b.access):BuildAction {
  if(!needsConstruction(b))return {kind:'wait'};

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {createServiceAnnex,updateServiceAnnex} from './service-annex.ts';
 import {terrainHeight} from '../world/terrain.ts';
 import type {Building} from '../simulation/construction.ts';
 import {constructionView} from './construction-view.ts';
@@ -23,6 +24,6 @@ export function createWellbeingModel(b:Building){
   box(5,0xb4b69a,0,.42,-.65,1.8,.25,.64);box(5,0xe0d3ad,-.58,.60,-.65,.45,.12,.58);box(5,0x528575,.85,1.29,1.36,.34,.42,.05);
  }
  const outline=new THREE.Mesh(new THREE.PlaneGeometry(3,3),new THREE.MeshBasicMaterial({color:0xe6cb7a,transparent:true,opacity:.25,side:THREE.DoubleSide,depthWrite:false}));outline.rotation.x=-Math.PI/2;outline.position.y=.06;root.add(outline);
- const model={root,stages,outline,water};updateWellbeingModel(model,b,false,12);return model;
+ const annex=createServiceAnnex(root,b);const model={root,stages,outline,water,annex};updateWellbeingModel(model,b,false,12);return model;
 }
-export function updateWellbeingModel(m:ReturnType<typeof createWellbeingModel>,b:Building,occupied:boolean,stock:number){m.stages.forEach((g,i)=>{g.visible=b.stage>i&&!(b.kind==='clínica'&&i===4&&occupied);});m.outline.visible=!constructionView(b).finished;if(m.water)m.water.visible=stock>0;}
+export function updateWellbeingModel(m:ReturnType<typeof createWellbeingModel>,b:Building,occupied:boolean,stock:number){m.stages.forEach((g,i)=>{g.visible=b.stage>i&&!(b.kind==='clínica'&&i===4&&occupied);});m.outline.visible=!constructionView(b).finished;if(m.water)m.water.visible=stock>0;updateServiceAnnex(m.annex,b,occupied);}

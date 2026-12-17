@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {createServiceAnnex,updateServiceAnnex} from './service-annex.ts';
 import type {Building} from '../simulation/construction.ts';
 import {constructionView,roofVisible} from './construction-view.ts';
 import {createChiefVisual,updateChiefConstruction,type ChiefVisual} from './chief-premium.ts';
@@ -12,7 +13,7 @@ function box(group:THREE.Group,color:number,x:number,y:number,z:number,w:number,
  const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color,flatShading:true}));
  mesh.position.set(x,y,z);group.add(mesh);return mesh;
 }
-export interface HutModel {root:THREE.Group;stages:THREE.Group[];woodStock:THREE.Group;stoneStock:THREE.Group;outline:THREE.Mesh; improvements:THREE.Group[];singleBed:THREE.Group;familyBeds:THREE.Group;singleCover:THREE.Mesh;cradle:THREE.Group;extraBeds:THREE.Group;chiefVisual?:ChiefVisual;familyVisual?:FamilyHomeVisual}
+export interface HutModel {root:THREE.Group;stages:THREE.Group[];woodStock:THREE.Group;stoneStock:THREE.Group;outline:THREE.Mesh; improvements:THREE.Group[];singleBed:THREE.Group;familyBeds:THREE.Group;singleCover:THREE.Mesh;cradle:THREE.Group;extraBeds:THREE.Group;annex?:ReturnType<typeof createServiceAnnex>;chiefVisual?:ChiefVisual;familyVisual?:FamilyHomeVisual}
 export function createHutModel(b:Building):HutModel {
  const root=new THREE.Group();root.position.set(b.center.x,terrainHeight(b.center.x,b.center.z),b.center.z);root.rotation.y=b.rotation*Math.PI/2;
  const dims=homeDimensions[b.kind==='cabaña'?builtHomeLevel({ ...b,footprint:b.footprint, ...(b.previousFootprint?{previousFootprint:b.footprint}:{}) }):1];
@@ -69,12 +70,13 @@ export function createHutModel(b:Building):HutModel {
  const singleCover=box(improvements[3]!,0xc0a56a,0,.48,0,.77,.08,1.7);
  const familyVisual=!chiefHouse?createFamilyHomeVisual(b,stages,singleBed,familyBeds,cradle,improvements):undefined;
  if(familyVisual)singleCover.position.y=.455;
- const model={root,stages,woodStock,stoneStock,outline,improvements,singleBed,familyBeds,singleCover,cradle,extraBeds,...(chiefVisual?{chiefVisual}:{}),...(familyVisual?{familyVisual}:{})};updateHutModel(model,b);return model;
+ const annex=chiefHouse?createServiceAnnex(root,b):undefined;
+ const model={...(annex?{annex}:{}),root,stages,woodStock,stoneStock,outline,improvements,singleBed,familyBeds,singleCover,cradle,extraBeds,...(chiefVisual?{chiefVisual}:{}),...(familyVisual?{familyVisual}:{})};updateHutModel(model,b);return model;
 }
 export function updateHutModel(model:HutModel,b:Building,opened=false,occupied=false,family=false,nursery=false){
  const v=constructionView(b);
  [v.marked,v.base,v.posts,v.walls,roofVisible(b,opened,occupied),v.finished].forEach((visible,i)=>{model.stages[i]!.visible=visible;});
- if(model.chiefVisual)updateChiefConstruction(model.chiefVisual,b,opened,occupied);
+ if(model.chiefVisual)updateChiefConstruction(model.chiefVisual,b,opened,occupied);if(model.annex)updateServiceAnnex(model.annex,b,opened||occupied);
  if(model.familyVisual)updateFamilyConstruction(model.familyVisual,b,opened,occupied);
  model.improvements.forEach((g,i)=>{g.visible=v.finished&&b.level>=i+2;});
  const multiple=b.kind==='cabaña'&&bedCapacity(b)>=2;model.singleBed.visible=!family&&!multiple;model.familyBeds.visible=family||multiple;model.extraBeds.visible=v.finished&&bedCapacity(b)>=3;model.singleCover.visible=!family&&!model.familyVisual;model.cradle.visible=v.finished&&nursery&&b.level>=3;

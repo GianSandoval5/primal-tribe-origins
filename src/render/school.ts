@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {createServiceAnnex,updateServiceAnnex} from './service-annex.ts';
 import {terrainHeight} from '../world/terrain.ts';
 import type {Building} from '../simulation/construction.ts';
 export function createSchoolModel(b:Building){
@@ -13,6 +14,6 @@ export function createSchoolModel(b:Building){
  box(5,0x765238,0,.47,-.82,1.8,.12,.50);for(const x of [-.72,.72])box(5,0x765238,x,.26,-.82,.12,.42,.12);
  box(5,0xb7a178,0,.58,-.82,.80,.10,.35);for(const x of [-.25,0,.25])box(5,0x806247,x,.65,-.82,.13,.08,.17);
  box(5,0x976844,0,.95,-1.13,1.5,.62,.08);for(const x of [-.4,0,.4])box(5,0xe6cb7a,x,.94,-1.075,.08,.27,.025);
- const model={root,stages};updateSchoolModel(model,b,false);return model;
+ const annex=createServiceAnnex(root,b);const model={root,stages,annex};updateSchoolModel(model,b,false);return model;
 }
-export function updateSchoolModel(m:ReturnType<typeof createSchoolModel>,b:Building,occupied:boolean){m.stages.forEach((g,i)=>{g.visible=b.stage>i&&!(i===4&&occupied);});}
+export function updateSchoolModel(m:ReturnType<typeof createSchoolModel>,b:Building,occupied:boolean){m.stages.forEach((g,i)=>{g.visible=b.stage>i&&!(i===4&&occupied);});updateServiceAnnex(m.annex,b,occupied);}
