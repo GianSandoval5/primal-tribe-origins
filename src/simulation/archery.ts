@@ -8,7 +8,7 @@ const same=(a:Point,b:Point)=>a.x===b.x&&a.z===b.z;
 export function createArcheryRange():ArcheryRange {
  return {lanes:[-2,2].map((z,i)=>({id:'lane-'+i,stand:{x:-8,z},target:{x:-11,z},owner:null,arrows:0})),experience:new Map()};
 }
-export function archeryLevel(range:ArcheryRange,id:string):number {return Math.min(10,1+Math.floor((range.experience.get(id)??0)/10));}
+export function archeryLevel(range:ArcheryRange,id:string):number {return Math.min(9,1+Math.floor((range.experience.get(id)??0)/10));}
 export function releaseLane(range:ArcheryRange,id:string):void {for(const lane of range.lanes)if(lane.owner===id)lane.owner=null;}
 export function canTrain(v:Villager):boolean {return v.job==='arquero'&&v.activity==='trabajar'&&['adulto','anciano'].includes(lifeStage(v.ageYears));}
 export function trainingGoal(lane:ArcheryLane):Point {return lane.arrows>=3?lane.target:lane.stand;}
@@ -29,5 +29,5 @@ export function reserveLane(range:ArcheryRange,grid:Grid,v:Villager,from:Point):
 export function executeTraining(range:ArcheryRange,lane:ArcheryLane,v:Villager,position:Point):ArcheryAction|null {
  if(!range.lanes.includes(lane)||lane.owner!==v.id||!canTrain(v)||!same(position,trainingGoal(lane)))return null;
  if(lane.arrows>=3){lane.arrows=0;return 'retrieve';}
- lane.arrows++;range.experience.set(v.id,Math.min(90,(range.experience.get(v.id)??0)+1));return 'shoot';
+ lane.arrows++;range.experience.set(v.id,Math.max(range.experience.get(v.id)??0,Math.min(80,(range.experience.get(v.id)??0)+1)));return 'shoot';
 }

@@ -1,9 +1,11 @@
 import {completed,type Building,type BuildingKind} from './construction.ts';
-import {createKitchen,type Kitchen} from './kitchen.ts';
+import {createKitchen,PLATE_CAPACITY} from './kitchen.ts';
+import {enableTableService} from './table-service.ts';
 import {createArcheryRange,type ArcheryLane} from './archery.ts';
 import {createMaceField,type MaceStation} from './mace.ts';
 import type {Point} from '../world/navigation.ts';
 import type {SpatialWorld} from './spatial.ts';
+import type {World} from './world.ts';
 export const MAX_PRACTICE_FIELDS=4;
 export const isPracticeBuilding=(kind:BuildingKind)=>kind==='campo de tiro'||kind==='campo de mazo';
 export const isServiceBuilding=(kind:BuildingKind)=>kind==='cocina'||isPracticeBuilding(kind);
@@ -14,16 +16,16 @@ export function kitchenSeats(b:Building):Point[]{
  const offsets=[[-1,-1],[1,-1],[-1,1],[1,1],[-1,0],[1,0],[0,-1],[0,1]];
  return offsets.slice(0,3+b.level).map(([x,z])=>({x:b.center.x+x!*dz+z!*dx,z:b.center.z-x!*dx+z!*dz}));
 }
-export function kitchenCapacity(b:Building):number{return 80+10*b.level;}
+export function kitchenCapacity(_b:Building):number{return PLATE_CAPACITY;}
 export function practiceLane(b:Building):ArcheryLane{return {id:'built-lane-'+b.id,stand:{x:b.center.x+1,z:b.center.z},target:{x:b.center.x-1,z:b.center.z},owner:null,arrows:0};}
 export function practiceStation(b:Building):MaceStation{return {id:'built-dummy-'+b.id,stand:{x:b.center.x-1,z:b.center.z},dummy:{x:b.center.x+1,z:b.center.z},owner:null,strikes:0};}
 // Old open-air installations remain useful until the player builds their own.
 // Activate completed buildings once; preserve training XP, lane reservations and existing seats during upgrades.
-export function reconcileServices(s:SpatialWorld):void{
+export function reconcileServices(s:SpatialWorld,w?:World):void{
  for(const b of s.buildings){if(!completed(b))continue;
   if(b.kind==='cocina'){
    const seats=kitchenSeats(b),k=s.kitchen;
-   if(!k||k.buildingId!==b.id)s.kitchen={...createKitchen(),buildingId:b.id,hearth:{...b.center},seats,capacity:kitchenCapacity(b)};
+   if(!k||k.buildingId!==b.id){if(w&&k?.service)w.food+=k.service.carrying.size+k.service.served.size;s.kitchen={...createKitchen(),buildingId:b.id,hearth:{...b.center},seats,capacity:kitchenCapacity(b)};enableTableService(s.kitchen,w?.food??0);}
    else if(k.seats.length!==seats.length){k.seats=seats;k.capacity=kitchenCapacity(b);}
   }else if(b.kind==='campo de tiro'){
    s.archery??=createArcheryRange();const lane=practiceLane(b);if(!s.archery.lanes.some(l=>l.id===lane.id))s.archery.lanes.push(lane);
