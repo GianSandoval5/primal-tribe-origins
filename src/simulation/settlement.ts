@@ -1,7 +1,7 @@
 import {createArsenal} from './arsenal.ts';
 import {enableHusbandry} from './husbandry.ts';
 import {enableTableService} from './table-service.ts';
-import {enableWorkshop,enableArchery,enableMace,enableFauna,enableFarm,enablePen,enableTerritory,enableSocial,enableHomes,enableFamilies,enableLifecycle,enableFishing,enableFounderResidence,type SpatialWorld} from './spatial.ts';
+import {enableWorkshop,enableArchery,enableMace,enableFauna,enableFarm,enablePen,enableTerritory,enableSocial,enableHomes,enableFamilies,enableLifecycle,enableFishing,enableFounderResidence,refreshWildFruit,type SpatialWorld} from './spatial.ts';
 import type {World} from './world.ts';
 
 // The browser game starts without a kitchen. Historic open-air kitchens are retired without losing food.
@@ -25,4 +25,5 @@ export function preparePlayableCamp(w:World,s:SpatialWorld,newGame:boolean):void
  if(!s.fishing)enableFishing(s);
  if(newGame)enableFounderResidence(s);
  s.arsenal??=createArsenal();
+ refreshWildFruit(s);
 }
