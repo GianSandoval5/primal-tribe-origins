@@ -1,0 +1,53 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createWorld,createFoundingWorld} from '../src/simulation/world.ts';
+import {createSpatialWorld,refreshWildFruit,stepSpatial,placeSpatialBuilding} from '../src/simulation/spatial.ts';
+import {preparePlayableCamp} from '../src/simulation/settlement.ts';
+import {createChief} from '../src/simulation/chief.ts';
+import {createTerritory,claimSector,owns} from '../src/simulation/territory.ts';
+import {fruitCapacity,fruitSummary,fruitTurn,regenerateFruit,reconcileFruit,FRUIT_REGEN_TICKS} from '../src/simulation/fruit.ts';
+import {deposit,quantity} from '../src/simulation/inventory.ts';
+import {captureSnapshot,restoreSnapshot} from '../src/persistence/snapshot.ts';
+import {exportBackup} from '../src/persistence/backup.ts';
+import {importBackup} from '../src/persistence/import.ts';
+import {createFruitModel,updateFruitModel} from '../src/render/fruit.ts';
+const grid={min:-47,max:47,walkable:()=>true};
+test('founding playable map has reachable real fruit sources and no kitchen dependency',()=>{
+ const w=createFoundingWorld(),s=createSpatialWorld(w);preparePlayableCamp(w,s,true);
+ const f=s.wildFruit!;assert.ok(f.sources.length>=2);assert.ok(f.sources.some(p=>p.kind==='frutal'));assert.ok(f.sources.every(p=>owns(s.territory!,p.position)&&s.grid.walkable(p.position)));
+ assert.equal(s.kitchen,null);
+});
+test('gatherer reserves a finite source, walks there, harvests and physically deposits',()=>{
+ const w=createWorld();w.villagers=w.villagers.slice(0,2);const s=createSpatialWorld(w,grid,[]);
+ s.territory=createTerritory(s.grid,[])!;refreshWildFruit(s);const f=s.wildFruit!,v=w.villagers[0]!,other=w.villagers[1]!,a=s.agents.get(v.id)!,b=s.agents.get(other.id)!;
+ v.job=other.job='recolector';v.activity=other.activity='trabajar';
+ const start=fruitSummary(f).stock;
+ fruitTurn(f,s,v,a);fruitTurn(f,s,other,b);
+ assert.equal(f.sources.filter(p=>p.owner===v.id).length,1);assert.equal(f.sources.filter(p=>p.owner===other.id).length,1);
+ for(let i=0;i<60&&quantity(v.inventory,'fruta')===0;i++)fruitTurn(f,s,v,a);
+ assert.equal(quantity(v.inventory,'fruta'),3);assert.equal(fruitSummary(f).stock,start-3);
+ assert.equal(quantity(s.depot.inventory,'fruta'),0);
+ for(let i=0;i<60&&quantity(s.depot.inventory,'fruta')===0;i++)fruitTurn(f,s,v,a);
+ assert.equal(quantity(s.depot.inventory,'fruta'),3);assert.equal(quantity(v.inventory,'fruta'),0);
+ other.activity='descansar';reconcileFruit(f,w,s);assert.ok(f.sources.every(p=>p.owner===null));
+});
+test('stock regenerates only on cadence, and individual fruit meshes follow stock',()=>{
+ const w=createWorld(),s=createSpatialWorld(w,grid,[]);s.territory=createTerritory(s.grid,[])!;refreshWildFruit(s);
+ const f=s.wildFruit!,p=f.sources[0]!;p.stock=0;
+ const model=createFruitModel(p);assert.equal(model.fruits.filter(m=>m.visible).length,0);
+ regenerateFruit(f,FRUIT_REGEN_TICKS-1);assert.equal(p.stock,0);
+ regenerateFruit(f,FRUIT_REGEN_TICKS);assert.equal(p.stock,1);updateFruitModel(model,p);assert.equal(model.fruits.filter(m=>m.visible).length,1);
+ for(let i=2;i<20;i++)regenerateFruit(f,i*FRUIT_REGEN_TICKS);
+ assert.equal(p.stock,fruitCapacity(p.kind));
+});
+test('new territory reveals more fruit without resetting existing stock and round trips in JSON',()=>{
+ const w=createWorld(),s=createSpatialWorld(w,grid,[]),chief=createChief(w);s.territory=createTerritory(s.grid,[])!;refreshWildFruit(s);
+ const f=s.wildFruit!,old=f.sources.length,first=f.sources[0]!;first.stock=2;
+ deposit(s.depot.inventory,'madera',24);deposit(s.depot.inventory,'piedra',14);deposit(s.depot.inventory,'fruta',12);
+ assert.ok(claimSector(s.territory,s.grid,s.depot.position,s.depot.inventory,w,chief,chief.id!,'sector:0,1').ok);
+ refreshWildFruit(s);assert.ok(f.sources.length>old);assert.equal(first.stock,2);
+ assert.equal(placeSpatialBuilding(s,'blocked','cabaña',first.position,0),null);
+ const snapshot=captureSnapshot(w,s,chief),restored=restoreSnapshot(importBackup(exportBackup(snapshot)),grid);
+ assert.deepEqual(restored.spatial.wildFruit,f);
+ refreshWildFruit(restored.spatial);assert.deepEqual(restored.spatial.wildFruit,f);
+});
