@@ -39,9 +39,10 @@ export function executeRitual(t:Territory,grid:Grid,depot:Depot,w:World,chief:Ch
  // Reuse claim validation on a temporary ledger. Actual stock was reserved exactly once at start.
  const ledger:Inventory={capacity:depot.inventory.capacity+offeringTotal(task.cost),items:{...depot.inventory.items}};
  for(const r of materials)ledger.items[r]=quantity(depot.inventory,r)+task.delivered[r];
- const q=quoteExpansion(t,grid,depot.position,ledger,w,chief,v.id,task.sectorId);
+ // The essential reserve was checked at booking; later consumption cannot invalidate an already paid offering.
+ const q=quoteExpansion(t,grid,depot.position,ledger,w,chief,v.id,task.sectorId,true);
  if(!q.ok||!materials.every(r=>q.cost[r]===task.cost[r]))return null;
  task.progress++;
- if(task.progress>=3){const result=claimSector(t,grid,depot.position,ledger,w,chief,v.id,task.sectorId);if(!result.ok)return null;delete t.ritual;}
+ if(task.progress>=3){const result=claimSector(t,grid,depot.position,ledger,w,chief,v.id,task.sectorId,true);if(!result.ok)return null;delete t.ritual;}
  return 'ceremony';
 }

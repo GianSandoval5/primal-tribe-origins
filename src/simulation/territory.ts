@@ -43,7 +43,10 @@ function reachable(t:Territory,grid:Grid,origin:Point,s:Sector):boolean {
 }
 export type ExpansionReason='unknown-sector'|'already-owned'|'rival-occupied'|'not-adjacent'|'no-chief'|'unreachable'|'insufficient-resources'|'essential-reserve';
 export type ExpansionResult={ok:true;cost:Offering}|{ok:false;reason:ExpansionReason;cost:Offering};
-export function quoteExpansion(t:Territory,grid:Grid,origin:Point,bag:Inventory,world:World,chief:ChiefState,actorId:string,sectorId:string):ExpansionResult {
+export function expansionShortfall(t:Territory,bag:Readonly<Inventory>):Offering {
+ const cost=offeringCost(t);return {madera:Math.max(0,cost.madera+essentialReserve.madera-quantity(bag,'madera')),piedra:Math.max(0,cost.piedra+essentialReserve.piedra-quantity(bag,'piedra')),fruta:Math.max(0,cost.fruta+essentialReserve.fruta-quantity(bag,'fruta'))};
+}
+export function quoteExpansion(t:Territory,grid:Grid,origin:Point,bag:Inventory,world:World,chief:ChiefState,actorId:string,sectorId:string,alreadyReserved=false):ExpansionResult {
  const cost=offeringCost(t),s=t.sectors.find(s=>s.id===sectorId);
  const fail=(reason:ExpansionReason):ExpansionResult=>({ok:false,reason,cost});
  if(!s)return fail('unknown-sector');
@@ -53,11 +56,11 @@ export function quoteExpansion(t:Territory,grid:Grid,origin:Point,bag:Inventory,
  if(currentChief(world,chief)?.id!==actorId)return fail('no-chief');
  if(!reachable(t,grid,origin,s))return fail('unreachable');
  if(materials.some(r=>quantity(bag,r)<cost[r]))return fail('insufficient-resources');
- if(materials.some(r=>quantity(bag,r)-cost[r]<essentialReserve[r]))return fail('essential-reserve');
+ if(!alreadyReserved&&materials.some(r=>quantity(bag,r)-cost[r]<essentialReserve[r]))return fail('essential-reserve');
  return {ok:true,cost};
 }
-export function claimSector(t:Territory,grid:Grid,origin:Point,bag:Inventory,world:World,chief:ChiefState,actorId:string,sectorId:string):ExpansionResult {
- const result=quoteExpansion(t,grid,origin,bag,world,chief,actorId,sectorId);if(!result.ok)return result;
+export function claimSector(t:Territory,grid:Grid,origin:Point,bag:Inventory,world:World,chief:ChiefState,actorId:string,sectorId:string,alreadyReserved=false):ExpansionResult {
+ const result=quoteExpansion(t,grid,origin,bag,world,chief,actorId,sectorId,alreadyReserved);if(!result.ok)return result;
  // All costs validated before any withdrawal; synchronous commit with no intervening tick.
  for(const r of materials)withdraw(bag,r,result.cost[r]);
  t.owned.push(sectorId);t.history.push({sectorId,chiefId:actorId,tick:world.tick,offering:{...result.cost}});return result;

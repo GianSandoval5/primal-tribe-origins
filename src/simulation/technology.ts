@@ -4,7 +4,7 @@ export type TechnologyId=typeof technologyIds[number];
 export interface TechnologyWorld {technologies?:TechnologyId[]}
 interface Technology {name:string;description:string;requires:readonly TechnologyId[];cost:readonly (readonly [Resource,number])[]}
 export const technologies:Readonly<Record<TechnologyId,Technology>>={
- almacenaje:{name:'Almacenaje organizado',description:'Amplía el depósito comunal en 60 unidades.',requires:[],cost:[['madera',12],['piedra',6]]},
+ almacenaje:{name:'Almacenaje organizado',description:'Organiza el depósito comunal y desbloquea la investigación agrícola. El depósito de la tribu no tiene límite.',requires:[],cost:[['madera',12],['piedra',6]]},
  herramientas:{name:'Herramientas perfeccionadas',description:'Los recolectores de madera y piedra equipados extraen una unidad adicional por acción.',requires:[],cost:[['madera',8],['piedra',12]]},
  irrigacion:{name:'Agricultura organizada',description:'Una unidad adicional de crecimiento cuando el clima permite crecer. Inicia la era agrícola.',requires:['almacenaje','herramientas'],cost:[['madera',12],['piedra',8],['fruta',6]]},
  metalurgia:{name:'Metalurgia del cobre',description:'Desbloquea la Era del Cobre y permite instalar una veta y un horno comunal.',requires:['irrigacion'],cost:[['madera',10],['piedra',10]]},

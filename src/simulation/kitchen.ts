@@ -22,7 +22,7 @@ export function reserveSeat(k:Kitchen,grid:Grid,id:string,from:Point,occupied:re
 export type Raw='carne'|'fruta'|'peces';
 const raw=['carne','fruta','peces'] as const;
 export const rawFood=(bag:Readonly<Inventory>)=>raw.reduce((n,r)=>n+quantity(bag,r),0);
-export const rawSpace=(bag:Inventory)=>Math.max(0,Math.min(freeCapacity(bag),Math.floor(bag.capacity/4)-raw.reduce((n,r)=>n+quantity(bag,r),0)));
+export const rawSpace=(bag:Inventory)=>Math.max(0,Math.min(freeCapacity(bag),bag.unlimited?freeCapacity(bag):Math.floor(bag.capacity/4)-raw.reduce((n,r)=>n+quantity(bag,r),0)));
 export type FoodAction={kind:'gather'|'store'|'pickup'|'cook';resource:Raw;goal:Point};
 export function planFoodWork(k:Kitchen|null,v:Villager,source:Point,depot:{position:Point;inventory:Inventory},food:number):FoodAction|null {
  if(v.job==='recolector'||v.job==='cazador'){
