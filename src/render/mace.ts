@@ -12,7 +12,7 @@ export function createPracticeMace(){
 export function createMaceModel(field:MaceField){
  const root=new THREE.Group();
  const stations=field.stations.map(s=>{
-  const base=new THREE.Group();base.position.set(s.dummy.x+.35,terrainHeight(s.dummy.x,s.dummy.z),s.dummy.z);root.add(base);
+  const angle=Math.atan2(s.dummy.x-s.stand.x,s.dummy.z-s.stand.z);const base=new THREE.Group();base.position.set(s.dummy.x+Math.sin(angle)*.35,terrainHeight(s.dummy.x,s.dummy.z),s.dummy.z+Math.cos(angle)*.35);base.rotation.y=angle;root.add(base);
   part(base,new THREE.CylinderGeometry(.35,.4,.12,8),0x76634b,0,.06,0);
   const dummy=new THREE.Group();dummy.position.y=.12;base.add(dummy);
   part(dummy,new THREE.CylinderGeometry(.075,.09,1.3,7),0x805d39,0,.65,0);

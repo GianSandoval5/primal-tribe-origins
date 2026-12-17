@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {isPracticeBuilding} from '../simulation/services.ts';
 import type {Building} from '../simulation/construction.ts';
 import {daycareLocalSlots} from '../simulation/daycare.ts';
 import {institutionLocalSlots} from '../simulation/institution-slots.ts';
@@ -16,7 +17,7 @@ export function createServiceAnnex(root:THREE.Group,b:Building){
   if(b.kind==='escuela'&&slots.some(p=>p.x===x&&p.z===z)){box(annex,0x926844,x,.35,z,.54,.23,.48);box(annex,0xc4a477,x,.50,z-.32,.72,.08,.28);}
   if(b.kind==='clínica'&&slots.some(p=>p.x===x&&p.z===z)){box(annex,0x795339,x,.30,z,.70,.18,.86);box(annex,0xa4b69a,x,.43,z,.66,.10,.81);box(annex,0xe6d5ad,x,.51,z-.29,.54,.10,.20);}
   if(b.kind==='casa del jefe'){box(annex,0xa9a276,x,.22,z,.92,.04,.92);if(x===dim.minX||x===dim.maxX){box(annex,0x9b7954,x,.36,z,.74,.27,.68);box(annex,0x708e55,x,.52,z,.62,.11,.56);}}
-  if(b.kind!=='casa del jefe')box(roof,b.kind==='almacén'?0x88714a:b.kind==='clínica'?0x839b78:0xb29862,x,2.32,z,1.04,.13,1.04);
+  if(b.kind!=='casa del jefe'&&!isPracticeBuilding(b.kind))box(roof,b.kind==='almacén'?0x88714a:b.kind==='clínica'?0x839b78:0xb29862,x,2.32,z,1.04,.13,1.04);
  }
  if(built>1)for(const x of [dim.minX-.38,dim.maxX+.38])for(const z of [dim.minZ-.38,1.38])box(annex,0x795334,x,1.15,z,.12,2.30,.12);
  if(b.previousFootprint)for(const {x,z} of localExpansionCells(b,reserved)){const was=localExpansionCells(b,built).some(p=>p.x===x&&p.z===z);if(!was){const tile=box(mark,0xd7bd73,x,.045,z,.94,.025,.94);const mat=tile.material as THREE.MeshStandardMaterial;mat.transparent=true;mat.opacity=.32;mat.depthWrite=false;}}
