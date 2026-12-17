@@ -125,3 +125,6 @@ Tipo escuela de seis etapas, nivel único y máximo 10, requiere territorio y ci
 
 ## Exploración y crónica (PR #85 candidato)
 `SpatialWorld.progress` opcional: sectores explorados únicos, mapa de diez logros con tick de obtención y expedición opcional/nula (actor explorador adulto, sector, objetivo, fase ida/regreso). Se conserva profesión y ruta del agente existente; no se completa el viaje al restaurar. Se valida identidad, sector, tick y fase. Ausencia conserva el comportamiento anterior. Exploración no equivale a posesión ni concede recursos; cancelar no reembolsa porque no cuesta recursos. Sin cambios de versión ni de envoltorio Firestore.
+
+## Actualización de publicación (PR #87)
+Game CI se ejecuta automáticamente en PR a main desde #71; Java 25 desde #76. La configuración Hosting y el paquete manual no modifican Snapshot v1, reglas ni índices. No se realizan operaciones Firebase reales en CI. Ver docs/RELEASE.md para aceptación, destino explícito, aislamiento de UID y autorización. El cambio de dominio no migra IndexedDB; exportar/importar explícitamente.

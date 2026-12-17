@@ -1,0 +1,12 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,mkdir,writeFile,readFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createHash} from 'node:crypto';
+// JS packaging script intentionally has no browser dependencies.
+// @ts-expect-error No TypeScript declaration for the standalone Node script.
+import {validateReleaseEnv,prepareRelease} from '../scripts/prepare-release.mjs';
+const env={VITE_FIREBASE_API_KEY:'test-web-key',VITE_FIREBASE_AUTH_DOMAIN:'sample-project.firebaseapp.com',VITE_FIREBASE_PROJECT_ID:'sample-project',VITE_FIREBASE_APP_ID:'1:123:web:abc',GITHUB_SHA:'a'.repeat(40)};
+test('release refuses missing config and emulator project',()=>{assert.equal(validateReleaseEnv(env),'sample-project');assert.throws(()=>validateReleaseEnv({...env,VITE_FIREBASE_API_KEY:' '}),/VITE_FIREBASE_API_KEY/);assert.throws(()=>validateReleaseEnv({...env,VITE_FIREBASE_PROJECT_ID:'demo-primal-tribe'}),/Project ID/);});
+test('release bundle includes root build, rules and exact checksums, rejects duplicate packaging',async()=>{const root=await mkdtemp(join(tmpdir(),'primal-release-'));try{await mkdir(join(root,'dist/assets'),{recursive:true});await writeFile(join(root,'dist/index.html'),'<div id="app"></div><script src="/assets/index-abcd.js"></script>');await writeFile(join(root,'dist/assets/index-abcd.js'),'console.log("test")');await writeFile(join(root,'package.json'),'{"version":"1.0.0-rc.1"}');await writeFile(join(root,'firebase.json'),'{"hosting":{"public":"dist"},"firestore":{"rules":"firestore.rules","indexes":"firestore.indexes.json"}}');await writeFile(join(root,'firestore.rules'),'rules');await writeFile(join(root,'firestore.indexes.json'),'{}');const result=await prepareRelease(env,root);assert.equal(result.files,5);const dir=join(root,'release-bundle'),manifest=JSON.parse(await readFile(join(dir,'release.json'),'utf8'));assert.equal(manifest.commit,env.GITHUB_SHA);assert.equal(manifest.projectId,env.VITE_FIREBASE_PROJECT_ID);const sums=(await readFile(join(dir,'SHA256SUMS'),'utf8')).trim().split('\n');assert.equal(sums.length,5);for(const sum of sums){const [hash,path]=sum.split('  ');assert.equal(createHash('sha256').update(await readFile(join(dir,path!))).digest('hex'),hash);}await assert.rejects(prepareRelease(env,root));}finally{await rm(root,{recursive:true,force:true});}});
