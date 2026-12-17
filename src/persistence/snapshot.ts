@@ -2,6 +2,7 @@ import {createSpatialWorld,type SpatialWorld} from '../simulation/spatial.ts';
 import {jobs,type World,type Villager} from '../simulation/world.ts';
 import {validTechnologies,hasTechnology,STORAGE_BONUS} from '../simulation/technology.ts';
 import {resources,type Inventory} from '../simulation/inventory.ts';
+import {lodgingSlots} from '../simulation/bed-slots.ts';
 import {validFootprint} from '../simulation/footprint.ts';
 import {hutStages,completed} from '../simulation/construction.ts';
 import {validExpandedPen} from '../simulation/pen-expansion.ts';
@@ -73,7 +74,7 @@ export function validateSnapshot(s:Snapshot):void{
  const stores=d.buildings.filter(b=>b.kind==='almacén');check(stores.length<=MAX_STORAGE_BUILDINGS,'límite de almacenes');
  for(const b of stores)check((completed(b)||b.level===1)&&!d.beds.has(b.id)&&!d.homes?.has(b.id)&&!d.families?.pregnancies.has(b.id)&&!d.families?.nurseries.has(b.id),'almacén construible');
  check(d.depot.inventory.capacity>=storageBonus(d.buildings)+(hasTechnology(w,'almacenaje')?STORAGE_BONUS:0),'capacidad de almacenes');
- for(const [id,owner] of d.beds)check(buildingIds.has(id)&&ids.has(owner),'cama');
+ const bedKeys=new Set(d.buildings.flatMap(b=>lodgingSlots(b).map(slot=>slot.key)));for(const [id,owner] of d.beds)check(bedKeys.has(id)&&ids.has(owner),'cama');
  for(const [id,slot] of d.crews)check(ids.has(id)&&buildingIds.has(slot.buildingId)&&point(slot.point),'cuadrilla');
  if(d.homes){check(d.homes instanceof Map,'hogares');for(const [id,h] of d.homes)check(buildingIds.has(id)&&h.buildingId===id&&h.members.length===2&&h.members.every(x=>ids.has(x)),'hogar');}
  if(d.lifecycle){check(d.lifecycle.deceased instanceof Map&&d.lifecycle.nextYear instanceof Map&&d.lifecycle.learning instanceof Map,'historia');for(const [id,r] of d.lifecycle.deceased){person(r.person);check(id===r.person.id&&!ids.has(id)&&point(r.position)&&integer(r.tick,0,w.tick),'archivo histórico');}}

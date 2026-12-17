@@ -3,6 +3,7 @@ import type {Building} from '../simulation/construction.ts';
 import {constructionView,roofVisible} from './construction-view.ts';
 import {createChiefVisual,updateChiefConstruction,type ChiefVisual} from './chief-premium.ts';
 import {createFamilyHomeVisual,updateFamilyConstruction,type FamilyHomeVisual} from './family-home.ts';
+import {bedCapacity} from '../simulation/bed-slots.ts';
 import {builtHomeLevel,homeDimensions} from '../simulation/footprint.ts';
 import {terrainHeight} from '../world/terrain.ts';
 
@@ -11,7 +12,7 @@ function box(group:THREE.Group,color:number,x:number,y:number,z:number,w:number,
  const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color,flatShading:true}));
  mesh.position.set(x,y,z);group.add(mesh);return mesh;
 }
-export interface HutModel {root:THREE.Group;stages:THREE.Group[];woodStock:THREE.Group;stoneStock:THREE.Group;outline:THREE.Mesh; improvements:THREE.Group[];singleBed:THREE.Group;familyBeds:THREE.Group;singleCover:THREE.Mesh;cradle:THREE.Group;chiefVisual?:ChiefVisual;familyVisual?:FamilyHomeVisual}
+export interface HutModel {root:THREE.Group;stages:THREE.Group[];woodStock:THREE.Group;stoneStock:THREE.Group;outline:THREE.Mesh; improvements:THREE.Group[];singleBed:THREE.Group;familyBeds:THREE.Group;singleCover:THREE.Mesh;cradle:THREE.Group;extraBeds:THREE.Group;chiefVisual?:ChiefVisual;familyVisual?:FamilyHomeVisual}
 export function createHutModel(b:Building):HutModel {
  const root=new THREE.Group();root.position.set(b.center.x,terrainHeight(b.center.x,b.center.z),b.center.z);root.rotation.y=b.rotation*Math.PI/2;
  const dims=homeDimensions[b.kind==='cabaña'?builtHomeLevel({ ...b,footprint:b.footprint, ...(b.previousFootprint?{previousFootprint:b.footprint}:{}) }):1];
@@ -43,6 +44,8 @@ export function createHutModel(b:Building):HutModel {
  bed(singleBed,0);
  bed(familyBeds,-.63);bed(familyBeds,.63);
  for(const x of [-.63,.63])box(familyBeds,0x9d8a61,x,.48,-.15,.77,.06,1.05);
+ const extraBeds=new THREE.Group();extraBeds.name='additional sleeping beds';finish!.add(extraBeds);
+ if(!chiefHouse&&bedCapacity(b)>=3){for(const x of bedCapacity(b)===4?[-1.76,1.76]:[-1.76]){const frame=new THREE.Group();frame.name='additional bed';extraBeds.add(frame);bed(frame,x);box(frame,0x879478,x,.48,-.15,.74,.06,1.05);for(const z of [-.5,.1])box(frame,0xe0c49a,x,.52,z,.72,.01,.05);}}
  const cradle=new THREE.Group();finish!.add(cradle);
  box(cradle,wood,0,.38,-.94,.38,.12,.58);
  box(cradle,0xe5d5b3,0,.46,-.94,.34,.04,.52);
@@ -66,7 +69,7 @@ export function createHutModel(b:Building):HutModel {
  const singleCover=box(improvements[3]!,0xc0a56a,0,.48,0,.77,.08,1.7);
  const familyVisual=!chiefHouse?createFamilyHomeVisual(b,stages,singleBed,familyBeds,cradle,improvements):undefined;
  if(familyVisual)singleCover.position.y=.455;
- const model={root,stages,woodStock,stoneStock,outline,improvements,singleBed,familyBeds,singleCover,cradle,...(chiefVisual?{chiefVisual}:{}),...(familyVisual?{familyVisual}:{})};updateHutModel(model,b);return model;
+ const model={root,stages,woodStock,stoneStock,outline,improvements,singleBed,familyBeds,singleCover,cradle,extraBeds,...(chiefVisual?{chiefVisual}:{}),...(familyVisual?{familyVisual}:{})};updateHutModel(model,b);return model;
 }
 export function updateHutModel(model:HutModel,b:Building,opened=false,occupied=false,family=false,nursery=false){
  const v=constructionView(b);
@@ -74,7 +77,7 @@ export function updateHutModel(model:HutModel,b:Building,opened=false,occupied=f
  if(model.chiefVisual)updateChiefConstruction(model.chiefVisual,b,opened,occupied);
  if(model.familyVisual)updateFamilyConstruction(model.familyVisual,b,opened,occupied);
  model.improvements.forEach((g,i)=>{g.visible=v.finished&&b.level>=i+2;});
- model.singleBed.visible=!family;model.familyBeds.visible=family;model.singleCover.visible=!family&&!model.familyVisual;model.cradle.visible=v.finished&&nursery&&b.level>=3;
+ const multiple=b.kind==='cabaña'&&bedCapacity(b)>=2;model.singleBed.visible=!family&&!multiple;model.familyBeds.visible=family||multiple;model.extraBeds.visible=v.finished&&bedCapacity(b)>=3;model.singleCover.visible=!family&&!model.familyVisual;model.cradle.visible=v.finished&&nursery&&b.level>=3;
  model.outline.visible=!v.finished||b.upgrade!==null;model.woodStock.visible=v.wood>0;model.stoneStock.visible=v.stone>0;
  model.woodStock.children.forEach((m,i)=>{m.visible=i<v.wood;});model.stoneStock.children.forEach((m,i)=>{m.visible=i<v.stone;});
 }

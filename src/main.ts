@@ -30,7 +30,7 @@ import {resourceNotice} from './simulation/notices.ts';
 import {createNotice,updateNotice} from './render/notices.ts';
 import {isServiceBuilding,canPlaceService,kitchenSeats,kitchenCapacity,practiceLane,practiceStation} from './simulation/services.ts';
 import {createServiceModel,updateServiceModel} from './render/services.ts';
-import {constructionView,upgradeView,bedPose} from './render/construction-view.ts';
+import {constructionView,upgradeView} from './render/construction-view.ts';
 import {updateFamilyCutaway} from './render/family-home.ts';
 import {animateChiefVisual,updateChiefCutaway} from './render/chief-premium.ts';
 import {environmentAt} from './simulation/environment.ts';
@@ -81,7 +81,8 @@ import {startRitual,cancelRitual,offeringTotal} from './simulation/ritual.ts';
 import {crewCapacity} from './simulation/crew.ts';
 import {bondStage} from './simulation/social.ts';
 import {homeOf} from './simulation/homes.ts';
-import {familySleeping} from './render/home-view.ts';
+import {bedCapacity,lodgingSlots} from './simulation/bed-slots.ts';
+import {familySleeping,lodgingSleeping} from './render/home-view.ts';
 import {nurseryFor,GESTATION_TICKS} from './simulation/families.ts';
 import {familyTree,peopleIndex,type Relative} from './simulation/genealogy.ts';
 import {IndexedDbSaveRepository,SAVE_SLOTS,validSlot,type SaveRepository,type SaveSummary} from './persistence/repository.ts';
@@ -439,6 +440,7 @@ function syncBuildings(){
    if(home&&b.level>=3||nursery){const familyRow=document.createElement('small');familyRow.textContent=nursery?'Cuna ocupada: '+(world.villagers.find(v=>v.id===nursery.childId)?.name??nursery.childId):pregnancy?'Gestación: '+pregnancy.progress+'/'+GESTATION_TICKS+' · Nacimiento al regresar al hogar':'Cuna disponible · 1 plaza infantil';row.append(familyRow);}
    const roof=document.createElement('button');roof.type='button';roof.textContent=openedHuts.has(b.id)?'Techo automático':'Ver interior';roof.setAttribute('aria-pressed',String(openedHuts.has(b.id)));
    roof.onclick=()=>{if(openedHuts.has(b.id))openedHuts.delete(b.id);else openedHuts.add(b.id);syncBuildings();};
+   if(b.kind==='cabaña'&&bedCapacity(b)>=2){const slots=lodgingSlots(b),reserved=slots.filter(slot=>spatial.beds.has(slot.key)).length;occupancy.textContent=home?'Hogar familiar · '+bedCapacity(b)+' camas · 2 para padres · '+reserved+' adicionales reservadas':bedCapacity(b)+' camas · '+reserved+' reservadas · '+(bedCapacity(b)-reserved)+' libres';}
    row.append(occupancy,roof);if(b.kind==='cabaña'){const area=document.createElement('small');area.textContent='Superficie: '+builtCells(b).length+' celdas'+(b.previousFootprint?' · Ampliación reservada: '+b.footprint.length+' celdas':'');row.append(area);}
    if(upgrade.canRequest&&upgrade.next){const button=document.createElement('button');button.type='button';button.textContent='Mejorar a Nv. '+(b.level+1)+' · '+upgrade.next.madera+' madera / '+upgrade.next.piedra+' piedra';button.onclick=()=>{const result=requestSpatialUpgrade(spatial,b);if(result.ok)hud();else button.textContent=result.reason+' · Reintentar';};row.append(button);}
   }
@@ -922,7 +924,7 @@ renderer.setAnimationLoop(now=>{if(document.hidden){last=now;return;}const rawDe
  const dx=a.position.x-a.previous.x,dz=a.position.z-a.previous.z;
  const moving=dx!==0||dz!==0;
  const familyRest=v.activity==='dormir'&&a.executing&&!moving?familySleeping(spatial.homes,spatial.buildings,v.id,a.position):null;
- const sleeping=spatial.buildings.find(b=>spatial.beds.get(b.id)===v.id&&v.activity==='dormir'&&a.executing&&!moving&&a.position.x===b.center.x&&a.position.z===b.center.z);
+ const sleeping=v.activity==='dormir'&&a.executing&&!moving?lodgingSleeping(spatial.buildings,spatial.beds,v.id,a.position):null;
  g.position.set(p.x,terrainHeight(p.x,p.z),p.z);
  if(moving)g.rotation.y=Math.atan2(dx,dz);
  else if(a.executing&&v.activity==='comer')g.rotation.y=spatial.kitchen?.buildingId?Math.atan2(spatial.kitchen.hearth.x-p.x,spatial.kitchen.hearth.z-p.z):Math.atan2(-p.x,-p.z);
@@ -982,7 +984,7 @@ renderer.setAnimationLoop(now=>{if(document.hidden){last=now;return;}const rawDe
  }
  if(a.infantCare==='feeding'&&a.executing&&!moving){const n=spatial.families&&[...spatial.families.nurseries.values()].find(n=>n.parents.includes(v.id)&&spatial.buildings.some(b=>b.id===n.buildingId&&b.center.x===a.position.x&&b.center.z===a.position.z));const b=spatial.buildings.find(b=>b.id===n?.buildingId);if(b){g.rotation.y=b.rotation*Math.PI/2+Math.PI;m.body.rotation.x=.28;m.leftArm.rotation.x=-.9;m.rightArm.rotation.x=-.7+Math.sin(elapsed*5)*.20;}}
  if(familyRest){const {building,pose}=familyRest;g.position.set(pose.x,terrainHeight(building.center.x,building.center.z)+.46,pose.z);g.rotation.y=pose.yaw;m.body.position.y=.04;}
- else if(sleeping){const bed=bedPose(sleeping);g.position.set(bed.x,terrainHeight(sleeping.center.x,sleeping.center.z)+.46,bed.z);g.rotation.y=bed.yaw;m.body.position.y=.04;}
+ else if(sleeping){const {building,pose}=sleeping;g.position.set(pose.x,terrainHeight(building.center.x,building.center.z)+.46,pose.z);g.rotation.y=pose.yaw;m.body.position.y=.04;}
  else if(spatial.buildings.some(b=>b.stage>=2&&insideHut(b,p)))g.position.y+=.24;
 });updateTrader(traderModel,spatial.trade,acc,elapsed);updateWarriorModel(raidWarriorModel,spatial.raids?.active,acc,elapsed);for(const c of spatial.territory?.rivals??[]){const models=rivalResidents.get(c.id);if(models)updateRivalResidents(models,c,acc,elapsed);}if(faunaModel&&spatial.fauna)updateFaunaModel(faunaModel,spatial.fauna,acc,elapsed,spatial.pen);if(kitchenModel&&spatial.kitchen)updateKitchenModel(kitchenModel,spatial.kitchen,world.food,world.villagers.some(v=>{const a=spatial.agents.get(v.id)!;return kitchenAction(spatial.kitchen,v,a,a.position.x!==a.previous.x||a.position.z!==a.previous.z)==='cooking';}),elapsed);fire.scale.y=1+Math.sin(elapsed*10)*.1;}if(following){const m=avatars.find(a=>a.root.userData.villagerId===selectedId);if(m){const shift=m.root.position.clone().add(new THREE.Vector3(0,.8,0)).sub(controls.target);shift.multiplyScalar(Math.min(1,delta*5));controls.target.add(shift);camera.position.add(shift);}}controls.update();const half=WORLD_SIZE/2;const dx=Math.max(-half,Math.min(half,controls.target.x))-controls.target.x;const dz=Math.max(-half,Math.min(half,controls.target.z))-controls.target.z;if(dx||dz){controls.target.x+=dx;controls.target.z+=dz;camera.position.x+=dx;camera.position.z+=dz;}atmosphere.update(world.tick,acc,controls.target,window.innerWidth<=650,environmentStatus);for(const [id,model] of hutModels){const dy=camera.position.y-model.root.position.y,dist=Math.hypot(camera.position.x-model.root.position.x,dy,camera.position.z-model.root.position.z),elevation=dist>0?dy/dist:1;if(model.familyVisual)updateFamilyCutaway(model.familyVisual,elevation,selectedBuildingId===id);if(model.chiefVisual){updateChiefCutaway(model.chiefVisual,elevation,selectedBuildingId===id);const leader=chief.id?spatial.agents.get(chief.id):undefined;animateChiefVisual(model.chiefVisual,elapsed,environmentAt(world.tick,acc).daylight,leader?.chiefLeisure);}}if(selectedId&&!detail.hidden&&!management.hidden&&portraitCanvas.getClientRects().length){const selected=world.villagers.find(v=>v.id===selectedId);if(selected)portrait.render(renderer,selected,expressionFor(selected,spatial.agents.get(selected.id)),elapsed,now);}renderer.render(scene,camera);addFrame(frameSample,rawDelta,tickMs,tickCount);if(frameSample.seconds>=2){const report=frameReport(frameSample);frameLabel.textContent=report.fps+' FPS · Simulación '+(report.tickMs===null?'sin ticks':report.tickMs+' ms/tick')+' · '+renderer.info.render.calls+' llamadas de dibujo · '+renderer.info.render.triangles+' triángulos';frameSample=createFrameSample();}});
 }

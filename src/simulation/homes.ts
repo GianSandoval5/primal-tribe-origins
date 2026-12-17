@@ -1,4 +1,5 @@
 import {completed,type Building} from './construction.ts';
+import {hasBedReservations} from './bed-slots.ts';
 import {familyBedPoints} from './interiors.ts';
 import {findPath,type Grid,type Point} from '../world/navigation.ts';
 import type {World,Villager} from './world.ts';
@@ -13,7 +14,7 @@ export function reconcileHomes(homes:Homes,w:World,buildings:readonly Building[]
  for(const a of w.villagers){const partner=a.partnerId;if(!partner||!mutual(w,a.id,partner)||homeOf(homes,a.id)||homeOf(homes,partner))continue;
   const p=positions.get(a.id),q=positions.get(partner);if(!p||!q)continue;
   let best:Building|undefined,distance=Infinity;
-  for(const b of buildings){if(b.kind!=='cabaña'||!completed(b)||b.level<2||homes.has(b.id)||beds.has(b.id)||[...positions.values()].some(pos=>b.footprint.some(cell=>same(pos,cell))))continue;
+  for(const b of buildings){if(b.kind!=='cabaña'||!completed(b)||b.level<2||homes.has(b.id)||hasBedReservations(b,beds)||[...positions.values()].some(pos=>b.footprint.some(cell=>same(pos,cell))))continue;
    const [left,right]=familyBedPoints(b);const x=findPath(grid,p,left),y=findPath(grid,q,right);if(!x||!y)continue;
    if(x.length+y.length<distance){distance=x.length+y.length;best=b;}
   }
