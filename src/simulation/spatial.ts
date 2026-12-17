@@ -29,6 +29,7 @@ import {stepRaids} from './raid-spatial.ts';
 import {stepRivalResidents} from './rivals-spatial.ts';
 import {stepTrade} from './trade-spatial.ts';
 import {recordTrails,type Trails} from './trails.ts';
+import {recordHistory} from './history.ts';
 import {autoDispatchExpedition,expeditionGrid,arriveExpedition,cancelInvalidExpedition,recordMilestones,type TribeProgress} from './progress.ts';
 import {createCopperWorks,planMetals,executeMetals,TIN_STOCK,IRON_STOCK,type CopperWorks} from './copper.ts';
 import type {TradeJourney} from './trade.ts';
@@ -547,6 +548,7 @@ function admitDiner(world:World,s:SpatialWorld,v:Villager,chief?:ChiefState):boo
 }
 export function familyFoodReserve(world:World,spatial:SpatialWorld){return spatial.kitchen?.service&&world.food>0?world.food+rawFood(spatial.depot.inventory):world.food;}
 export function stepSpatial(world:World,spatial:SpatialWorld,chief?:ChiefState,settlement=false):void {
+ if(settlement||world.history!==undefined)recordHistory(world,spatial);
  cancelInvalidExpedition(world,spatial);autoDispatchExpedition(world,spatial);
  if(spatial.wildFruit){refreshWildFruit(spatial);regenerateFruit(spatial.wildFruit,world.tick+1);}
  if(!spatial.fishing&&world.villagers.some(v=>v.job==='pescador'))enableFishing(spatial);
@@ -612,6 +614,7 @@ export function stepSpatial(world:World,spatial:SpatialWorld,chief?:ChiefState,s
  if(!spatial.raids?.active)recordClubRest(world,spatial.buildings,spatial.agents);
  if(settlement||spatial.trails){spatial.trails??=new Map();recordTrails(spatial.trails,spatial.agents.values(),new Set(spatial.buildings.flatMap(b=>b.footprint.map(p=>p.x+','+p.z))));}
  cancelInvalidExpedition(world,spatial);recordMilestones(world,spatial);
+ if(settlement||world.history!==undefined)recordHistory(world,spatial);
 }
 export function displayPosition(a:AgentTravel,fraction:number):Point {
  const t=Math.max(0,Math.min(1,fraction));
