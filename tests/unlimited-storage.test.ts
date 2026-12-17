@@ -1,0 +1,76 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createWorld,createFoundingWorld} from '../src/simulation/world.ts';
+import {createSpatialWorld} from '../src/simulation/spatial.ts';
+import {preparePlayableCamp} from '../src/simulation/settlement.ts';
+import {createChief} from '../src/simulation/chief.ts';
+import {createTerritory,quoteExpansion,expansionShortfall} from '../src/simulation/territory.ts';
+import {startRitual,executeRitual,cancelRitual} from '../src/simulation/ritual.ts';
+import {createInventory,deposit,withdraw,transfer,quantity,freeCapacity,usedCapacity} from '../src/simulation/inventory.ts';
+import {rawSpace,planFoodWork,executeFoodWork} from '../src/simulation/kitchen.ts';
+import {captureSnapshot,restoreSnapshot} from '../src/persistence/snapshot.ts';
+import {prepareCloudRecord,decodeCloudRecord} from '../src/cloud/record.ts';
+const grid={min:-47,max:47,walkable:()=>true};
+test('full existing communal depot migrates without losing resources and accepts food beyond old total and raw limits',()=>{
+ const w=createWorld(),s=createSpatialWorld(w,grid,[]),bag=s.depot.inventory;
+ assert.ok(deposit(bag,'madera',141));assert.ok(deposit(bag,'piedra',99));
+ assert.equal(freeCapacity(bag),0);
+ preparePlayableCamp(w,s,false);
+ assert.equal(bag.unlimited,true);assert.equal(usedCapacity(bag),240);
+ assert.ok(rawSpace(bag)>60);
+ const worker=w.villagers[0]!;worker.job='recolector';worker.activity='trabajar';
+ assert.ok(deposit(worker.inventory,'fruta',12));
+ const action=planFoodWork(null,worker,s.depot.position,s.depot,0)!;
+ assert.equal(action.kind,'store');
+ assert.ok(executeFoodWork(null,w,worker,s.depot.position,s.depot,s.depot.position,action));
+ assert.equal(quantity(bag,'fruta'),12);
+ assert.ok(deposit(bag,'peces',1000));assert.ok(deposit(bag,'carne',1000));assert.ok(deposit(bag,'madera',10000));
+ assert.equal(quantity(bag,'piedra'),99);assert.ok(usedCapacity(bag)>12000);
+ const personal=createInventory(12);
+ assert.ok(transfer(bag,personal,'madera',12));assert.equal(deposit(personal,'fruta',1),false);
+ assert.equal(freeCapacity(personal),0);
+ const snap=captureSnapshot(w,s,createChief(w));
+ const record=prepareCloudRecord('test-owner','1',snap);
+ const restored=restoreSnapshot(decodeCloudRecord(record,'test-owner','1').snapshot,grid);
+ assert.deepEqual(restored.spatial.depot.inventory,bag);
+ assert.equal(restored.spatial.depot.inventory.unlimited,true);
+ const invalid=structuredClone(snap);invalid.world.villagers[0]!.inventory.unlimited=true;
+ assert.throws(()=>prepareCloudRecord('test-owner','1',invalid));
+});
+test('new playable tribe also receives unlimited communal capacity, not unlimited personal bags',()=>{
+ const w=createFoundingWorld(),s=createSpatialWorld(w);preparePlayableCamp(w,s,true);
+ assert.equal(s.depot.inventory.unlimited,true);
+ assert.ok(w.villagers.every(v=>v.inventory.unlimited===undefined));
+});
+test('screenshot stock reports exactly twelve missing fruits and can start expansion after depositing them',()=>{
+ const w=createWorld(),s=createSpatialWorld(w,grid,[]),chief=createChief(w),bag=s.depot.inventory;
+ s.territory=createTerritory(s.grid,[])!;const t=s.territory;t.altar={x:2,z:2};
+ deposit(bag,'madera',141);deposit(bag,'piedra',99);
+ preparePlayableCamp(w,s,false);
+ const id='sector:0,1';
+ assert.deepEqual(expansionShortfall(t,bag),{madera:0,piedra:0,fruta:12});
+ const q=quoteExpansion(t,s.grid,s.depot.position,bag,w,chief,chief.id!,id);
+ assert.equal(q.ok,false);
+ assert.ok(deposit(bag,'fruta',4));
+ assert.equal(quoteExpansion(t,s.grid,s.depot.position,bag,w,chief,chief.id!,id).ok,false);
+ assert.ok(deposit(bag,'fruta',8));
+ assert.deepEqual(expansionShortfall(t,bag),{madera:0,piedra:0,fruta:0});
+ assert.ok(startRitual(t,s.grid,s.depot,w,chief,id).ok);
+ assert.equal(quantity(bag,'fruta'),8);
+ // A paid offering must not stall if the remaining food is consumed.
+ assert.ok(withdraw(bag,'fruta',8));
+ const v=w.villagers.find(v=>v.id===chief.id)!;v.activity='trabajar';
+ for(let i=0;i<6;i++){assert.equal(executeRitual(t,s.grid,s.depot,w,chief,v,s.depot.position),'pickup');assert.equal(executeRitual(t,s.grid,s.depot,w,chief,v,t.altar!),'deliver');}
+ for(let i=0;i<3;i++)assert.equal(executeRitual(t,s.grid,s.depot,w,chief,v,t.altar!),'ceremony');
+ assert.ok(t.owned.includes(id));assert.equal(t.ritual,undefined);
+ assert.equal(quantity(bag,'madera'),129);assert.equal(quantity(bag,'piedra'),91);assert.equal(quantity(bag,'fruta'),0);
+});
+test('cancelling an offering always returns escrow even when the old capacity is exceeded',()=>{
+ const w=createWorld(),s=createSpatialWorld(w,grid,[]),chief=createChief(w),bag=s.depot.inventory;
+ preparePlayableCamp(w,s,false);s.territory=createTerritory(s.grid,[])!;const t=s.territory;t.altar={x:2,z:2};
+ deposit(bag,'madera',24);deposit(bag,'piedra',14);deposit(bag,'fruta',12);
+ assert.ok(startRitual(t,s.grid,s.depot,w,chief,'sector:0,1').ok);
+ assert.ok(deposit(bag,'madera',2000));assert.ok(cancelRitual(t,bag));
+ assert.equal(quantity(bag,'madera'),2024);assert.equal(quantity(bag,'piedra'),14);assert.equal(quantity(bag,'fruta'),12);
+ assert.equal(cancelRitual(t,bag),false);
+});
