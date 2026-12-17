@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {jobs,type Job,type Villager} from './simulation/world.ts';
 import './style.css';
+import {expressionFor} from './render/expression.ts';
+import {VillagerPortrait} from './render/portrait.ts';
 import {createVillagerModel,animateVillager} from './render/villager.ts';
 import {isSelectionTap} from './render/pose.ts';
 import {assignJob} from './simulation/orders.ts';
@@ -481,6 +483,8 @@ const people=document.querySelector<HTMLElement>('#people')!;
 const detail=document.querySelector<HTMLElement>('#detail')!;
 const detailName=document.querySelector<HTMLElement>('#detail-name')!;
 const detailStatus=document.querySelector<HTMLElement>('#detail-status')!;
+const portraitCanvas=document.createElement('canvas');portraitCanvas.className='villager-portrait';portraitCanvas.setAttribute('role','img');portraitCanvas.setAttribute('aria-label','Retrato 3D del habitante seleccionado');detailName.after(portraitCanvas);const portrait=new VillagerPortrait(portraitCanvas);
+const emotionLabel=document.createElement('small');emotionLabel.className='villager-emotion';portraitCanvas.after(emotionLabel);
 const maceSkillLabel=document.querySelector<HTMLElement>('#mace-skill')!;
 const archerySkill=document.querySelector<HTMLElement>('#archery-skill')!;
 const workerTools=document.querySelector<HTMLElement>('#worker-tools')!;
@@ -632,7 +636,8 @@ enrollButton.onclick=()=>{const v=world.villagers.find(v=>v.id===selectedId);if(
 const socialBonds=document.querySelector<HTMLElement>('#social-bonds')!;
 function updateDetail(){
  const v=world.villagers.find(v=>v.id===selectedId);detail.hidden=!v;
- if(!v)return;
+ if(!v){portrait.clear();return;}
+ emotionLabel.textContent='Expresión: '+expressionFor(v,spatial.agents.get(v.id)).emotion;portraitCanvas.setAttribute('aria-label','Retrato 3D de '+v.name);
  detailJob.value=v.job;detailJob.disabled=v.ageYears<18;
  const learning=spatial.lifecycle?.learning.get(v.id)??0;learningStatus.textContent='Formación: '+learning+'/100 · Especialidad: '+(v.specialty??'sin elegir')+' · Especialización a partir de '+SPECIALTY_THRESHOLD;enrollButton.hidden=!spatial.lifecycle||v.ageYears<18||v.job==='maestro'||learning>=SPECIALTY_THRESHOLD;enrollButton.textContent=v.enrolled?'Cancelar formación de adulto':'Inscribir en formación';specialtyButton.hidden=!canSpecialize(v,spatial.lifecycle);specialtyButton.textContent='Especializar en '+v.job+' (+1 por acción de trabajo)';
  const skill=spatial.archery?skillView(spatial.archery,v.id):null;
@@ -919,7 +924,7 @@ renderer.setAnimationLoop(now=>{if(document.hidden){last=now;return;}const rawDe
  const action=kitchenAction(spatial.kitchen,v,a,moving);
  if(action==='dining'||action==='waiting')g.rotation.y=spatial.kitchen?.buildingId?Math.atan2(spatial.kitchen.hearth.x-p.x,spatial.kitchen.hearth.z-p.z):diningYaw(a.position);
  if(action==='cooking')g.rotation.y=Math.PI;
- animateVillager(m,a.executing?v:{...v,activity:'descansar'},moving,elapsed+i*.25,a.chiefLeisure&&!moving?'waiting':action);
+ animateVillager(m,a.executing?v:{...v,activity:'descansar'},moving,elapsed+i*.25,a.chiefLeisure&&!moving?'waiting':action,expressionFor(v,a));
  if(a.chiefLeisure&&!moving){if(a.chiefLeisure==='rocking')m.body.rotation.x=.09*Math.sin(elapsed*2.2);if(a.chiefLeisure==='hammock')m.body.rotation.z=.10*Math.sin(elapsed*1.7);if(a.chiefLeisure==='pool'){m.body.position.y=-.30;m.rightArm.rotation.x=-1.1;}}
  const elderlyWalk=v.ageYears>=60&&moving&&v.activity==='descansar'&&!a.infantCare&&!a.socialAction&&spatial.territory?.ritual?.chiefId!==v.id;
  m.staff.visible=elderlyWalk;
@@ -960,6 +965,6 @@ renderer.setAnimationLoop(now=>{if(document.hidden){last=now;return;}const rawDe
  if(familyRest){const {building,pose}=familyRest;g.position.set(pose.x,terrainHeight(building.center.x,building.center.z)+.46,pose.z);g.rotation.y=pose.yaw;m.body.position.y=.04;}
  else if(sleeping){const bed=bedPose(sleeping);g.position.set(bed.x,terrainHeight(sleeping.center.x,sleeping.center.z)+.46,bed.z);g.rotation.y=bed.yaw;m.body.position.y=.04;}
  else if(spatial.buildings.some(b=>b.stage>=2&&insideHut(b,p)))g.position.y+=.24;
-});updateTrader(traderModel,spatial.trade,acc,elapsed);updateWarriorModel(raidWarriorModel,spatial.raids?.active,acc,elapsed);for(const c of spatial.territory?.rivals??[]){const models=rivalResidents.get(c.id);if(models)updateRivalResidents(models,c,acc,elapsed);}if(faunaModel&&spatial.fauna)updateFaunaModel(faunaModel,spatial.fauna,acc,elapsed,spatial.pen);if(kitchenModel&&spatial.kitchen)updateKitchenModel(kitchenModel,spatial.kitchen,world.food,world.villagers.some(v=>{const a=spatial.agents.get(v.id)!;return kitchenAction(spatial.kitchen,v,a,a.position.x!==a.previous.x||a.position.z!==a.previous.z)==='cooking';}),elapsed);fire.scale.y=1+Math.sin(elapsed*10)*.1;}if(following){const m=avatars.find(a=>a.root.userData.villagerId===selectedId);if(m){const shift=m.root.position.clone().add(new THREE.Vector3(0,.8,0)).sub(controls.target);shift.multiplyScalar(Math.min(1,delta*5));controls.target.add(shift);camera.position.add(shift);}}controls.update();const half=WORLD_SIZE/2;const dx=Math.max(-half,Math.min(half,controls.target.x))-controls.target.x;const dz=Math.max(-half,Math.min(half,controls.target.z))-controls.target.z;if(dx||dz){controls.target.x+=dx;controls.target.z+=dz;camera.position.x+=dx;camera.position.z+=dz;}atmosphere.update(world.tick,acc,controls.target,window.innerWidth<=650,environmentStatus);renderer.render(scene,camera);addFrame(frameSample,rawDelta,tickMs,tickCount);if(frameSample.seconds>=2){const report=frameReport(frameSample);frameLabel.textContent=report.fps+' FPS · Simulación '+(report.tickMs===null?'sin ticks':report.tickMs+' ms/tick')+' · '+renderer.info.render.calls+' llamadas de dibujo · '+renderer.info.render.triangles+' triángulos';frameSample=createFrameSample();}});
+});updateTrader(traderModel,spatial.trade,acc,elapsed);updateWarriorModel(raidWarriorModel,spatial.raids?.active,acc,elapsed);for(const c of spatial.territory?.rivals??[]){const models=rivalResidents.get(c.id);if(models)updateRivalResidents(models,c,acc,elapsed);}if(faunaModel&&spatial.fauna)updateFaunaModel(faunaModel,spatial.fauna,acc,elapsed,spatial.pen);if(kitchenModel&&spatial.kitchen)updateKitchenModel(kitchenModel,spatial.kitchen,world.food,world.villagers.some(v=>{const a=spatial.agents.get(v.id)!;return kitchenAction(spatial.kitchen,v,a,a.position.x!==a.previous.x||a.position.z!==a.previous.z)==='cooking';}),elapsed);fire.scale.y=1+Math.sin(elapsed*10)*.1;}if(following){const m=avatars.find(a=>a.root.userData.villagerId===selectedId);if(m){const shift=m.root.position.clone().add(new THREE.Vector3(0,.8,0)).sub(controls.target);shift.multiplyScalar(Math.min(1,delta*5));controls.target.add(shift);camera.position.add(shift);}}controls.update();const half=WORLD_SIZE/2;const dx=Math.max(-half,Math.min(half,controls.target.x))-controls.target.x;const dz=Math.max(-half,Math.min(half,controls.target.z))-controls.target.z;if(dx||dz){controls.target.x+=dx;controls.target.z+=dz;camera.position.x+=dx;camera.position.z+=dz;}atmosphere.update(world.tick,acc,controls.target,window.innerWidth<=650,environmentStatus);if(selectedId&&!detail.hidden&&!management.hidden&&portraitCanvas.getClientRects().length){const selected=world.villagers.find(v=>v.id===selectedId);if(selected)portrait.render(renderer,selected,expressionFor(selected,spatial.agents.get(selected.id)),elapsed,now);}renderer.render(scene,camera);addFrame(frameSample,rawDelta,tickMs,tickCount);if(frameSample.seconds>=2){const report=frameReport(frameSample);frameLabel.textContent=report.fps+' FPS · Simulación '+(report.tickMs===null?'sin ticks':report.tickMs+' ms/tick')+' · '+renderer.info.render.calls+' llamadas de dibujo · '+renderer.info.render.triangles+' triángulos';frameSample=createFrameSample();}});
 }
 void boot().catch(error=>{const app=document.querySelector<HTMLElement>('#app');if(app)app.textContent='No se pudo iniciar PRIMAL TRIBE: '+String(error);console.error(error);});
