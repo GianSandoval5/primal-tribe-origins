@@ -6,6 +6,8 @@ import type {World} from './world.ts';
 
 // The browser game starts without a kitchen. Historic open-air kitchens are retired without losing food.
 export function preparePlayableCamp(w:World,s:SpatialWorld,newGame:boolean):void{
+ // Only communal stock is unbounded; personal bags and building materials retain limits.
+ s.depot.inventory.unlimited=true;
  if(newGame){
   w.food=0;
   for(const v of w.villagers)if(v.job==='cocinero')v.job='sin asignar';
