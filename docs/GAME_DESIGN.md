@@ -28,3 +28,6 @@ Prueba integral de aceptación: ordenar construir, transportar madera, iniciar o
 
 ## Mejora posterior al lanzamiento — Gestión contextual
 Nuevas partidas con 14 habitantes; partidas existentes intactas. Gestión abre un menú de diez categorías. Seleccionar habitante o edificio muestra solo su ficha, con acciones existentes, y permite volver al menú. Instalaciones comunales seleccionables muestran el panel asociado. No cambia la propiedad de datos ni se crean nuevas mecánicas.
+
+## Residencia y armería
+Nueva tribu de 14: residencia privada terminada del jefe, descanso y ocio; armería por etapas y niveles, armas y equipo físico con traslado y asignación desde depósito. Caza/ pesca requieren el equipo correspondiente. Los objetos guardados no son recompensas infinitas; cada fabricación consume recursos. El combate individual sigue fuera de este incremento.

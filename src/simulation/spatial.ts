@@ -352,6 +352,7 @@ function arriveAgent(world:World,spatial:SpatialWorld,v:Villager,chief?:ChiefSta
   if(same(a.position,goal)){a.executing=arriveExpedition(p,a.position,spatial.depot.position);return a.executing;}
   const travel=advanceRoute(a.position,a.route,1,1);a.position=travel.position;a.nextIndex=travel.nextIndex;return false;
  }
+ if(spatial.arsenal&&(v.activity==='trabajar'||v.activity==='descansar')&&(spatial.arsenal.pending.has(v.id)||spatial.arsenal.order?.carrier===v.id||v.job==='armero')){if(state)interruptHaul(state,v.id,spatial.nodes);releaseCrew(spatial.crews,v.id);if(spatial.fishing)releaseFishing(spatial.fishing,v.id);if(spatial.fauna)releaseAnimal(spatial.fauna,v.id);if(spatial.archery)releaseLane(spatial.archery,v.id);if(spatial.mace)releaseStation(spatial.mace,v.id);if(spatial.farm)releasePlot(spatial.farm,v.id);if(spatial.pen&&spatial.fauna)releaseTame(spatial.pen,spatial.fauna,v.id);const weaponTurn=arsenalTurn(world,spatial,v,a);if(weaponTurn!==undefined)return weaponTurn;}
  const collection=workshop&&v.activity==='trabajar'?readyTool(workshop,v.id,v.job):undefined;
  if(resource && v.activity==='trabajar'&&!collection){
   if(!state){state=createHaulState();spatial.hauling.set(v.id,state);}
@@ -394,7 +395,6 @@ function arriveAgent(world:World,spatial:SpatialWorld,v:Villager,chief?:ChiefSta
  const privateHouse=spatial.buildings.find(b=>b.kind==='casa del jefe');
  if(chiefRest(privateHouse,v,chief?.id)){const leisure=chiefLeisureGoal(privateHouse!,world.tick);a.destination=leisure.point;a.route=findPath(spatial.grid,a.position,leisure.point);a.nextIndex=1;a.blocked=!a.route;if(!a.route)return false;if(same(a.position,leisure.point)){a.chiefLeisure=leisure.action;a.executing=true;return true;}const travel=advanceRoute(a.position,a.route,1,1);a.position=travel.position;a.nextIndex=travel.nextIndex;return false;}
  if(kitchen?.service){const table=tableServiceTurn(kitchen,world,spatial,v,a);if(table!==undefined)return table;}
- if(spatial.arsenal){const weaponTurn=arsenalTurn(world,spatial,v,a);if(weaponTurn!==undefined)return weaponTurn;}
  const source=destinationFor('trabajar',v.job,slot);
  const foodWorker=kitchen&&v.activity==='trabajar'&&['recolector','cazador','cocinero'].includes(v.job);
  const foodAction=foodWorker?planFoodWork(kitchen!,v,source,spatial.depot,world.food):null;

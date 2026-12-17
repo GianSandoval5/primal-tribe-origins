@@ -69,7 +69,7 @@ export function arsenalTurn(w:World,s:SpatialWorld,v:Villager,a:AgentTravel):boo
  if(order.progress===0&&r.cost.some(([res,n])=>quantity(v.inventory,res)<n)){
   const needs=r.cost.map(([res,n])=>[res,Math.max(0,n-quantity(v.inventory,res))] as const).filter(([,n])=>n>0);
   if(needs.some(([res,n])=>quantity(s.depot.inventory,res)<n)||needs.reduce((n,[,a])=>n+a,0)>freeCapacity(v.inventory)){a.blocked=true;a.route=null;return false;}
-  return go(s,a,s.depot.position,'materials',()=>{if(needs.some(([res,n])=>quantity(s.depot.inventory,res)<n)||needs.reduce((n,[,a])=>n+a,0)>freeCapacity(v.inventory))return false;for(const [res,n] of needs)transfer(s.depot.inventory,v.inventory,res,n);return true;});
+  return go(s,a,s.depot.position,'materials',()=>{if(stock.order!==order||order.progress!==0||order.carrier||needs.some(([res,n])=>quantity(s.depot.inventory,res)<n)||needs.reduce((n,[,a])=>n+a,0)>freeCapacity(v.inventory))return false;for(const [res,n] of needs)transfer(s.depot.inventory,v.inventory,res,n);return true;});
  }
  return go(s,a,b.center,'forge',()=>{if(order.carrier||stock.order!==order)return false;if(order.progress===0){if(r.cost.some(([res,n])=>quantity(v.inventory,res)<n))return false;for(const [res,n] of r.cost)withdraw(v.inventory,res,n);}order.progress++;if(order.progress>=r.work)order.carrier=v.id;return true;});
 }
