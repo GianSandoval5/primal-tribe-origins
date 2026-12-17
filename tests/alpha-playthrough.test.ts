@@ -21,7 +21,7 @@ test('Alpha playthrough: fourteen founders build and staff a kitchen, eat after 
  candidates.sort((a,b)=>Math.hypot(a.x-spatial.depot.position.x,a.z-spatial.depot.position.z)-Math.hypot(b.x-spatial.depot.position.x,b.z-spatial.depot.position.z));
  let kitchen:Building|null=null;
  site:for(const p of candidates)for(const rotation of [0,1,2,3] as Rotation[]){kitchen=placeSpatialBuilding(spatial,'alpha-kitchen','cocina',p,rotation);if(kitchen)break site;}
- assert.ok(kitchen,'valid kitchen site');assert.equal(spatial.kitchen,null);
+ assert.ok(kitchen,'valid kitchen site');assert.equal(({...spatial}).kitchen,null);
  const advance=(state:{world:typeof world;spatial:typeof spatial;chief:typeof chief})=>{stepSpatial(state.world,state.spatial,state.chief,true);reconcileChief(state.world,state.chief);};
  const original={world,spatial,chief};let resumed:ReturnType<typeof restoreSnapshot>|undefined;let meals=0,peakHunger=0,completedAt=0;
  for(let i=0;i<720;i++){
