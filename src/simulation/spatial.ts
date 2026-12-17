@@ -48,6 +48,7 @@ const same=(a:Point,b:Point)=>a.x===b.x&&a.z===b.z;
 export function destinationFor(activity:Activity,job:Job,slot:number):Point {
  const d=directions[slot%directions.length]!;
  const r=activity==='comer'?2:activity==='dormir'?6:activity==='trabajar'?radii[job]:3;
+ if(slot%16>=8){const between:Point[]=[{x:r,z:1},{x:r-1,z:r},{x:-1,z:r},{x:-r,z:r-1},{x:-r,z:-1},{x:1-r,z:-r},{x:1,z:-r},{x:r,z:1-r}];return between[slot%8]!;}
  return {x:d.x*r,z:d.z*r};
 }
 export function createSpatialWorld(world:World,base:Grid=createWorldGrid(),nodes:ResourceNode[]=createResourceNodes(),depot:Depot=createDepot()):SpatialWorld {

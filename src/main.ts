@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import {createWorld,jobs,type Job,type Villager} from './simulation/world.ts';
+import {jobs,type Job,type Villager} from './simulation/world.ts';
 import './style.css';
 import {createVillagerModel,animateVillager} from './render/villager.ts';
 import {isSelectionTap} from './render/pose.ts';
@@ -30,7 +30,9 @@ import {createFarmModel,updateFarmModel} from './render/farm.ts';
 import {plotView,farmSummary,farmView,farmLabels} from './render/farm-view.ts';
 import {farmClimate} from './simulation/farm.ts';
 import {graphicsSettings,graphicsModes,createFrameSample,addFrame,frameReport,type GraphicsMode} from './render/performance.ts';
-import {cameraPreset,cameraModes,panelInitiallyOpen,type CameraMode} from './render/scene-view.ts';
+import {mountManagement,type ManagementView,type ManagementCategory} from './render/management.ts';
+import {createFoundingWorld} from './simulation/world.ts';
+import {cameraPreset,cameraModes,type CameraMode} from './render/scene-view.ts';
 import {enableModelShadows,createLighting} from './render/lighting.ts';
 import {createEnvironmentScene} from './render/environment.ts';
 import {createPenModel,updatePenModel} from './render/pen.ts';
@@ -103,7 +105,7 @@ try{
  const saved=await repository.load(activeSlot);
  if(saved){restored=restoreSnapshot(saved.snapshot);const {snapshot,...metadata}=saved;activeSummary=metadata;startupMessage='Partida '+activeSlot+' recuperada · Tiempo '+saved.tick+'.';}
 }catch(error){startupError='No se pudo abrir la partida '+activeSlot+': '+(error instanceof Error?error.message:String(error));}
-const world=restored?.world??createWorld();
+const world=restored?.world??createFoundingWorld();
 const chief=restored?.chief??createChief(world);
 const spatial=restored?.spatial??createSpatialWorld(world);
 if(!restored){
@@ -219,8 +221,10 @@ applyCamera('aldea');
 cameraMode.onchange=()=>{setFollowing(false);applyCamera(cameraMode.value as CameraMode);};
 const management=document.querySelector<HTMLElement>('#management')!;
 const toggleManagement=document.querySelector<HTMLButtonElement>('#toggle-management')!;
-function setPanelOpen(open:boolean){management.hidden=!open;toggleManagement.setAttribute('aria-expanded',String(open));toggleManagement.textContent=open?'Ocultar gestión':'Gestión';}
-setPanelOpen(panelInitiallyOpen(window.innerWidth));toggleManagement.onclick=()=>setPanelOpen(management.hidden);
+function setPanelOpen(open:boolean){management.hidden=!open;toggleManagement.setAttribute('aria-expanded',String(open));toggleManagement.textContent='Gestión';}
+setPanelOpen(false);
+let managementView:ManagementView={kind:'category',id:'general'};
+function showManagement(view:ManagementView){managementView=view;managementUI.show(view);setPanelOpen(true);}
 const resetCamera=document.querySelector<HTMLButtonElement>('#reset-camera')!;resetCamera.onclick=()=>{setFollowing(false);controls.reset();};
 const sun=createLighting(scene,quality.shadowSize);
 const graphicsPanel=document.createElement('section');graphicsPanel.id='graphics-panel';graphicsPanel.innerHTML='<h2>Rendimiento gráfico</h2><label>Calidad <select aria-label="Calidad gráfica"></select></label><p data-frame-report>FPS y tiempo de simulación pendientes.</p><small>El modo ahorro desactiva sombras y reduce la densidad de píxeles; no altera las reglas del juego.</small>';management.prepend(graphicsPanel);const graphicsSelect=graphicsPanel.querySelector<HTMLSelectElement>('select')!,frameLabel=graphicsPanel.querySelector<HTMLElement>('[data-frame-report]')!;for(const mode of graphicsModes){const option=document.createElement('option');option.value=mode;option.textContent=mode==='auto'?'Automática':mode==='ahorro'?'Ahorro': 'Alta';graphicsSelect.append(option);}graphicsSelect.value=graphicsMode;graphicsSelect.onchange=()=>{graphicsMode=graphicsSelect.value as GraphicsMode;resize();};
@@ -329,7 +333,7 @@ const watchtowerModels=new Map<string,ReturnType<typeof createWatchtowerModel>>(
 const fortificationModels=new Map<string,ReturnType<typeof createFortificationModel>>();
 const wellbeingModels=new Map<string,ReturnType<typeof createWellbeingModel>>();
 const schoolModels=new Map<string,ReturnType<typeof createSchoolModel>>();
-const wellbeingPanel=document.createElement('section');wellbeingPanel.innerHTML='<h2>Agua y bienestar</h2><p>Construye un pozo para activar sed y salud. Una clínica y un curandero atienden a los habitantes con salud baja.</p><button type="button">Activar bienestar</button><p role="status"></p>';management.append(wellbeingPanel);const wellbeingButton=wellbeingPanel.querySelector<HTMLButtonElement>('button')!,wellbeingStatus=wellbeingPanel.querySelector<HTMLElement>('[role="status"]')!;wellbeingButton.onclick=()=>{if(enableWellbeing(spatial))hud();};
+const wellbeingPanel=document.createElement('section');wellbeingPanel.id='wellbeing-panel';wellbeingPanel.innerHTML='<h2>Agua y bienestar</h2><p>Construye un pozo para activar sed y salud. Una clínica y un curandero atienden a los habitantes con salud baja.</p><button type="button">Activar bienestar</button><p role="status"></p>';management.append(wellbeingPanel);const wellbeingButton=wellbeingPanel.querySelector<HTMLButtonElement>('button')!,wellbeingStatus=wellbeingPanel.querySelector<HTMLElement>('[role="status"]')!;wellbeingButton.onclick=()=>{if(enableWellbeing(spatial))hud();};
 function syncWellbeing(){const w=spatial.wellbeing;wellbeingButton.hidden=!!w;wellbeingButton.disabled=!spatial.buildings.some(b=>b.kind==='pozo'&&constructionView(b).finished);wellbeingStatus.textContent=w?'Agua disponible: '+[...w.stock.values()].reduce((n,s)=>n+s,0)+' · Con sed: '+world.villagers.filter(v=>(v.thirst??0)>=60).length+' · Salud baja: '+world.villagers.filter(v=>(v.health??100)<70).length:'La sed y la salud son opcionales hasta activar el sistema.';}
 const openedHuts=new Set<string>();
 const preview=new THREE.Mesh(new THREE.PlaneGeometry(3,3),new THREE.MeshBasicMaterial({color:0x8ad08a,transparent:true,opacity:.45,side:THREE.DoubleSide,depthWrite:false}));
@@ -344,6 +348,8 @@ const rotateButton=document.querySelector<HTMLButtonElement>('#rotate-hut')!;
 const confirmButton=document.querySelector<HTMLButtonElement>('#confirm-hut')!;
 const buildMessage=document.querySelector<HTMLElement>('#build-message')!;
 const buildingList=document.querySelector<HTMLElement>('#buildings')!;
+let selectedBuildingId:string|null=null;
+const buildingDetail=document.createElement('section');buildingDetail.id='building-detail';buildingDetail.setAttribute('aria-label','Construcción seleccionada');management.append(buildingDetail);
 const materialStats=document.querySelector<HTMLElement>('#materials')!;
 let placing=false,rotation:Rotation=0,buildPoint:Point|null=null;
 function refreshPreview(){
@@ -390,6 +396,7 @@ function syncBuildings(){
   const occupied=[...spatial.agents.values()].some(a=>insideHut(b,a.position)||insideHut(b,a.previous));
   const home=spatial.homes?.get(b.id),nursery=spatial.families?.nurseries.get(b.id),pregnancy=spatial.families?.pregnancies.get(b.id);
   const hut=hutModels.get(b.id);if(hut)updateHutModel(hut,b,openedHuts.has(b.id),occupied,!!home||!!nursery,b.level>=3&&(!!home||!!nursery));
+  const model=(hutModels.get(b.id)??storageModels.get(b.id)??corralModels.get(b.id)??watchtowerModels.get(b.id)??fortificationModels.get(b.id)??schoolModels.get(b.id)??wellbeingModels.get(b.id));if(model)model.root.userData.buildingId=b.id;
   const v=constructionView(b),row=document.createElement('div');
   row.className='building-row';const title=document.createElement('strong');
   const upgrade=upgradeView(b);
@@ -411,8 +418,10 @@ function syncBuildings(){
    row.append(occupancy,roof);
    if(upgrade.canRequest&&upgrade.next){const button=document.createElement('button');button.type='button';button.textContent='Mejorar a Nv. '+(b.level+1)+' · '+upgrade.next.madera+' madera / '+upgrade.next.piedra+' piedra';button.onclick=()=>{if(requestUpgrade(b))hud();};row.append(button);}
   }
-  rows.push(row);
+  if(managementView.kind==='building'&&selectedBuildingId===b.id){buildingDetail.replaceChildren(row);}
+  else{const inspect=document.createElement('button');inspect.type='button';inspect.textContent='Ver ficha';inspect.onclick=()=>selectBuilding(b.id);row.append(inspect);rows.push(row);}
  }
+ if(!selectedBuildingId)buildingDetail.replaceChildren();
  buildingList.replaceChildren(...rows);
  const wood=quantity(spatial.depot.inventory,'madera'),stone=quantity(spatial.depot.inventory,'piedra');
  materialStats.textContent='Madera: '+wood+' · Piedra: '+stone+' · Almacén comunal: '+usedCapacity(spatial.depot.inventory)+'/'+spatial.depot.inventory.capacity;
@@ -596,18 +605,22 @@ focusChief.onclick=()=>{const leader=currentChief(world,chief);if(leader){select
 appointChief.onclick=()=>{if(selectedId&&chooseChief(world,chief,selectedId)){reconcileResidenceBeds(spatial.buildings,spatial.beds,chief.id);chiefMessage.textContent='Líder elegido';hud();}};
 function setFollowing(value:boolean){following=value;followButton.textContent=value?'Dejar de seguir':'Seguir con cámara';followButton.setAttribute('aria-pressed',String(value));}
 function selectVillager(id:string|null){
- selectedId=id;setFollowing(false);if(id){setPanelOpen(true);management.scrollTop=0;}
+ selectedId=id;setFollowing(false);if(id){selectedBuildingId=null;if(placing)setPlacement(false);showManagement({kind:'villager'});}else if(managementView.kind==='villager'){setPanelOpen(false);}
  avatars.forEach(m=>{m.ring.visible=m.root.userData.villagerId===id;});
  labels.forEach(l=>{const active=l.id===id;l.row.classList.toggle('selected',active);l.name.setAttribute('aria-pressed',String(active));});
  updateDetail();
 }
+function selectBuilding(id:string){if(!spatial.buildings.some(b=>b.id===id))return;selectVillager(null);selectedBuildingId=id;if(placing)setPlacement(false);showManagement({kind:'building'});syncBuildings();}
+function selectFacility(panel:string){selectVillager(null);selectedBuildingId=null;setFollowing(false);if(placing)setPlacement(false);showManagement({kind:'facility',panel});}
 const socialStatus=document.querySelector<HTMLElement>('#social-status')!;
+const detailJobLabel=document.createElement('label'),detailJob=document.createElement('select');detailJobLabel.textContent='Profesión';detailJob.setAttribute('aria-label','Profesión del habitante seleccionado');for(const job of jobs){const option=document.createElement('option');option.value=job;option.textContent=job;detailJob.append(option);}detailJobLabel.append(detailJob);detailStatus.after(detailJobLabel);detailJob.onchange=()=>{if(selectedId)assignJob(world,[selectedId],detailJob.value as Job);hud();};
 const learningStatus=document.createElement('p'),enrollButton=document.createElement('button'),specialtyButton=document.createElement('button');enrollButton.type=specialtyButton.type='button';socialStatus.after(learningStatus,enrollButton,specialtyButton);
 enrollButton.onclick=()=>{const v=world.villagers.find(v=>v.id===selectedId);if(v&&v.ageYears>=18&&v.job!=='maestro'&&spatial.lifecycle){v.enrolled=!v.enrolled;hud();}};specialtyButton.onclick=()=>{const v=world.villagers.find(v=>v.id===selectedId);if(v&&specialize(v,spatial.lifecycle))hud();};
 const socialBonds=document.querySelector<HTMLElement>('#social-bonds')!;
 function updateDetail(){
  const v=world.villagers.find(v=>v.id===selectedId);detail.hidden=!v;
  if(!v)return;
+ detailJob.value=v.job;detailJob.disabled=v.ageYears<18;
  const learning=spatial.lifecycle?.learning.get(v.id)??0;learningStatus.textContent='Formación: '+learning+'/100 · Especialidad: '+(v.specialty??'sin elegir')+' · Especialización a partir de '+SPECIALTY_THRESHOLD;enrollButton.hidden=!spatial.lifecycle||v.ageYears<18||v.job==='maestro'||learning>=SPECIALTY_THRESHOLD;enrollButton.textContent=v.enrolled?'Cancelar formación de adulto':'Inscribir en formación';specialtyButton.hidden=!canSpecialize(v,spatial.lifecycle);specialtyButton.textContent='Especializar en '+v.job+' (+1 por acción de trabajo)';
  const skill=spatial.archery?skillView(spatial.archery,v.id):null;
  archerySkill.hidden=!skill||(v.job!=='arquero'&&skill.xp===0);
@@ -630,7 +643,7 @@ function updateDetail(){
  const bonds=[...(spatial.social?.bonds.values()??[])].filter(b=>b.ids.includes(v.id)).sort((a,b)=>Math.min(...b.affinity)-Math.min(...a.affinity));
  socialBonds.replaceChildren(...bonds.map(b=>{const other=world.villagers.find(p=>p.id===b.ids.find(id=>id!==v.id));const row=document.createElement('small');row.className='chief-term';row.textContent=(other?.name??'Habitante ausente')+' · '+(other?.id===v.partnerId?'Pareja':bondStage(b))+' · '+b.encounters+' encuentros · Afinidad mutua '+Math.min(...b.affinity)+'/100';return row;}));
  detailName.textContent=(chief.id===v.id?(v.sex==='mujer'?'Jefa · ':'Jefe · '):'')+v.name+' · '+v.ageYears+' años';
- detailStatus.textContent=v.sex+' · '+lifeStage(v.ageYears)+' · '+v.job+' · '+activityLabel(v)+' · Hambre '+v.hunger+' · Energía '+v.energy+' · Carga: '+quantity(v.inventory,'madera')+' madera / '+quantity(v.inventory,'piedra')+' piedra / '+quantity(v.inventory,'carne')+' carne / '+quantity(v.inventory,'fruta')+' fruta / '+quantity(v.inventory,'peces')+' peces';
+ detailStatus.textContent=v.sex+' · '+lifeStage(v.ageYears)+' · '+v.job+' · '+activityLabel(v)+' · Hambre '+v.hunger+' · Energía '+v.energy+(spatial.wellbeing&&v.ageYears>=3?' · Sed '+(v.thirst??0)+' · Salud '+(v.health??100):'')+' · Carga: '+quantity(v.inventory,'madera')+' madera / '+quantity(v.inventory,'piedra')+' piedra / '+quantity(v.inventory,'carne')+' carne / '+quantity(v.inventory,'fruta')+' fruta / '+quantity(v.inventory,'peces')+' peces';
 }
 function createPersonRow(v:Villager){
  const row=document.createElement('div');row.className='person';
@@ -687,10 +700,19 @@ renderer.domElement.addEventListener('pointerup',e=>{
   if(hit){buildPoint=gridPoint(hit.point);refreshPreview();}
   return;
  }
- const hits=raycaster.intersectObjects(avatars.map(m=>m.body),true);
- let node:THREE.Object3D|null=hits[0]?.object??null;
- while(node&&!node.userData.villagerId)node=node.parent;
- selectVillager(node?.userData.villagerId??null);
+ const facilities=[{root:depotModel.root,panel:'depot-panel'},{root:kitchenModel?.root,panel:'kitchen-panel'},{root:workshopModel?.root,panel:'workshop-panel'},{root:farmModel?.root,panel:'farm-panel'},{root:penModel?.root,panel:'pen-panel'},{root:archeryModel?.root,panel:'archery-panel'},{root:maceModel?.root,panel:'mace-panel'},{root:copperModel?.root,panel:'copper-panel'}];
+ const roots:THREE.Object3D[]=[...avatars.map(m=>m.body),...[...hutModels.values(),...storageModels.values(),...corralModels.values(),...watchtowerModels.values(),...fortificationModels.values(),...schoolModels.values(),...wellbeingModels.values()].map(m=>m.root)];
+ for(const f of facilities)if(f.root){f.root.userData.managementPanel=f.panel;roots.push(f.root);}
+ const hits=raycaster.intersectObjects(roots,true);
+ for(const hit of hits){
+  let node:THREE.Object3D|null=hit.object,visible=true,target:THREE.Object3D|null=null;
+  while(node){if(!node.visible)visible=false;if(!target&&(node.userData.villagerId||node.userData.buildingId||node.userData.managementPanel))target=node;node=node.parent;}
+  if(!visible||!target)continue;
+  if(target.userData.villagerId){selectVillager(String(target.userData.villagerId));return;}
+  if(target.userData.buildingId){selectBuilding(String(target.userData.buildingId));return;}
+  if(target.userData.managementPanel){selectFacility(String(target.userData.managementPanel));return;}
+ }
+ selectVillager(null);selectedBuildingId=null;if(managementView.kind==='building'||managementView.kind==='facility')setPanelOpen(false);
 });
 let paused=false;const pause=document.querySelector<HTMLButtonElement>('#pause')!;pause.onclick=()=>{paused=!paused;pause.textContent=paused?'Continuar':'Pausar';};
 function resize(){const w=view.clientWidth,h=view.clientHeight;if(w<=0||h<=0)return;const settings=graphicsSettings(w,devicePixelRatio,graphicsMode);if(renderer.getPixelRatio()!==settings.pixelRatio)renderer.setPixelRatio(settings.pixelRatio);renderer.shadowMap.enabled=settings.shadows;sun.castShadow=settings.shadows;if(sun.shadow.mapSize.x!==settings.shadowSize){sun.shadow.map?.dispose();sun.shadow.map=null;sun.shadow.mapSize.set(settings.shadowSize,settings.shadowSize);sun.shadow.needsUpdate=true;}renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}new ResizeObserver(resize).observe(view);resize();
@@ -812,7 +834,7 @@ const genealogyFocus=document.querySelector<HTMLButtonElement>('#genealogy-focus
 const genealogyTree=document.querySelector<HTMLElement>('#genealogy-tree')!;
 let genealogyId:string|null=null,genealogyOptionsKey='',genealogyTreeKey='';
 function showGenealogy(id:string){genealogyId=id;syncGenealogy();}
-document.querySelector<HTMLButtonElement>('#view-family')!.onclick=()=>{if(selectedId){showGenealogy(selectedId);genealogyPanel.scrollIntoView({block:'nearest'});}};
+document.querySelector<HTMLButtonElement>('#view-family')!.onclick=()=>{if(selectedId){showGenealogy(selectedId);showManagement({kind:'category',id:'family'});genealogyPanel.scrollIntoView({block:'nearest'});}};
 genealogySelect.onchange=()=>showGenealogy(genealogySelect.value);
 genealogyFocus.onclick=()=>{if(genealogyId&&world.villagers.some(v=>v.id===genealogyId)){selectVillager(genealogyId);setFollowing(true);}};
 function relativeLabel(p:Relative){return p.name+(p.ageYears===null?'':' · '+p.ageYears+' años')+' · '+(p.status==='alive'?'Vive':p.status==='deceased'?'Falleció':'Registro desconocido');}
@@ -856,7 +878,14 @@ tinButton.onclick=()=>{if(!enableTin(world,spatial)){bronzeStatus.textContent='N
 copperButton.onclick=()=>{if(!enableCopper(world,spatial)){copperStatus.textContent='No hay dos puntos libres y alcanzables en territorio propio.';return;}hud();};
 function syncCopper(){copperPanel.hidden=!hasTechnology(world,'metalurgia');const c=spatial.copper;copperButton.hidden=!!c;tinButton.hidden=!c||!hasTechnology(world,'bronce')||!!c.tin;ironButton.hidden=!c||!hasTechnology(world,'hierro')||!!c.iron;metalMode.hidden=!c?.tin&&!c?.iron;if(!c)return;metalMode.disabled=metalBusy(c);metalMode.options[1]!.disabled=!c.tin;metalMode.options[2]!.disabled=!c.iron;metalMode.value=c.mode??'cobre';ironStatus.textContent=c.iron?'Veta de hierro: '+c.iron.remaining+'/40 · Mineral: '+quantity(spatial.depot.inventory,'mineral de hierro')+' · Hierro: '+quantity(spatial.depot.inventory,'hierro')+' · Fundición: '+(c.ironProgress??0)+'/5 · Receta: 2 minerales de hierro + 2 madera':'';bronzeStatus.textContent=c.tin?'Modo: '+(c.mode??'cobre')+' · Estaño en veta: '+c.tin.remaining+'/32 · Estaño: '+quantity(spatial.depot.inventory,'estaño')+' · Bronce: '+quantity(spatial.depot.inventory,'bronce')+' · Aleación: '+(c.bronzeProgress??0)+'/4 · Receta: 1 cobre + 1 estaño + 1 madera':'';if(!copperModel){copperModel=createCopperModel(c);scene.add(copperModel.root);enableModelShadows(copperModel.root);}updateCopperModel(copperModel,c);copperStatus.textContent='Veta: '+c.remaining+'/48 · Mineral en almacén: '+quantity(spatial.depot.inventory,'minerales')+' · Cobre: '+quantity(spatial.depot.inventory,'cobre')+' · Fundición: '+c.progress+'/3';}
 const refreshCouncil=mountCouncilPanel(management,world,spatial,chief,()=>hud());
-function hud(){syncWellbeing();refreshTechnology();syncCopper();refreshCouncil();syncFishing();syncPopulation();syncLife();syncGenealogy();const k=spatial.kitchen;kitchenStatus.textContent=k?'Porciones: '+world.food+'/'+k.capacity+' · Asientos reservados: '+k.reservations.size+'/'+k.seats.length:'Cocina no disponible';kitchenStock.textContent='Carne cruda: '+quantity(spatial.depot.inventory,'carne')+' · Fruta: '+quantity(spatial.depot.inventory,'fruta')+' · Peces: '+quantity(spatial.depot.inventory,'peces')+' · Reservas del río: '+(spatial.fishing?.sites.reduce((n,s)=>n+s.stock,0)??0);stats.textContent='Habitantes: '+world.villagers.length+' · Alimento: '+world.food+' · Tiempo: '+world.tick;world.villagers.forEach((v,i)=>{labels[i]!.select.disabled=v.ageYears<18;labels[i]!.select.value=v.job;labels[i]!.name.textContent=(chief.id===v.id?'Líder · ':'')+v.name+' · '+v.ageYears+' años';labels[i]!.status.textContent=activityLabel(v)+' · Hambre '+v.hunger+' · Energía '+v.energy+(spatial.wellbeing&&v.ageYears>=3?' · Sed '+(v.thirst??0)+' · Salud '+(v.health??100):'')+' · Trabajo '+v.work;});updateDetail();syncBuildings();syncWorkshop();syncArchery();syncMace();syncFauna();syncFarm();syncPen();syncChief();syncTerritory();}hud();
+const overview=document.createElement('section');overview.id='overview-panel';overview.innerHTML='<h2>Estado de la tribu</h2><p data-overview></p><p>Selecciona una categoría en Menú, o toca directamente un habitante o construcción.</p>';management.prepend(overview);
+const overviewStatus=overview.querySelector<HTMLElement>('[data-overview]')!;
+const depotPanel=document.createElement('section');depotPanel.id='depot-panel';depotPanel.innerHTML='<h2>Depósito comunal</h2><p data-depot-stock></p>';management.append(depotPanel);const depotStock=depotPanel.querySelector<HTMLElement>('[data-depot-stock]')!;
+for(const child of [...management.children])if(!child.id)child.remove();
+function openCategory(id:ManagementCategory){if(placing&&id!=='construction')setPlacement(false);selectVillager(null);selectedBuildingId=null;showManagement({kind:'category',id});hud();}
+const managementUI=mountManagement(management,toggleManagement,openCategory,()=>{if(placing)setPlacement(false);selectVillager(null);selectedBuildingId=null;setPanelOpen(false);});
+function syncManagementSummary(){overviewStatus.textContent='Habitantes: '+world.villagers.length+' · Alimento: '+world.food+' · Construcciones: '+spatial.buildings.length+' · Tiempo: '+world.tick;depotStock.textContent='Capacidad '+usedCapacity(spatial.depot.inventory)+'/'+spatial.depot.inventory.capacity+' · '+Object.entries(spatial.depot.inventory.items).map(([r,n])=>r+': '+n).join(' · ');}
+function hud(){syncManagementSummary();syncWellbeing();refreshTechnology();syncCopper();refreshCouncil();syncFishing();syncPopulation();syncLife();syncGenealogy();const k=spatial.kitchen;kitchenStatus.textContent=k?'Porciones: '+world.food+'/'+k.capacity+' · Asientos reservados: '+k.reservations.size+'/'+k.seats.length:'Cocina no disponible';kitchenStock.textContent='Carne cruda: '+quantity(spatial.depot.inventory,'carne')+' · Fruta: '+quantity(spatial.depot.inventory,'fruta')+' · Peces: '+quantity(spatial.depot.inventory,'peces')+' · Reservas del río: '+(spatial.fishing?.sites.reduce((n,s)=>n+s.stock,0)??0);stats.textContent='Habitantes: '+world.villagers.length+' · Alimento: '+world.food+' · Tiempo: '+world.tick;world.villagers.forEach((v,i)=>{labels[i]!.select.disabled=v.ageYears<18;labels[i]!.select.value=v.job;labels[i]!.name.textContent=(chief.id===v.id?'Líder · ':'')+v.name+' · '+v.ageYears+' años';labels[i]!.status.textContent=activityLabel(v)+' · Hambre '+v.hunger+' · Energía '+v.energy+(spatial.wellbeing&&v.ageYears>=3?' · Sed '+(v.thirst??0)+' · Salud '+(v.health??100):'')+' · Trabajo '+v.work;});updateDetail();syncBuildings();syncWorkshop();syncArchery();syncMace();syncFauna();syncFarm();syncPen();syncChief();syncTerritory();}hud();
 let last=performance.now(),acc=0,elapsed=0,frameSample=createFrameSample();
 let resetFrameClock=false;document.addEventListener('visibilitychange',()=>{resetFrameClock=true;frameSample=createFrameSample();});
 renderer.setAnimationLoop(now=>{if(document.hidden){last=now;return;}const rawDelta=resetFrameClock?0:Math.max(0,(now-last)/1000);resetFrameClock=false;const delta=Math.min(rawDelta,.25);last=now;let tickMs=0,tickCount=0;if(!paused){acc+=delta;elapsed+=delta;while(acc>=1){const before=spatial.territory?.history.length;const tickStart=performance.now();stepSpatial(world,spatial,chief);reconcileChief(world,chief);tickMs+=performance.now()-tickStart;tickCount++;if(before!==spatial.territory?.history.length)offeringMessage.textContent='Ceremonia completada. Nuevo territorio disponible.';acc-=1;hud();void maybeAutosave();}avatars.forEach((m,i)=>{

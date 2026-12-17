@@ -128,3 +128,6 @@ Tipo escuela de seis etapas, nivel único y máximo 10, requiere territorio y ci
 
 ## Actualización de publicación (PR #87)
 Game CI se ejecuta automáticamente en PR a main desde #71; Java 25 desde #76. La configuración Hosting y el paquete manual no modifican Snapshot v1, reglas ni índices. No se realizan operaciones Firebase reales en CI. Ver docs/RELEASE.md para aceptación, destino explícito, aislamiento de UID y autorización. El cambio de dominio no migra IndexedDB; exportar/importar explícitamente.
+
+## PR #88
+La creación de una nueva partida utiliza catorce habitantes. Restaurar Snapshot v1 no genera fundadores adicionales. La categoría abierta, el menú y la selección contextual son estado de interfaz no persistente. Sin cambios de reglas Firestore.
