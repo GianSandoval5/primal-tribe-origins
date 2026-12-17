@@ -8,6 +8,8 @@ import {createVillagerModel,animateVillager,applyJointMotion} from './render/vil
 import {isSelectionTap} from './render/pose.ts';
 import {assignJob} from './simulation/orders.ts';
 import {lifeStage} from './simulation/identity.ts';
+import {visibleTrails} from './simulation/trails.ts';
+import {createTrailModel} from './render/trails.ts';
 import {createVegetation} from './render/vegetation.ts';
 import {createLandscape} from './render/landscape.ts';
 import {terrainHeight,WORLD_SIZE,riverCenter} from './world/terrain.ts';
@@ -243,8 +245,8 @@ const resetCamera=document.querySelector<HTMLButtonElement>('#reset-camera')!;re
 const sun=createLighting(scene,quality.shadowSize);
 const graphicsPanel=document.createElement('section');graphicsPanel.id='graphics-panel';graphicsPanel.innerHTML='<h2>Rendimiento gráfico</h2><label>Calidad <select aria-label="Calidad gráfica"></select></label><p data-frame-report>FPS y tiempo de simulación pendientes.</p><small>El modo ahorro desactiva sombras y reduce la densidad de píxeles; no altera las reglas del juego.</small>';management.prepend(graphicsPanel);const graphicsSelect=graphicsPanel.querySelector<HTMLSelectElement>('select')!,frameLabel=graphicsPanel.querySelector<HTMLElement>('[data-frame-report]')!;for(const mode of graphicsModes){const option=document.createElement('option');option.value=mode;option.textContent=mode==='auto'?'Automática':mode==='ahorro'?'Ahorro': 'Alta';graphicsSelect.append(option);}graphicsSelect.value=graphicsMode;graphicsSelect.onchange=()=>{graphicsMode=graphicsSelect.value as GraphicsMode;resize();};
 function mesh(geo:THREE.BufferGeometry,color:number,x:number,y:number,z:number,parent:THREE.Object3D=scene){const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color}));m.position.set(x,y,z);parent.add(m);return m;}
-const landscape=createLandscape();const vegetation=createVegetation();landscape.add(vegetation.root);scene.add(landscape);const ground=landscape.children[0]!;
-function syncVegetation(){const cells=[...spatial.buildings.flatMap(b=>[...b.footprint,b.access]),spatial.depot.position,...spatial.nodes.map(n=>n.position),...(spatial.wildFruit?.sources.map(s=>s.position)??[]),...(spatial.kitchen?[spatial.kitchen.hearth,...spatial.kitchen.seats]:[]),...(spatial.farm?.plots.map(p=>p.position)??[]),...(spatial.pen?.cells??[])];vegetation.update(cells,graphicsMode==='ahorro'||graphicsMode==='auto'&&window.innerWidth<=650);}
+const landscape=createLandscape();const vegetation=createVegetation(),trailModel=createTrailModel();landscape.add(vegetation.root,trailModel.root);scene.add(landscape);const ground=landscape.children[0]!;
+function syncVegetation(){const blocked=new Set(spatial.buildings.flatMap(b=>b.footprint.map(p=>p.x+','+p.z)));trailModel.update(spatial.trails,blocked);const paths=visibleTrails(spatial.trails,blocked).flatMap(e=>[e.a,e.b]);const cells=[...paths,...spatial.buildings.flatMap(b=>[...b.footprint,b.access]),spatial.depot.position,...spatial.nodes.map(n=>n.position),...(spatial.wildFruit?.sources.map(s=>s.position)??[]),...(spatial.kitchen?[spatial.kitchen.hearth,...spatial.kitchen.seats]:[]),...(spatial.farm?.plots.map(p=>p.position)??[]),...(spatial.pen?.cells??[])];vegetation.update(cells,graphicsMode==='ahorro'||graphicsMode==='auto'&&window.innerWidth<=650);}
 const hearth=spatial.kitchen?.hearth;const atmosphere=createEnvironmentScene(scene,sun,landscape,hearth?new THREE.Vector3(hearth.x,terrainHeight(hearth.x,hearth.z)+1.1,hearth.z-.72):null);
 const environmentStatus=document.querySelector<HTMLElement>('#environment-status')!;
 const territoryModel=createTerritoryModel();scene.add(territoryModel.root);
@@ -534,15 +536,16 @@ const cancelOffering=document.querySelector<HTMLButtonElement>('#cancel-offering
 const ritualStatus=document.querySelector<HTMLElement>('#ritual-status')!;
 const ritualProgress=document.querySelector<HTMLProgressElement>('#ritual-progress')!;
 let selectedSector:string|null=null,sectorGridKey='';
-const progressPanel=document.createElement('section');progressPanel.id='progress-panel';progressPanel.innerHTML='<h2>Crónica de la tribu</h2><p>Completa objetivos de desarrollo y registra expediciones.</p><button type="button" data-progress-enable>Activar objetivos</button><p data-expedition-status role="status"></p><button type="button" data-expedition-start hidden>Explorar sector seleccionado</button><button type="button" data-expedition-focus hidden>Ver explorador</button><button type="button" data-expedition-cancel hidden>Cancelar expedición</button><p data-progress-count></p><div data-milestones></div>';management.prepend(progressPanel);
+const progressPanel=document.createElement('section');progressPanel.id='progress-panel';progressPanel.innerHTML='<h2>Crónica de la tribu</h2><p>Completa objetivos de desarrollo y registra expediciones.</p><button type="button" data-progress-enable>Activar objetivos</button><label><input type="checkbox" data-auto-explore> Exploración autónoma</label><p data-expedition-status role="status"></p><button type="button" data-expedition-start hidden>Explorar sector seleccionado</button><button type="button" data-expedition-focus hidden>Ver explorador</button><button type="button" data-expedition-cancel hidden>Cancelar expedición</button><p data-progress-count></p><div data-milestones></div>';management.prepend(progressPanel);
 const progressEnable=progressPanel.querySelector<HTMLButtonElement>('[data-progress-enable]')!,expeditionStatus=progressPanel.querySelector<HTMLElement>('[data-expedition-status]')!,expeditionStart=progressPanel.querySelector<HTMLButtonElement>('[data-expedition-start]')!,expeditionFocus=progressPanel.querySelector<HTMLButtonElement>('[data-expedition-focus]')!,expeditionCancel=progressPanel.querySelector<HTMLButtonElement>('[data-expedition-cancel]')!,progressCount=progressPanel.querySelector<HTMLElement>('[data-progress-count]')!,milestoneList=progressPanel.querySelector<HTMLElement>('[data-milestones]')!;
+const autoExplore=progressPanel.querySelector<HTMLInputElement>('[data-auto-explore]')!;autoExplore.onchange=()=>{spatial.progress??=createProgress();spatial.progress.autoExplore=autoExplore.checked;hud();};
 progressEnable.onclick=()=>{spatial.progress??=createProgress();recordMilestones(world,spatial);hud();};
 expeditionStart.onclick=()=>{if(selectedSector&&dispatchExpedition(world,spatial,selectedSector))hud();};
 expeditionFocus.onclick=()=>{const trip=spatial.progress?.expedition,a=trip&&spatial.agents.get(trip.actorId);if(a)moveTerritoryCamera(a.position.x,a.position.z);};
-expeditionCancel.onclick=()=>{if(spatial.progress){spatial.progress.expedition=null;hud();}};
+expeditionCancel.onclick=()=>{if(spatial.progress){spatial.progress.expedition=null;spatial.progress.autoExplore=false;hud();}};
 let progressKey='',expeditionQuoteKey='',expeditionAvailable=false;
 function syncProgress(){
- const p=spatial.progress,trip=p?.expedition;progressEnable.hidden=!!p;expeditionStart.hidden=!p||!!trip;expeditionFocus.hidden=expeditionCancel.hidden=!trip;
+ const p=spatial.progress,trip=p?.expedition;autoExplore.checked=!!p?.autoExplore;autoExplore.disabled=!spatial.territory;progressEnable.hidden=!!p;expeditionStart.hidden=!p||!!trip;expeditionFocus.hidden=expeditionCancel.hidden=!trip;
  const t=spatial.territory,actor=world.villagers.find(v=>v.job==='explorador'&&v.ageYears>=18);
  const a=actor&&spatial.agents.get(actor.id);
  const quoteKey=JSON.stringify([selectedSector,t?.owned,t?.rivals?.map(c=>c.sectorId),p?.explored,trip?.actorId,!!spatial.raids?.active,actor?.id,a?.position,spatial.buildings.map(b=>[b.id,b.stage])]);

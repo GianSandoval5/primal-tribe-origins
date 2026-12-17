@@ -19,7 +19,7 @@ export const milestones=[
 ] as const;
 export type MilestoneId=typeof milestones[number]['id'];
 export interface Expedition {actorId:string;sectorId:string;goal:Point;phase:'outbound'|'returning'}
-export interface TribeProgress {explored:string[];earned:Partial<Record<MilestoneId,number>>;expedition:Expedition|null}
+export interface TribeProgress {explored:string[];earned:Partial<Record<MilestoneId,number>>;expedition:Expedition|null;autoExplore?:boolean}
 export const createProgress=():TribeProgress=>({explored:[],earned:{},expedition:null});
 const same=(a:Point,b:Point)=>a.x===b.x&&a.z===b.z;
 export const eligibleExplorer=(v:Villager)=>v.ageYears>=18&&v.job==='explorador';
@@ -37,9 +37,9 @@ export function expeditionTarget(t:Territory,grid:Grid,from:Point,depot:Point,se
  for(const p of cells){const key=p.x+','+p.z;if(outward.has(key)&&returnable.has(key)&&actor.has(key))return p;}
  return null;
 }
-export function planExpedition(w:World,s:SpatialWorld,sectorId:string):Expedition|null{
+export function planExpedition(w:World,s:SpatialWorld,sectorId:string,actorId?:string):Expedition|null{
  const t=s.territory,p=s.progress;if(!t||p?.expedition||p?.explored.includes(sectorId)||s.raids?.active)return null;
- const v=w.villagers.find(v=>eligibleExplorer(v)&&s.agents.has(v.id));
+ const v=w.villagers.find(v=>eligibleExplorer(v)&&s.agents.has(v.id)&&(!actorId||v.id===actorId));
  const actor=v&&s.agents.get(v.id);if(!v||!actor)return null;
  const goal=expeditionTarget(t,s.grid,actor.position,s.depot.position,sectorId);
  return goal?{actorId:v.id,sectorId,goal,phase:'outbound'}:null;
@@ -47,6 +47,13 @@ export function planExpedition(w:World,s:SpatialWorld,sectorId:string):Expeditio
 export function dispatchExpedition(w:World,s:SpatialWorld,sectorId:string):boolean{
  const trip=planExpedition(w,s,sectorId);if(!trip)return false;
  s.progress??=createProgress();s.progress.expedition=trip;return true;
+}
+export function autoDispatchExpedition(w:World,s:SpatialWorld){
+ const t=s.territory,p=s.progress;if(!t||!p?.autoExplore||p.expedition||s.raids?.active||w.tick%20!==0)return false;
+ const explorers=w.villagers.filter(v=>eligibleExplorer(v)&&v.energy>=50&&v.hunger<40&&(v.thirst??0)<60&&(v.health??100)>=70&&s.agents.has(v.id));
+ const candidates=adjacentSectors(t).filter(x=>!p.explored.includes(x.id)&&!t.rivals?.some(c=>c.sectorId===x.id));
+ for(const v of explorers)for(const sector of candidates){const trip=planExpedition(w,s,sector.id,v.id);if(trip){p.expedition=trip;return true;}}
+ return false;
 }
 export function arriveExpedition(p:TribeProgress,position:Point,depot:Point):boolean{
  const trip=p.expedition;if(!trip)return false;
@@ -68,7 +75,7 @@ export function recordMilestones(w:World,s:SpatialWorld):void{
  for(const m of milestones)if(reached[m.id]&&p.earned[m.id]===undefined)p.earned[m.id]=w.tick;
 }
 export function validProgress(p:TribeProgress,w:World,s:Omit<SpatialWorld,'grid'>):boolean{
- if(!p||!Array.isArray(p.explored)||p.explored.length>25||new Set(p.explored).size!==p.explored.length||!p.explored.every(id=>s.territory?.sectors.some(x=>x.id===id))||!p.earned||typeof p.earned!=='object'||Array.isArray(p.earned))return false;
+ if(!p||p.autoExplore!==undefined&&typeof p.autoExplore!=='boolean'||!Array.isArray(p.explored)||p.explored.length>25||new Set(p.explored).size!==p.explored.length||!p.explored.every(id=>s.territory?.sectors.some(x=>x.id===id))||!p.earned||typeof p.earned!=='object'||Array.isArray(p.earned))return false;
  if(!Object.entries(p.earned).every(([id,tick])=>milestones.some(m=>m.id===id)&&Number.isSafeInteger(tick)&&tick>=0&&tick<=w.tick))return false;
  const trip=p.expedition;if(trip===null)return true;if(!trip||!s.territory||!w.villagers.some(v=>v.id===trip.actorId&&eligibleExplorer(v))||!s.agents.has(trip.actorId)||p.explored.includes(trip.sectorId)||!['outbound','returning'].includes(trip.phase)||!trip.goal||!Number.isSafeInteger(trip.goal.x)||!Number.isSafeInteger(trip.goal.z))return false;
  return sectorAt(s.territory,trip.goal)?.id===trip.sectorId&&!s.territory.rivals?.some(c=>c.sectorId===trip.sectorId);

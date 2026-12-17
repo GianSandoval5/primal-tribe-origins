@@ -28,7 +28,8 @@ import {tickPatrol} from './patrol-spatial.ts';
 import {stepRaids} from './raid-spatial.ts';
 import {stepRivalResidents} from './rivals-spatial.ts';
 import {stepTrade} from './trade-spatial.ts';
-import {expeditionGrid,arriveExpedition,cancelInvalidExpedition,recordMilestones,type TribeProgress} from './progress.ts';
+import {recordTrails,type Trails} from './trails.ts';
+import {autoDispatchExpedition,expeditionGrid,arriveExpedition,cancelInvalidExpedition,recordMilestones,type TribeProgress} from './progress.ts';
 import {createCopperWorks,planMetals,executeMetals,TIN_STOCK,IRON_STOCK,type CopperWorks} from './copper.ts';
 import type {TradeJourney} from './trade.ts';
 import {canPlaceWatchtower} from './watchtower.ts';
@@ -54,7 +55,7 @@ import {createLifecycle,advanceAges,archiveDeath,recordLearning,type Lifecycle} 
 import {canPlaceDaycare,canPlay,canSupervise,selectDaycare,recordDaycare,type DaycareAction} from './daycare.ts';
 import {canPlaceSchool,canStudy,canTeach,schoolGoal,recordLessons,specialtyBonus,type EducationAction} from './education.ts';
 export interface AgentTravel { position:Point; previous:Point; destination:Point; route:Point[]|null; nextIndex:number; blocked:boolean; executing:boolean; crafting?:boolean; archeryAction?:ArcheryAction|null; maceAction?:MaceAction|null; huntAction?:'capture'|'collect'|null; farmAction?:FarmAction['kind']|null; tameAction?:TameAction['kind']|null; careAction?:CareAction['kind']|null; ritualAction?:RitualAction|null; buildAction?:Exclude<BuildAction['kind'],'wait'>|null; buildTarget?:string|null; socialPartner?:string|null; socialAction?:'walking'|'waiting'|'talking'|null; infantCare?:'walking'|'feeding'|null; fishingAction?:FishingAction['kind']|null; patrolAction?:'walking'|'watching'|null; refugeAction?:'walking'|'sheltered'|null; wellbeingAction?:'water'|'drinking'|'clinic'|'patient'|'supply'|'healing'|null; educationAction?:EducationAction|null;daycareAction?:DaycareAction|null; tableAction?:TableAction|null; chiefLeisure?:ChiefLeisure|null; weaponAction?:WeaponAction|null; fruitAction?:'gather'|'store'|null }
-export interface SpatialWorld { grid:Grid; agents:Map<string,AgentTravel>; slots:Map<string,number>; nodes:ResourceNode[]; depot:Depot; hauling:Map<string,HaulState>; buildings:Building[]; beds:Map<string,string>; kitchen:Kitchen|null; workshop:Workshop|null; archery:ArcheryRange|null; mace:MaceField|null; fauna:Fauna|null; farm:Farm|null; pen:Pen|null; territory:Territory|null; crews:Crews; social:Social|null; homes:Homes|null; families:Families|null; lifecycle:Lifecycle|null; fishing?:Fishery; raids?:RaidState; trade?:TradeJourney; copper?:CopperWorks; wellbeing?:Wellbeing; progress?:TribeProgress; arsenal?:Arsenal; wildFruit?:WildFruit }
+export interface SpatialWorld { grid:Grid; agents:Map<string,AgentTravel>; slots:Map<string,number>; nodes:ResourceNode[]; depot:Depot; hauling:Map<string,HaulState>; buildings:Building[]; beds:Map<string,string>; kitchen:Kitchen|null; workshop:Workshop|null; archery:ArcheryRange|null; mace:MaceField|null; fauna:Fauna|null; farm:Farm|null; pen:Pen|null; territory:Territory|null; crews:Crews; social:Social|null; homes:Homes|null; families:Families|null; lifecycle:Lifecycle|null; fishing?:Fishery; raids?:RaidState; trade?:TradeJourney; copper?:CopperWorks; wellbeing?:Wellbeing; progress?:TribeProgress; arsenal?:Arsenal; wildFruit?:WildFruit;trails?:Trails }
 const directions:Point[]=[{x:1,z:0},{x:1,z:1},{x:0,z:1},{x:-1,z:1},{x:-1,z:0},{x:-1,z:-1},{x:0,z:-1},{x:1,z:-1}];
 const radii:Record<Job,number>={recolector:8,cazador:7,constructor:5,cocinero:4,guardia:6,'sin asignar':3,leñador:8,cantero:8,artesano:4,arquero:8,'guerrero de mazo':8,agricultor:7,domador:8,pescador:8,minero:8,fundidor:4,curandero:4,maestro:4,explorador:8,armero:4,cuidador:4};
 const same=(a:Point,b:Point)=>a.x===b.x&&a.z===b.z;
@@ -529,7 +530,7 @@ function admitDiner(world:World,s:SpatialWorld,v:Villager,chief?:ChiefState):boo
 }
 export function familyFoodReserve(world:World,spatial:SpatialWorld){return spatial.kitchen?.service&&world.food>0?world.food+rawFood(spatial.depot.inventory):world.food;}
 export function stepSpatial(world:World,spatial:SpatialWorld,chief?:ChiefState,settlement=false):void {
- cancelInvalidExpedition(world,spatial);
+ cancelInvalidExpedition(world,spatial);autoDispatchExpedition(world,spatial);
  if(spatial.wildFruit){refreshWildFruit(spatial);regenerateFruit(spatial.wildFruit,world.tick+1);}
  if(!spatial.fishing&&world.villagers.some(v=>v.job==='pescador'))enableFishing(spatial);
  if(spatial.fishing){for(const s of spatial.fishing.sites)if(s.owner!==null&&!world.villagers.some(v=>v.id===s.owner&&canFish(v)))s.owner=null;regenerateFish(spatial.fishing,world.tick);}
@@ -591,6 +592,7 @@ export function stepSpatial(world:World,spatial:SpatialWorld,chief?:ChiefState,s
  if(spatial.kitchen?.service)reconcileTableService(spatial.kitchen,world,spatial);
  if(spatial.arsenal)reconcileArsenal(spatial.arsenal,world);
  if(spatial.wildFruit){reconcileFruit(spatial.wildFruit,world,spatial);refreshWildFruit(spatial);}
+ if(settlement||spatial.trails){spatial.trails??=new Map();recordTrails(spatial.trails,spatial.agents.values(),new Set(spatial.buildings.flatMap(b=>b.footprint.map(p=>p.x+','+p.z))));}
  cancelInvalidExpedition(world,spatial);recordMilestones(world,spatial);
 }
 export function displayPosition(a:AgentTravel,fraction:number):Point {
