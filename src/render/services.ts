@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type {Building} from '../simulation/construction.ts';
+import {createServiceAnnex,updateServiceAnnex} from './service-annex.ts';
 import {terrainHeight} from '../world/terrain.ts';
 export function createServiceModel(b:Building){
  const root=new THREE.Group();root.position.set(b.center.x,terrainHeight(b.center.x,b.center.z),b.center.z);
@@ -22,6 +23,8 @@ export function createServiceModel(b:Building){
   box(4,b.kind==='campo de tiro'?0x80543a:0x8a7461,-1.32,.65,-1.32,.12,1.2,.12);
   box(5,b.kind==='campo de tiro'?0x9d583a:0x698266,-1.32,1.18,-1.32,.06,.35,.55);
  }
- const model={root,stages};updateServiceModel(model,b,false);return model;
+ if(b.kind==='cocina'||b.kind==='armería')root.rotation.y=b.rotation*Math.PI/2;
+ const annex=createServiceAnnex(root,b);
+ const model={root,stages,annex};updateServiceModel(model,b,false);return model;
 }
-export function updateServiceModel(m:ReturnType<typeof createServiceModel>,b:Building,occupied:boolean){m.stages.forEach((g,i)=>{g.visible=b.stage>i&&!((b.kind==='cocina'||b.kind==='armería')&&i===4&&occupied);});}
+export function updateServiceModel(m:ReturnType<typeof createServiceModel>,b:Building,occupied:boolean){m.stages.forEach((g,i)=>{g.visible=b.stage>i&&!((b.kind==='cocina'||b.kind==='armería')&&i===4&&occupied);});updateServiceAnnex(m.annex,b,occupied);}

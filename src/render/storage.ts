@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import type {Building} from '../simulation/construction.ts';
 import {constructionView,roofVisible} from './construction-view.ts';
+import {createServiceAnnex,updateServiceAnnex} from './service-annex.ts';
+import {builtExpansionLevel} from '../simulation/footprint.ts';
 import {terrainHeight} from '../world/terrain.ts';
 function box(g:THREE.Group,c:number,x:number,y:number,z:number,w:number,h:number,d:number){const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color:c,flatShading:true}));mesh.position.set(x,y,z);g.add(mesh);return mesh;}
 export function createStorageModel(b:Building){
@@ -20,10 +22,11 @@ export function createStorageModel(b:Building){
  const upgrades=Array.from({length:4},(_,i)=>{const g=new THREE.Group();root.add(g);box(g,stone,i%2?-1.4:1.4,.25, i<2?-.95:.95,.22,.5,.28);box(g,wood,i%2?-.98:.98,.77+i*.23,-.18,.56,.075,1.95);return g;});
  const woodStock=new THREE.Group(),stoneStock=new THREE.Group();root.add(woodStock,stoneStock);
  for(let i=0;i<6;i++){box(woodStock,wood,-1.1+i*.14,.13,1.72,.12,.14,.42);box(stoneStock,stone,.76+(i%3)*.17,.11,1.7+Math.floor(i/3)*.19,.16,.2,.15);}
- const model={root,stages,outline,upgrades,woodStock,stoneStock};updateStorageModel(model,b);return model;
+ const annex=createServiceAnnex(root,b);
+ const model={root,stages,outline,upgrades,woodStock,stoneStock,annex};updateStorageModel(model,b);return model;
 }
 export function updateStorageModel(m:ReturnType<typeof createStorageModel>,b:Building,opened=false,occupied=false){
- const v=constructionView(b);m.stages.forEach((g,i)=>{g.visible=i===4?roofVisible(b,opened,occupied):b.stage>i;});m.outline.visible=!v.finished||b.upgrade!==null;
+ const v=constructionView(b);m.stages.forEach((g,i)=>{g.visible=i===4?roofVisible(b,opened,occupied):b.stage>i;});m.outline.visible=!v.finished||b.upgrade!==null;updateServiceAnnex(m.annex,b,opened||occupied);if(builtExpansionLevel(b)>1)m.stages[3]!.visible=false;
  m.upgrades.forEach((g,i)=>{g.visible=v.finished&&b.level>=i+2;});
  m.woodStock.children.forEach((o,i)=>{o.visible=i<v.wood;});m.stoneStock.children.forEach((o,i)=>{o.visible=i<v.stone;});
 }
