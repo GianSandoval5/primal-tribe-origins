@@ -134,3 +134,6 @@ La creación de una nueva partida utiliza catorce habitantes. Restaurar Snapshot
 
 ## PR #89
 Villager.gathering opcional por leñador/cantero/recolector (0–12 entregas; capacidad 3–15); importación valida claves/rangos. Kitchen.buildingId opcional y nuevas construcciones cocina/campo de tiro/campo de mazo; activación derivada e idempotente de edificios terminados, valida asientos, capacidad y puestos. Las plazas existentes mantienen índices al mejorar. Cocina y campos fundadores permanecen compatibles. No se cambia versión Snapshot ni reglas Firestore.
+
+### Servicio de mesa #89
+Kitchen.service opcional con fase filling/serving, mapas carrying (cocinero→comensal) y served (comensal→asiento); los platos transportados/servidos ya están descontados de World.food, se devuelven si se cancela el servicio. Se conserva stock anterior al activar; capacidad 20 para producción nueva, incluyendo platos reservados durante llenado. AgentTravel.tableAction opcional. Los XP antiguos hasta 90 se admiten pero nivel visible máximo 9 y nuevas prácticas topan en 80. Sin cambios Firestore.
