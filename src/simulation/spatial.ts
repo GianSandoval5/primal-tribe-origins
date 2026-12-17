@@ -52,12 +52,13 @@ import {createSocial,planMeeting,availableForMeeting,recordConversation,activeMe
 import {homeOf,reconcileHomes,familySleep,type Homes} from './homes.ts';
 import {createFamilies,tickFamilies,familyVisitGoal,planInfantCare,careDuty,feedInfant,nurseryFor,type Families} from './families.ts';
 import {createLifecycle,advanceAges,archiveDeath,recordLearning,type Lifecycle} from './lifecycle.ts';
+import {canPlaceNightclub,canDJ,canParty,partyWindow,selectClub,staffedClub,recordClubRest,type ClubAction} from './nightclub.ts';
 import {canPlaceDaycare,canPlay,canSupervise,selectDaycare,recordDaycare,type DaycareAction} from './daycare.ts';
 import {canPlaceSchool,canStudy,canTeach,schoolGoal,recordLessons,specialtyBonus,type EducationAction} from './education.ts';
-export interface AgentTravel { position:Point; previous:Point; destination:Point; route:Point[]|null; nextIndex:number; blocked:boolean; executing:boolean; crafting?:boolean; archeryAction?:ArcheryAction|null; maceAction?:MaceAction|null; huntAction?:'capture'|'collect'|null; farmAction?:FarmAction['kind']|null; tameAction?:TameAction['kind']|null; careAction?:CareAction['kind']|null; ritualAction?:RitualAction|null; buildAction?:Exclude<BuildAction['kind'],'wait'>|null; buildTarget?:string|null; socialPartner?:string|null; socialAction?:'walking'|'waiting'|'talking'|null; infantCare?:'walking'|'feeding'|null; fishingAction?:FishingAction['kind']|null; patrolAction?:'walking'|'watching'|null; refugeAction?:'walking'|'sheltered'|null; wellbeingAction?:'water'|'drinking'|'clinic'|'patient'|'supply'|'healing'|null; educationAction?:EducationAction|null;daycareAction?:DaycareAction|null; tableAction?:TableAction|null; chiefLeisure?:ChiefLeisure|null; weaponAction?:WeaponAction|null; fruitAction?:'gather'|'store'|null }
+export interface AgentTravel { position:Point; previous:Point; destination:Point; route:Point[]|null; nextIndex:number; blocked:boolean; executing:boolean; crafting?:boolean; archeryAction?:ArcheryAction|null; maceAction?:MaceAction|null; huntAction?:'capture'|'collect'|null; farmAction?:FarmAction['kind']|null; tameAction?:TameAction['kind']|null; careAction?:CareAction['kind']|null; ritualAction?:RitualAction|null; buildAction?:Exclude<BuildAction['kind'],'wait'>|null; buildTarget?:string|null; socialPartner?:string|null; socialAction?:'walking'|'waiting'|'talking'|null; infantCare?:'walking'|'feeding'|null; fishingAction?:FishingAction['kind']|null; patrolAction?:'walking'|'watching'|null; refugeAction?:'walking'|'sheltered'|null; wellbeingAction?:'water'|'drinking'|'clinic'|'patient'|'supply'|'healing'|null; educationAction?:EducationAction|null;daycareAction?:DaycareAction|null;clubAction?:ClubAction|null; tableAction?:TableAction|null; chiefLeisure?:ChiefLeisure|null; weaponAction?:WeaponAction|null; fruitAction?:'gather'|'store'|null }
 export interface SpatialWorld { grid:Grid; agents:Map<string,AgentTravel>; slots:Map<string,number>; nodes:ResourceNode[]; depot:Depot; hauling:Map<string,HaulState>; buildings:Building[]; beds:Map<string,string>; kitchen:Kitchen|null; workshop:Workshop|null; archery:ArcheryRange|null; mace:MaceField|null; fauna:Fauna|null; farm:Farm|null; pen:Pen|null; territory:Territory|null; crews:Crews; social:Social|null; homes:Homes|null; families:Families|null; lifecycle:Lifecycle|null; fishing?:Fishery; raids?:RaidState; trade?:TradeJourney; copper?:CopperWorks; wellbeing?:Wellbeing; progress?:TribeProgress; arsenal?:Arsenal; wildFruit?:WildFruit;trails?:Trails }
 const directions:Point[]=[{x:1,z:0},{x:1,z:1},{x:0,z:1},{x:-1,z:1},{x:-1,z:0},{x:-1,z:-1},{x:0,z:-1},{x:1,z:-1}];
-const radii:Record<Job,number>={recolector:8,cazador:7,constructor:5,cocinero:4,guardia:6,'sin asignar':3,leñador:8,cantero:8,artesano:4,arquero:8,'guerrero de mazo':8,agricultor:7,domador:8,pescador:8,minero:8,fundidor:4,curandero:4,maestro:4,explorador:8,armero:4,cuidador:4};
+const radii:Record<Job,number>={recolector:8,cazador:7,constructor:5,cocinero:4,guardia:6,'sin asignar':3,leñador:8,cantero:8,artesano:4,arquero:8,'guerrero de mazo':8,agricultor:7,domador:8,pescador:8,minero:8,fundidor:4,curandero:4,maestro:4,explorador:8,armero:4,cuidador:4,DJ:4};
 const same=(a:Point,b:Point)=>a.x===b.x&&a.z===b.z;
 export function destinationFor(activity:Activity,job:Job,slot:number):Point {
  const d=directions[slot%directions.length]!;
@@ -204,6 +205,7 @@ export function placeSpatialBuilding(spatial:SpatialWorld,id:string,kind:Buildin
  if(isFortification(kind)&&(!spatial.territory||!canPlaceFortification(spatial.buildings,kind)))return null;
  if(isWellbeingBuilding(kind)&&(!spatial.territory||!canPlaceWellbeing(spatial.buildings,kind)))return null;
  if(kind==='escuela'&&(!spatial.territory||!spatial.lifecycle||!canPlaceSchool(spatial.buildings)))return null;
+ if(kind==='discoteca'&&(!spatial.territory||!canPlaceNightclub(spatial.buildings)))return null;
  if(kind==='guardería'&&(!spatial.territory||!spatial.lifecycle||!canPlaceDaycare(spatial.buildings)))return null;
  if(kind==='armería'&&(!spatial.territory||spatial.buildings.some(b=>b.kind==='armería')))return null;
  if(isServiceBuilding(kind)&&(!spatial.territory||!canPlaceService(spatial.buildings,kind)))return null;
@@ -272,6 +274,7 @@ function arriveAgent(world:World,spatial:SpatialWorld,v:Villager,chief?:ChiefSta
  if(spatial.wellbeing||a.wellbeingAction!==undefined)a.wellbeingAction=null;
  if(a.educationAction!==undefined)a.educationAction=null;
  if(a.daycareAction!==undefined)a.daycareAction=null;
+ if(a.clubAction!==undefined)a.clubAction=null;
  const previousRefuge=a.refugeAction;if(spatial.raids?.active||previousRefuge!==undefined)a.refugeAction=null;
  if(spatial.territory||previousPatrol!==undefined)a.patrolAction=null;
  a.previous={...a.position};a.executing=false;a.crafting=false;a.archeryAction=null;a.maceAction=null;a.huntAction=null;a.farmAction=null;a.tameAction=null;a.careAction=null;a.ritualAction=null;a.buildAction=null;a.buildTarget=null;a.socialPartner=null;a.socialAction=null;a.infantCare=null;if(spatial.fishing||a.fishingAction!==undefined)a.fishingAction=null;
@@ -371,6 +374,20 @@ function arriveAgent(world:World,spatial:SpatialWorld,v:Villager,chief?:ChiefSta
    a.route=null;a.blocked=true;return false;
   }
  }
+ if(!spatial.raids?.active&&spatial.territory?.ritual?.chiefId!==v.id){
+  const reservedClub=[...spatial.agents.entries()].filter(([id])=>id!==v.id).flatMap(([,other])=>other.clubAction?[other.position,other.destination]:[other.position]);
+  const dj=canDJ(v,world);
+  const party=canParty(v,world)&&partyWindow(v,world);
+  if(dj||party){
+   const target=selectClub(spatial.buildings,spatial.grid,a.position,reservedClub,dj,(v.id.charCodeAt(v.id.length-1)+Math.floor(world.tick/60))%3===0,b=>staffedClub(b,world,spatial.agents));
+   if(target){if(state)interruptHaul(state,v.id,spatial.nodes);releaseCrew(spatial.crews,v.id);releaseBed(spatial.beds,v.id);if(kitchen)releaseSeat(kitchen,v.id);
+    if(!dj)v.activity='descansar';const goal=target.slot.point,swim=target.slot.kind==='pool';a.destination={...goal};a.route=findPath(spatial.grid,a.position,goal);a.nextIndex=1;a.blocked=!a.route;a.clubAction=dj?'to-dj':swim?'to-swim':'to-dance';
+    if(!a.route)return false;if(same(a.position,goal)){a.clubAction=dj?'mixing':swim?'swimming':'dancing';a.executing=true;return true;}
+    const travel=advanceRoute(a.position,a.route,1,1);a.position=travel.position;a.nextIndex=travel.nextIndex;return false;
+   }
+  }
+ }
+ if(v.job==='DJ'&&v.activity==='trabajar'){a.blocked=false;a.route=null;v.activity='descansar';a.executing=true;return true;}
  const life=spatial.lifecycle;
  if(life&&!spatial.raids?.active){
   const hasTeacher=world.villagers.some(p=>p.ageYears>=18&&p.job==='maestro');
@@ -592,6 +609,7 @@ export function stepSpatial(world:World,spatial:SpatialWorld,chief?:ChiefState,s
  if(spatial.kitchen?.service)reconcileTableService(spatial.kitchen,world,spatial);
  if(spatial.arsenal)reconcileArsenal(spatial.arsenal,world);
  if(spatial.wildFruit){reconcileFruit(spatial.wildFruit,world,spatial);refreshWildFruit(spatial);}
+ if(!spatial.raids?.active)recordClubRest(world,spatial.buildings,spatial.agents);
  if(settlement||spatial.trails){spatial.trails??=new Map();recordTrails(spatial.trails,spatial.agents.values(),new Set(spatial.buildings.flatMap(b=>b.footprint.map(p=>p.x+','+p.z))));}
  cancelInvalidExpedition(world,spatial);recordMilestones(world,spatial);
 }

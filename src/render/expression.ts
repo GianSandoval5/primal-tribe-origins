@@ -7,7 +7,7 @@ export function expressionFor(v:Villager,a?:AgentTravel):Expression{
  const sleeping=v.activity==='dormir'&&!moving&&(!a||a.executing);
  const talking=a?.socialAction==='talking'&&!moving&&a.executing;
  const chewing=v.activity==='comer'&&!moving&&(!a||a.executing);
- const emotion:Emotion=sleeping?'dormido':a?.refugeAction==='walking'?'asustado':v.energy<=20?'cansado':v.hunger>=75||(v.health??100)<45?'preocupado':talking||chewing||a?.chiefLeisure?'alegre':v.activity==='trabajar'?'concentrado':'sereno';
+ const emotion:Emotion=sleeping?'dormido':a?.refugeAction==='walking'?'asustado':v.energy<=20?'cansado':v.hunger>=75||(v.health??100)<45?'preocupado':talking||chewing||a?.chiefLeisure||a?.clubAction==='dancing'||a?.clubAction==='swimming'||a?.clubAction==='mixing'?'alegre':v.activity==='trabajar'?'concentrado':'sereno';
  return {emotion,talking:!!talking,chewing};
 }
 export function facialPose(state:Expression,time:number,seed=0){

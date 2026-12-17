@@ -4,11 +4,11 @@ import type {CouncilSettings} from './council.ts';
 import type {Specialty} from './education.ts';
 import type {GatheringJob} from './gathering.ts';
 import {founderIdentity,type Identity} from './identity.ts';
-export type Job = 'recolector' | 'constructor' | 'cazador' | 'cocinero' | 'guardia' | 'sin asignar' | 'leñador' | 'cantero' | 'artesano' | 'arquero' | 'guerrero de mazo' | 'agricultor' | 'domador' | 'pescador' | 'minero' | 'fundidor' | 'curandero' | 'maestro' | 'explorador' | 'armero' | 'cuidador';
+export type Job = 'recolector' | 'constructor' | 'cazador' | 'cocinero' | 'guardia' | 'sin asignar' | 'leñador' | 'cantero' | 'artesano' | 'arquero' | 'guerrero de mazo' | 'agricultor' | 'domador' | 'pescador' | 'minero' | 'fundidor' | 'curandero' | 'maestro' | 'explorador' | 'armero' | 'cuidador' | 'DJ';
 export type Activity = 'trabajar' | 'comer' | 'dormir' | 'descansar' | 'esperar alimento';
 export interface Villager extends Identity { id: string; name: string; job: Job; activity: Activity; hunger: number; energy: number; work: number; inventory: Inventory; thirst?:number; health?:number; enrolled?:boolean; specialty?:Specialty; gathering?:Partial<Record<GatheringJob,number>> }
 export interface World { tick: number; food: number; villagers: Villager[]; technologies?:TechnologyId[]; council?:CouncilSettings }
-export const jobs: Job[] = ['recolector','constructor','cazador','cocinero','guardia','sin asignar','leñador','cantero','artesano','arquero','guerrero de mazo','agricultor','domador','pescador','minero','fundidor','curandero','maestro','explorador','armero','cuidador'];
+export const jobs: Job[] = ['recolector','constructor','cazador','cocinero','guardia','sin asignar','leñador','cantero','artesano','arquero','guerrero de mazo','agricultor','domador','pescador','minero','fundidor','curandero','maestro','explorador','armero','cuidador','DJ'];
 const clamp = (value: number) => Math.max(0, Math.min(100, value));
 const producesFood = (job: Job) => job === 'cazador' || job === 'recolector';
 // Keep the historical eight-founder fixture for existing deterministic simulations.
