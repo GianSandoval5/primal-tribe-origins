@@ -63,3 +63,5 @@
 #overview-panel,#depot-panel,#wellbeing-panel{border:1px solid #8c9869;border-radius:8px;padding:8px;margin:10px 0}
 @media(min-width:651px){#management{width:320px}}
 @media(max-width:650px){#management{max-height:46%;}.management-menu-grid button{min-height:66px}#management-menu{padding:12px}}
+
+.villager-portrait{width:104px;height:104px;float:left;margin:6px 12px 5px 0;border:1px solid #bda674;border-radius:12px;background:#394936;touch-action:auto}.villager-emotion{display:block;color:#e9cb8c;margin:8px 0}#detail label{clear:both}@media(max-width:650px){.villager-portrait{width:88px;height:88px}}
