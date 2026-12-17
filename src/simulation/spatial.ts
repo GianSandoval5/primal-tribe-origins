@@ -49,7 +49,7 @@ import {locateFishing,planFishing,executeFishing} from './fishing-spatial.ts';
 import {canBuild,reserveCrew,releaseCrew,pruneCrews,executeCrew,type Crews} from './crew.ts';
 import {createSocial,planMeeting,availableForMeeting,recordConversation,activeMeetings,meetingFor,cancelMeetings,type Social} from './social.ts';
 import {homeOf,reconcileHomes,familySleep,type Homes} from './homes.ts';
-import {createFamilies,tickFamilies,planInfantCare,careDuty,feedInfant,nurseryFor,type Families} from './families.ts';
+import {createFamilies,tickFamilies,familyVisitGoal,planInfantCare,careDuty,feedInfant,nurseryFor,type Families} from './families.ts';
 import {createLifecycle,advanceAges,archiveDeath,recordLearning,type Lifecycle} from './lifecycle.ts';
 import {canPlaceSchool,canStudy,canTeach,schoolGoal,recordLessons,specialtyBonus,type EducationAction} from './education.ts';
 export interface AgentTravel { position:Point; previous:Point; destination:Point; route:Point[]|null; nextIndex:number; blocked:boolean; executing:boolean; crafting?:boolean; archeryAction?:ArcheryAction|null; maceAction?:MaceAction|null; huntAction?:'capture'|'collect'|null; farmAction?:FarmAction['kind']|null; tameAction?:TameAction['kind']|null; careAction?:CareAction['kind']|null; ritualAction?:RitualAction|null; buildAction?:Exclude<BuildAction['kind'],'wait'>|null; buildTarget?:string|null; socialPartner?:string|null; socialAction?:'walking'|'waiting'|'talking'|null; infantCare?:'walking'|'feeding'|null; fishingAction?:FishingAction['kind']|null; patrolAction?:'walking'|'watching'|null; refugeAction?:'walking'|'sheltered'|null; wellbeingAction?:'water'|'drinking'|'clinic'|'patient'|'supply'|'healing'|null; educationAction?:EducationAction|null; tableAction?:TableAction|null; chiefLeisure?:ChiefLeisure|null; weaponAction?:WeaponAction|null; fruitAction?:'gather'|'store'|null }
@@ -275,8 +275,9 @@ function arriveAgent(world:World,spatial:SpatialWorld,v:Villager,chief?:ChiefSta
  const care=spatial.families&&availableForMeeting(world,v,spatial.kitchen!==null)&&spatial.territory?.ritual?.chiefId!==v.id?careDuty(spatial.families,world,spatial.buildings,v.id):null;
  const meeting=meetingFor(spatial.social,v.id);
  const meetingIndex=meeting?.ids.indexOf(v.id)??-1;
- const socializing=!care&&meetingIndex>=0&&availableForMeeting(world,v,spatial.kitchen!==null)&&spatial.territory?.ritual?.chiefId!==v.id;
- if(socializing||care)v.activity='descansar';
+ const familyVisit=!care&&!spatial.raids?.active&&spatial.families&&spatial.homes&&availableForMeeting(world,v,spatial.kitchen!==null)&&spatial.territory?.ritual?.chiefId!==v.id&&(v.thirst??0)<60&&(v.health??100)>=70?familyVisitGoal(spatial.families,world,spatial.homes,spatial.buildings,v,spatial.lifecycle?.deceased,familyFoodReserve(world,spatial),!settlement||hasStaffedKitchen(world,spatial)):null;
+ const socializing=!care&&!familyVisit&&meetingIndex>=0&&availableForMeeting(world,v,spatial.kitchen!==null)&&spatial.territory?.ritual?.chiefId!==v.id;
+ if(socializing||care||familyVisit)v.activity='descansar';
  if(spatial.wildFruit&&(v.job!=='recolector'||v.activity!=='trabajar'))releaseFruit(spatial.wildFruit,v.id);
  if(spatial.fishing&&!canFish(v))releaseFishing(spatial.fishing,v.id);
  if(!canBuild(v))releaseCrew(spatial.crews,v.id);
@@ -314,6 +315,12 @@ function arriveAgent(world:World,spatial:SpatialWorld,v:Villager,chief?:ChiefSta
   a.blocked=a.route===null;if(a.blocked)return false;
   if(same(a.position,goal)){a.executing=feedInfant(spatial.families,world,spatial.buildings,v.id,a.position);a.infantCare=a.executing?'feeding':null;return a.executing;}
   const travel=advanceRoute(a.position,a.route!,a.nextIndex,1);a.position=travel.position;a.nextIndex=travel.nextIndex;a.infantCare='walking';return false;
+ }
+ if(familyVisit){
+  if(state)interruptHaul(state,v.id,spatial.nodes);
+  const goal=familyVisit;a.destination={...goal};a.route=findPath(spatial.grid,a.position,goal);a.nextIndex=1;a.blocked=!a.route;
+  if(!a.route)return false;if(same(a.position,goal)){a.executing=true;return true;}
+  const travel=advanceRoute(a.position,a.route,1,1);a.position=travel.position;a.nextIndex=travel.nextIndex;return false;
  }
  if(socializing&&meeting){
   const goal=meeting.points[meetingIndex]!;a.socialPartner=meeting.ids[1-meetingIndex]!;
@@ -501,6 +508,7 @@ function admitDiner(world:World,s:SpatialWorld,v:Villager,chief?:ChiefState):boo
  if(!existing&&world.food<=unserved)return false;
  return !!reserveSeat(k,privateResidenceGrid(s.grid,s.buildings,v.id===chief?.id),v.id,a.position,[...s.agents.entries()].filter(([id])=>id!==v.id).map(([,other])=>other.position));
 }
+export function familyFoodReserve(world:World,spatial:SpatialWorld){return spatial.kitchen?.service&&world.food>0?world.food+rawFood(spatial.depot.inventory):world.food;}
 export function stepSpatial(world:World,spatial:SpatialWorld,chief?:ChiefState,settlement=false):void {
  cancelInvalidExpedition(world,spatial);
  if(spatial.wildFruit){refreshWildFruit(spatial);regenerateFruit(spatial.wildFruit,world.tick+1);}
@@ -511,7 +519,7 @@ export function stepSpatial(world:World,spatial:SpatialWorld,chief?:ChiefState,s
  if(settlement&&spatial.families&&!hasStaffedKitchen(world,spatial)){for(const n of spatial.families.nurseries.values())n.caregiver=null;}else if(spatial.families)planInfantCare(spatial.families,world,spatial.buildings,spatial.grid,new Map([...spatial.agents].map(([id,a])=>[id,a.position])),spatial.kitchen!==null,spatial.territory?.ritual?.chiefId??null);
  if(spatial.social){const excluded=faunaProtected(spatial);for(const slot of spatial.slots.values())for(const activity of ['comer','dormir','descansar','esperar alimento'] as const)excluded.push(destinationFor(activity,'sin asignar',slot));
   excluded.push(...[...spatial.crews.values()].map(s=>s.point));
-  const unavailable=new Set(world.villagers.filter(v=>!!spatial.raids?.active||!!(spatial.families&&careDuty(spatial.families,world,spatial.buildings,v.id))).map(v=>v.id));
+  const unavailable=new Set(world.villagers.filter(v=>!!spatial.raids?.active||!!(spatial.families&&careDuty(spatial.families,world,spatial.buildings,v.id))||!!(spatial.families&&spatial.homes&&familyVisitGoal(spatial.families,world,spatial.homes,spatial.buildings,v,spatial.lifecycle?.deceased,familyFoodReserve(world,spatial),!settlement||hasStaffedKitchen(world,spatial)))).map(v=>v.id));
   const buildingCells=spatial.buildings.flatMap(b=>[...b.footprint,b.access]);excluded.push(...buildingCells);
   planMeeting(spatial.social,world,spatial.grid,new Map([...spatial.agents].map(([id,a])=>[id,a.position])),excluded,spatial.kitchen!==null,spatial.territory?.ritual?.chiefId??null,p=>(!spatial.territory||owns(spatial.territory,p))&&!buildingCells.some(cell=>same(cell,p)),spatial.lifecycle?.deceased,unavailable);}
  if(chief&&world.council?.mode==='delegado')applySpatialCouncil(world,spatial,chief,true);
@@ -558,7 +566,7 @@ export function stepSpatial(world:World,spatial:SpatialWorld,chief?:ChiefState,s
   }
   if(spatial.families)for(const [key,n] of spatial.families.nurseries){const child=world.villagers.find(v=>v.id===n.childId);if(!child||child.ageYears>=3)spatial.families.nurseries.delete(key);}
  }
- if(spatial.families&&spatial.homes){for(const {child,position} of tickFamilies(spatial.families,world,spatial.homes,spatial.buildings,spatial.grid,new Map([...spatial.agents].map(([id,a])=>[id,a.position])),spatial.lifecycle?.deceased,spatial.kitchen?.service&&world.food>0?world.food+rawFood(spatial.depot.inventory):world.food)){
+ if(spatial.families&&spatial.homes){for(const {child,position} of tickFamilies(spatial.families,world,spatial.homes,spatial.buildings,spatial.grid,new Map([...spatial.agents].map(([id,a])=>[id,a.position])),spatial.lifecycle?.deceased,familyFoodReserve(world,spatial),!spatial.raids?.active&&(!settlement||hasStaffedKitchen(world,spatial)))){
   spatial.slots.set(child.id,Math.max(-1,...spatial.slots.values())+1);spatial.agents.set(child.id,{position,previous:{...position},destination:{...position},route:null,nextIndex:0,blocked:false,executing:false});world.villagers.push(child);
  }}
  if(spatial.kitchen?.service)reconcileTableService(spatial.kitchen,world,spatial);
