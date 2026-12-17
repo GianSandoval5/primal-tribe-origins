@@ -137,3 +137,6 @@ Villager.gathering opcional por leñador/cantero/recolector (0–12 entregas; ca
 
 ### Servicio de mesa #89
 Kitchen.service opcional con fase filling/serving, mapas carrying (cocinero→comensal) y served (comensal→asiento); los platos transportados/servidos ya están descontados de World.food, se devuelven si se cancela el servicio. Se conserva stock anterior al activar; capacidad 20 para producción nueva, incluyendo platos reservados durante llenado. AgentTravel.tableAction opcional. Los XP antiguos hasta 90 se admiten pero nivel visible máximo 9 y nuevas prácticas topan en 80. Sin cambios Firestore.
+
+## PR #90
+`SpatialWorld.arsenal` opcional conserva receta seleccionada, stock del depósito, equipo por ID de adulto, asignaciones pendientes y orden activa con progreso/portador. El stock se reserva una vez y el adulto lo recoge físicamente; al fallecer se devuelve la reserva no recogida, el equipo usado no reaparece. Validación de recetas, nivel/tecnología, límites y referencias. `chiefLeisure`/`weaponAction` opcionales, vivienda inicial es un edificio normal persistido; no se añade al recuperar partidas antiguas. Los campos pasan por exportBackup/importBackup y CloudRecord existente, por UID, sin cambios de reglas; guardar explícitamente en Firebase para sincronizar. La nube no escribe automáticamente por tick.

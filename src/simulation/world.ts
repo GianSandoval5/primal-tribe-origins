@@ -4,18 +4,18 @@ import type {CouncilSettings} from './council.ts';
 import type {Specialty} from './education.ts';
 import type {GatheringJob} from './gathering.ts';
 import {founderIdentity,type Identity} from './identity.ts';
-export type Job = 'recolector' | 'constructor' | 'cazador' | 'cocinero' | 'guardia' | 'sin asignar' | 'leñador' | 'cantero' | 'artesano' | 'arquero' | 'guerrero de mazo' | 'agricultor' | 'domador' | 'pescador' | 'minero' | 'fundidor' | 'curandero' | 'maestro' | 'explorador';
+export type Job = 'recolector' | 'constructor' | 'cazador' | 'cocinero' | 'guardia' | 'sin asignar' | 'leñador' | 'cantero' | 'artesano' | 'arquero' | 'guerrero de mazo' | 'agricultor' | 'domador' | 'pescador' | 'minero' | 'fundidor' | 'curandero' | 'maestro' | 'explorador' | 'armero';
 export type Activity = 'trabajar' | 'comer' | 'dormir' | 'descansar' | 'esperar alimento';
 export interface Villager extends Identity { id: string; name: string; job: Job; activity: Activity; hunger: number; energy: number; work: number; inventory: Inventory; thirst?:number; health?:number; enrolled?:boolean; specialty?:Specialty; gathering?:Partial<Record<GatheringJob,number>> }
 export interface World { tick: number; food: number; villagers: Villager[]; technologies?:TechnologyId[]; council?:CouncilSettings }
-export const jobs: Job[] = ['recolector','constructor','cazador','cocinero','guardia','sin asignar','leñador','cantero','artesano','arquero','guerrero de mazo','agricultor','domador','pescador','minero','fundidor','curandero','maestro','explorador'];
+export const jobs: Job[] = ['recolector','constructor','cazador','cocinero','guardia','sin asignar','leñador','cantero','artesano','arquero','guerrero de mazo','agricultor','domador','pescador','minero','fundidor','curandero','maestro','explorador','armero'];
 const clamp = (value: number) => Math.max(0, Math.min(100, value));
 const producesFood = (job: Job) => job === 'cazador' || job === 'recolector';
 // Keep the historical eight-founder fixture for existing deterministic simulations.
 export function createWorld(count:8|14=8): World {
  const names = ['Akar','Naira','Tarek','Amara','Kiran','Luna','Doran','Maya','Rukan','Sira','Ilan','Yara','Kano','Ayla'];
  const foundingJobs:Job[]=[...jobs.slice(0,8),'recolector','cocinero','agricultor','constructor','leñador','pescador'];
- return {tick:0,food:count===14?20:60,villagers:names.slice(0,count).map((name,i)=>({id:'v'+i,name,...founderIdentity(i),job:foundingJobs[i]!,activity:'descansar',hunger:0,energy:100,work:0,inventory:createInventory(12)}))};
+ return {tick:0,food:count===14?20:60,villagers:names.slice(0,count).map((name,i)=>({id:'v'+i,name,...founderIdentity(i),job:count===14&&i===0?'sin asignar':foundingJobs[i]!,activity:'descansar',hunger:0,energy:100,work:0,inventory:createInventory(12)}))};
 }
 export const createFoundingWorld=():World=>createWorld(14);
 // Work assignment is persistent; the activity is only the current action.
