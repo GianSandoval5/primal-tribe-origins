@@ -131,3 +131,6 @@ Game CI se ejecuta automáticamente en PR a main desde #71; Java 25 desde #76. L
 
 ## PR #88
 La creación de una nueva partida utiliza catorce habitantes. Restaurar Snapshot v1 no genera fundadores adicionales. La categoría abierta, el menú y la selección contextual son estado de interfaz no persistente. Sin cambios de reglas Firestore.
+
+## PR #89
+Villager.gathering opcional por leñador/cantero/recolector (0–12 entregas; capacidad 3–15); importación valida claves/rangos. Kitchen.buildingId opcional y nuevas construcciones cocina/campo de tiro/campo de mazo; activación derivada e idempotente de edificios terminados, valida asientos, capacidad y puestos. Las plazas existentes mantienen índices al mejorar. Cocina y campos fundadores permanecen compatibles. No se cambia versión Snapshot ni reglas Firestore.

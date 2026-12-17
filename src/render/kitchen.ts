@@ -9,14 +9,15 @@ export function createKitchenModel(k:Kitchen){
  const root=new THREE.Group();
  const hearth=new THREE.Group();hearth.position.set(k.hearth.x,terrainHeight(k.hearth.x,k.hearth.z),k.hearth.z);root.add(hearth);
  // Cooking station is offset from the worker's standing point.
- const potZ=-.72;
+ const potZ=k.buildingId?-.36:-.72;
+ if(k.buildingId)hearth.scale.setScalar(.72);
  part(hearth,new THREE.CylinderGeometry(.38,.42,.12,9),0x77766b,0,.06,potZ);
  const flame=part(hearth,new THREE.ConeGeometry(.20,.37,7),0xff8a36,0,.29,potZ);
  for(const x of [-.32,.32])part(hearth,new THREE.BoxGeometry(.1,.57,.1),0x796148,x,.36,potZ);
  part(hearth,new THREE.CylinderGeometry(.29,.21,.32,10),0x49473b,0,.66,potZ);
  const stew=part(hearth,new THREE.CylinderGeometry(.26,.26,.025,10),0x9c663e,0,.83,potZ);
  const seats=k.seats.map(p=>{
-  const group=new THREE.Group();group.position.set(p.x,terrainHeight(p.x,p.z),p.z);group.rotation.y=diningYaw(p);root.add(group);
+  const group=new THREE.Group();group.position.set(p.x,terrainHeight(p.x,p.z),p.z);group.rotation.y=k.buildingId?Math.atan2(k.hearth.x-p.x,k.hearth.z-p.z):diningYaw(p);root.add(group);
   part(group,new THREE.BoxGeometry(.60,.33,.52),0x8d6343,0,.165,0);
   const marker=part(group,new THREE.BoxGeometry(.60,.045,.52),0xc9a26c,0,.35,0);
   return marker;

@@ -31,6 +31,8 @@ import {canPlaceWatchtower} from './watchtower.ts';
 import {isFortification,canPlaceFortification,canShelter,refugeGoal} from './fortifications.ts';
 import {createWellbeing,refreshWells,tickWellbeing,waterGoal,drink,clinicGoal,needsCare,pickCareSupply,treatPatient,isWellbeingBuilding,canPlaceWellbeing,type Wellbeing} from './wellbeing.ts';
 import {quantity} from './inventory.ts';
+import {gatheringBatch,prepareGatherer,recordGatherDelivery} from './gathering.ts';
+import {isServiceBuilding,canPlaceService,reconcileServices} from './services.ts';
 import type {RaidState} from './incursions.ts';
 import {canFish,releaseFishing,regenerateFish,type Fishery,type FishingAction} from './fishing.ts';
 import {locateFishing,planFishing,executeFishing} from './fishing-spatial.ts';
@@ -184,6 +186,7 @@ export function placeSpatialBuilding(spatial:SpatialWorld,id:string,kind:Buildin
  if(isFortification(kind)&&(!spatial.territory||!canPlaceFortification(spatial.buildings,kind)))return null;
  if(isWellbeingBuilding(kind)&&(!spatial.territory||!canPlaceWellbeing(spatial.buildings,kind)))return null;
  if(kind==='escuela'&&(!spatial.territory||!spatial.lifecycle||!canPlaceSchool(spatial.buildings)))return null;
+ if(isServiceBuilding(kind)&&(!spatial.territory||!canPlaceService(spatial.buildings,kind)))return null;
  const protectedCells=[spatial.depot.position,...[...spatial.agents.values()].flatMap(a=>[a.position,a.previous]),...[...spatial.crews.values()].map(s=>s.point)];
  for(const slot of spatial.slots.values())for(const activity of ['comer','dormir','descansar','esperar alimento'] as const)protectedCells.push(destinationFor(activity,'sin asignar',slot));
  if(spatial.workshop)protectedCells.push(spatial.workshop.position);
@@ -337,8 +340,10 @@ function arrive(world:World,spatial:SpatialWorld,v:Villager,chief?:ChiefState):b
  if(resource && v.activity==='trabajar'&&!collection){
   if(!state){state=createHaulState();spatial.hauling.set(v.id,state);}
   const agent={id:v.id,position:a.position,inventory:v.inventory};
+  prepareGatherer(v);const batch=gatheringBatch(v),before=quantity(v.inventory,resource);
   const power=toolPower(workshop,v.id,v.job),equipped=power>1;
-  const amount=tickHaul(state,agent,spatial.grid,spatial.nodes,spatial.depot,resource,Math.max(4,power+2+specialtyBonus(v)),power+harvestResearchBonus(world,equipped)+specialtyBonus(v),deliveryPoints(spatial.buildings));
+  const amount=tickHaul(state,agent,spatial.grid,spatial.nodes,spatial.depot,resource,batch,power+Math.floor((batch-3)/3)+harvestResearchBonus(world,equipped)+specialtyBonus(v),deliveryPoints(spatial.buildings));
+  if(amount>0&&state.phase==='depositing'&&before>0&&quantity(v.inventory,resource)===0)recordGatherDelivery(v);
   a.position=agent.position;a.route=null;a.nextIndex=0;
   a.destination=state.destination??state.target?.approach??a.position;
   a.blocked=state.phase==='blocked'||state.phase==='storage-full';a.executing=amount>0;
@@ -445,6 +450,7 @@ export function stepSpatial(world:World,spatial:SpatialWorld,chief?:ChiefState):
  const oldStorage=storageBonus(spatial.buildings);
  step(world,v=>arrive(world,spatial,v,chief),spatial.kitchen!==null);
  applyStorageGrowth(spatial.depot.inventory,oldStorage,spatial.buildings);
+ reconcileServices(spatial);
  stepRivalResidents(spatial);
  stepRaids(world,spatial);
  stepTrade(spatial);
