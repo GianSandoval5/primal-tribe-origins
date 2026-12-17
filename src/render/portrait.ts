@@ -14,6 +14,7 @@ export class VillagerPortrait{
  private last=-Infinity;
  private pixels=new Uint8Array(SIZE*SIZE*4);
  private ctx:CanvasRenderingContext2D|null;
+ private image:ImageData|null=null;
  constructor(private canvas:HTMLCanvasElement){
   canvas.width=SIZE;canvas.height=SIZE;this.ctx=canvas.getContext('2d');
   this.scene.background=new THREE.Color(0x394936);
@@ -29,17 +30,17 @@ export class VillagerPortrait{
   for(const g of geo)g.dispose();for(const m of mat)m.dispose();this.face=null;
  }
  clear(){this.clearFace();this.key='';this.last=-Infinity;this.ctx?.clearRect(0,0,SIZE,SIZE);}
- render(renderer:THREE.WebGLRenderer,v:Villager,expression:Expression,time:number,now:number){
+ render(renderer:THREE.WebGLRenderer,v:Villager,expression:Expression,time:number,now:number,interval=125){
   if(!this.ctx)return;
   const key=[v.id,lifeStage(v.ageYears),v.appearance.skin,v.appearance.hair,v.sex].join(':');
   if(key!==this.key){this.clearFace();this.face=createPortraitFace(v);this.scene.add(this.face.head);this.key=key;this.last=-Infinity;}
-  if(now-this.last<125||!this.face)return;this.last=now;
+  if(now-this.last<interval||!this.face)return;this.last=now;
   this.target??=new THREE.WebGLRenderTarget(SIZE,SIZE,{depthBuffer:true,stencilBuffer:false});this.target.texture.colorSpace=THREE.SRGBColorSpace;
   animateFace(this.face,v,expression,time);this.face.head.rotation.y=.06*Math.sin(time*.8);
   const previous=renderer.getRenderTarget();
   try{renderer.setRenderTarget(this.target);renderer.render(this.scene,this.camera);renderer.readRenderTargetPixels(this.target,0,0,SIZE,SIZE,this.pixels);}
   finally{renderer.setRenderTarget(previous);}
-  const image=this.ctx.createImageData(SIZE,SIZE);
+  const image=this.image??=this.ctx.createImageData(SIZE,SIZE);
   for(let y=0;y<SIZE;y++)image.data.set(this.pixels.subarray((SIZE-y-1)*SIZE*4,(SIZE-y)*SIZE*4),y*SIZE*4);
   this.ctx.putImageData(image,0,0);
  }
