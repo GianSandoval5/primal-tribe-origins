@@ -1,3 +1,4 @@
+import {builtExpansionLevel,localExpansionCells,localCell} from './footprint.ts';
 import {completed,type Building,type BuildingKind} from './construction.ts';
 import {createKitchen,PLATE_CAPACITY} from './kitchen.ts';
 import {enableTableService} from './table-service.ts';
@@ -14,7 +15,9 @@ const same=(a:Point,b:Point)=>a.x===b.x&&a.z===b.z;
 export function kitchenSeats(b:Building):Point[]{
  const dx=(b.access.x-b.center.x)/2,dz=(b.access.z-b.center.z)/2;
  const offsets=[[-1,-1],[1,-1],[-1,1],[1,1],[-1,0],[1,0],[0,-1],[0,1]];
- return offsets.slice(0,3+b.level).map(([x,z])=>({x:b.center.x+x!*dz+z!*dx,z:b.center.z-x!*dx+z!*dz}));
+ const expanded=builtExpansionLevel(b),count=expanded>=2?Math.min(12,4+2*(expanded-1)):3+b.level;
+ const original=offsets.map(([x,z])=>({x:b.center.x+x!*dz+z!*dx,z:b.center.z-x!*dx+z!*dz}));
+ return [...original,...localExpansionCells(b,expanded).map(p=>localCell(b.center,b.rotation,p.x,p.z))].slice(0,count);
 }
 export function kitchenCapacity(_b:Building):number{return PLATE_CAPACITY;}
 export function practiceLane(b:Building):ArcheryLane{return {id:'built-lane-'+b.id,stand:{x:b.center.x+1,z:b.center.z},target:{x:b.center.x-1,z:b.center.z},owner:null,arrows:0};}

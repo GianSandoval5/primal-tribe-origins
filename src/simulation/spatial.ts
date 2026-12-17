@@ -4,7 +4,7 @@ import {farmResearchBonus,harvestResearchBonus,hasTechnology} from './technology
 import {createWorldGrid,findPath,advanceRoute,type Grid,type Point} from '../world/navigation.ts';
 import {createDepot,createHaulState,interruptHaul,tickHaul,type Depot,type HaulState} from './haul.ts';
 import {createResourceNodes,releaseReservation,type ResourceNode,type HarvestResource} from './resources.ts';
-import {homeFootprint,sameCell} from './footprint.ts';
+import {buildingFootprint,supportsExpansion,sameCell} from './footprint.ts';
 import {terrainHeight} from '../world/terrain.ts';
 import {placeBuilding,completed,sleepBonus,requestUpgrade,type Building,type BuildingKind,type Rotation,type BuildAction} from './construction.ts';
 import {reserveLodging} from './bed-slots.ts';
@@ -228,8 +228,8 @@ export function placeSpatialBuilding(spatial:SpatialWorld,id:string,kind:Buildin
 }
 export function requestSpatialUpgrade(spatial:SpatialWorld,b:Building):{ok:boolean;reason:string}{
  if(!spatial.buildings.includes(b)||!completed(b)||b.upgrade!==null||b.level===5)return {ok:false,reason:'Mejora no disponible'};
- if(b.kind!=='cabaña')return {ok:requestUpgrade(b),reason:'Mejora no disponible'};
- const next=(b.level+1) as 2|3|4|5,target=homeFootprint(b.center,b.rotation,next);
+ if(!supportsExpansion(b.kind))return {ok:requestUpgrade(b),reason:'Mejora no disponible'};
+ const next=(b.level+1) as 2|3|4|5,target=buildingFootprint(b.kind,b.center,b.rotation,next);
  const extra=target.filter(p=>!b.footprint.some(q=>sameCell(p,q)));
  const protectedCells=faunaProtected(spatial);
  for(const a of spatial.agents.values())protectedCells.push(a.previous);
@@ -239,7 +239,7 @@ export function requestSpatialUpgrade(spatial:SpatialWorld,b:Building):{ok:boole
  if(spatial.raids?.active){protectedCells.push(spatial.raids.active.position);const w=spatial.raids.active.warrior;if(w)protectedCells.push(w.position,w.previous);}
  if(spatial.fauna)protectedCells.push(...spatial.fauna.animals.filter(a=>a.meat>0).flatMap(a=>[a.position,a.previous]));
  if(extra.some(p=>spatial.territory&&!owns(spatial.territory,p)))return {ok:false,reason:'Necesitas conquistar el terreno de la ampliación'};
- if(extra.some(p=>p.x<spatial.grid.min||p.x>spatial.grid.max||p.z<spatial.grid.min||p.z>spatial.grid.max||!spatial.grid.walkable(p)||protectedCells.some(q=>sameCell(p,q))||spatial.nodes.some(n=>n.remaining>0&&Math.hypot(n.position.x-p.x,n.position.z-p.z)<1)||Math.abs(terrainHeight(p.x,p.z)-terrainHeight(b.center.x,b.center.z))>.5))return {ok:false,reason:'Falta terreno libre y nivelado para ampliar la cabaña'};
+ if(extra.some(p=>p.x<spatial.grid.min||p.x>spatial.grid.max||p.z<spatial.grid.min||p.z>spatial.grid.max||!spatial.grid.walkable(p)||protectedCells.some(q=>sameCell(p,q))||spatial.nodes.some(n=>n.remaining>0&&Math.hypot(n.position.x-p.x,n.position.z-p.z)<1)||Math.abs(terrainHeight(p.x,p.z)-terrainHeight(b.center.x,b.center.z))>.5))return {ok:false,reason:'Falta terreno libre y nivelado para ampliar la construcción'};
  const blocked=(p:Point)=>extra.some(q=>sameCell(p,q));
  const proposed:Grid={...spatial.grid,walkable:p=>!blocked(p)&&spatial.grid.walkable(p)};
  const access=[...spatial.buildings.map(h=>h.access),...[...spatial.agents.values()].map(a=>a.position)];
