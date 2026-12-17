@@ -3,7 +3,7 @@ import {rawFood,rawSpace} from './kitchen.ts';
 import {missing,needsConstruction} from './construction.ts';
 import type {Villager,World} from './world.ts';
 import type {SpatialWorld} from './spatial.ts';
-export const notices=['¡Sin comida!','¡Falta madera!','¡Falta piedra!','¡Sin ingredientes!','¡Almacén lleno!','¡Sin peces!','¡Sin árboles!','¡Sin roca!','¡Sin asiento!','¡Necesito equipo!','¡Falta armería!'] as const;
+export const notices=['¡Sin comida!','¡Falta madera!','¡Falta piedra!','¡Sin ingredientes!','¡Almacén lleno!','¡Sin peces!','¡Sin árboles!','¡Sin roca!','¡Sin asiento!','¡Necesito equipo!','¡Falta armería!','¡Falta cocina!'] as const;
 export type ResourceNotice=typeof notices[number];
 export function resourceNotice(v:Villager,w:World,s:SpatialWorld):ResourceNotice|null{
  if(v.ageYears<3)return null;const a=s.agents.get(v.id);if(!a)return null;
@@ -18,6 +18,7 @@ export function resourceNotice(v:Villager,w:World,s:SpatialWorld):ResourceNotice
   if(s.hauling.get(v.id)?.phase==='storage-full'||freeCapacity(bag)===0)return '¡Almacén lleno!';
   if(!s.nodes.some(n=>n.resource===resource&&n.remaining>0))return resource==='madera'?'¡Sin árboles!':'¡Sin roca!';
  }
+ if(v.job==='cocinero'&&!s.kitchen)return '¡Falta cocina!';
  if(v.job==='cocinero'&&s.kitchen&&w.food<s.kitchen.capacity&&rawFood(bag)+rawFood(v.inventory)===0)return '¡Sin ingredientes!';
  if(['recolector','cazador','pescador','agricultor'].includes(v.job)&&rawSpace(bag)===0)return '¡Almacén lleno!';
  if(v.job==='pescador'&&s.fishing?.sites.every(p=>p.stock===0)&&quantity(v.inventory,'peces')===0)return '¡Sin peces!';

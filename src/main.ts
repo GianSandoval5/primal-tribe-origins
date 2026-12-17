@@ -8,16 +8,16 @@ import {assignJob} from './simulation/orders.ts';
 import {lifeStage} from './simulation/identity.ts';
 import {createLandscape} from './render/landscape.ts';
 import {terrainHeight,WORLD_SIZE,riverCenter} from './world/terrain.ts';
-import {createSpatialWorld,stepSpatial,displayPosition,placeSpatialBuilding,enableKitchen,enableWorkshop,enableArchery,enableMace,enableFauna,enableFarm,enablePen,enableFishing,enableTerritory,enableSocial,enableHomes,enableFamilies,enableLifecycle} from './simulation/spatial.ts';
+import {createSpatialWorld,stepSpatial,displayPosition,placeSpatialBuilding} from './simulation/spatial.ts';
+import {preparePlayableCamp} from './simulation/settlement.ts';
 import {gridPoint,type Point} from './world/navigation.ts';
 import {requestUpgrade,buildingCost,type BuildingKind,type Rotation} from './simulation/construction.ts';
 import {reconcileResidenceBeds} from './simulation/interiors.ts';
 import {quantity,usedCapacity} from './simulation/inventory.ts';
 import {rawFood} from './simulation/kitchen.ts';
-import {enableTableService} from './simulation/table-service.ts';
 import {readyForDefense} from './simulation/training-readiness.ts';
 import {gatheringJob,gatheringBatch} from './simulation/gathering.ts';
-import {createArsenal,weapons,weaponRecipes,weaponAvailable,selectProduction,assignWeapon,equippedWeapon,type Weapon} from './simulation/arsenal.ts';
+import {weapons,weaponRecipes,weaponAvailable,selectProduction,assignWeapon,equippedWeapon,type Weapon} from './simulation/arsenal.ts';
 import {createWeaponModel} from './render/weapon.ts';
 import {resourceNotice} from './simulation/notices.ts';
 import {createNotice,updateNotice} from './render/notices.ts';
@@ -42,7 +42,6 @@ import {farmClimate} from './simulation/farm.ts';
 import {graphicsSettings,graphicsModes,createFrameSample,addFrame,frameReport,type GraphicsMode} from './render/performance.ts';
 import {mountManagement,type ManagementView,type ManagementCategory} from './render/management.ts';
 import {createFoundingWorld} from './simulation/world.ts';
-import {enableFounderResidence} from './simulation/spatial.ts';
 import {cameraPreset,cameraModes,type CameraMode} from './render/scene-view.ts';
 import {enableModelShadows,createLighting} from './render/lighting.ts';
 import {createEnvironmentScene} from './render/environment.ts';
@@ -61,7 +60,6 @@ import {canPlaceWatchtower,towerSupport} from './simulation/watchtower.ts';
 import {storageCapacity,canPlaceStorage} from './simulation/storage.ts';
 import {canPlacePenExtension} from './simulation/pen-expansion.ts';
 import {penSlots,penSummary,tameView} from './render/pen-view.ts';
-import {enableHusbandry} from './simulation/husbandry.ts';
 import {growthView,careView} from './render/husbandry-view.ts';
 import {createChief,currentChief,eligibleChief,chooseChief,renameChief,reconcileChief} from './simulation/chief.ts';
 import {createChiefEmblem} from './render/chief.ts';
@@ -119,26 +117,7 @@ try{
 const world=restored?.world??createFoundingWorld();
 const chief=restored?.chief??createChief(world);
 const spatial=restored?.spatial??createSpatialWorld(world);
-if(!restored){
-// The initial camp has a communal open-air kitchen; no finished hut is granted.
-enableKitchen(spatial);
-enableWorkshop(spatial);
-enableArchery(spatial);
-enableMace(spatial);
-enableFauna(spatial);
-enableFarm(spatial);
-enablePen(spatial);
-if(spatial.pen)enableHusbandry(spatial.pen);
-enableTerritory(spatial);
-enableSocial(spatial);
-enableHomes(spatial);
-enableFamilies(spatial);
-enableLifecycle(spatial);
-}
-if(spatial.kitchen)enableTableService(spatial.kitchen,world.food);
-if(!spatial.fishing)enableFishing(spatial);
-if(!restored)enableFounderResidence(spatial);
-spatial.arsenal??=createArsenal();
+preparePlayableCamp(world,spatial,!restored);
 function activityLabel(v:Villager):string {
  const a=spatial.agents.get(v.id);
  if(!a)return 'Sin destino';
@@ -920,10 +899,10 @@ for(const child of [...management.children])if(!child.id)child.remove();
 function openCategory(id:ManagementCategory){if(placing&&id!=='construction')setPlacement(false);selectVillager(null);selectedBuildingId=null;showManagement({kind:'category',id});hud();}
 const managementUI=mountManagement(management,toggleManagement,openCategory,()=>{if(placing)setPlacement(false);selectVillager(null);selectedBuildingId=null;setPanelOpen(false);});
 function syncManagementSummary(){syncWeaponStock();overviewStatus.textContent='Habitantes: '+world.villagers.length+' · Alimento: '+world.food+' · Construcciones: '+spatial.buildings.length+' · Tiempo: '+world.tick;depotStock.textContent='Capacidad '+usedCapacity(spatial.depot.inventory)+'/'+spatial.depot.inventory.capacity+' · '+Object.entries(spatial.depot.inventory.items).map(([r,n])=>r+': '+n).join(' · ');}
-function hud(){syncKitchenModel();syncManagementSummary();syncWellbeing();refreshTechnology();syncCopper();refreshCouncil();syncFishing();syncPopulation();syncLife();syncGenealogy();const k=spatial.kitchen;kitchenStatus.textContent=k?(k.buildingId?'Cocina construida':'Cocina al aire libre')+' · Comida preparada: '+world.food+'/'+k.capacity+' · Asientos reservados: '+k.reservations.size+'/'+k.seats.length+' · '+(k.service?.phase==='serving'?'Sirviendo lote':'Preparando lote')+(world.food>k.capacity?' · Consumiendo excedente de la partida anterior':'')+' · Platos en servicio: '+((k.service?.carrying.size??0)+(k.service?.served.size??0))+' · Cocineros: '+world.villagers.filter(v=>v.job==='cocinero'&&v.ageYears>=18).length:'Cocina no disponible';kitchenStock.textContent='Carne cruda: '+quantity(spatial.depot.inventory,'carne')+' · Fruta: '+quantity(spatial.depot.inventory,'fruta')+' · Peces: '+quantity(spatial.depot.inventory,'peces')+' · Reservas del río: '+(spatial.fishing?.sites.reduce((n,s)=>n+s.stock,0)??0);stats.textContent='Habitantes: '+world.villagers.length+' · Comida: '+world.food+' · Crudos: '+rawFood(spatial.depot.inventory)+' · Tiempo: '+world.tick;world.villagers.forEach((v,i)=>{labels[i]!.select.disabled=v.ageYears<18;labels[i]!.select.value=v.job;labels[i]!.name.textContent=(chief.id===v.id?'Líder · ':'')+v.name+' · '+v.ageYears+' años';labels[i]!.status.textContent=activityLabel(v)+' · Hambre '+v.hunger+' · Energía '+v.energy+(spatial.wellbeing&&v.ageYears>=3?' · Sed '+(v.thirst??0)+' · Salud '+(v.health??100):'')+(gatheringJob(v)?' · Carga por vuelta '+gatheringBatch(v)+'/15':'')+' · Trabajo '+v.work;});updateDetail();syncBuildings();syncWorkshop();syncArchery();syncMace();syncFauna();syncFarm();syncPen();syncChief();syncTerritory();}hud();
+function hud(){syncKitchenModel();syncManagementSummary();syncWellbeing();refreshTechnology();syncCopper();refreshCouncil();syncFishing();syncPopulation();syncLife();syncGenealogy();const k=spatial.kitchen;kitchenStatus.textContent=k?(k.buildingId?'Cocina construida':'Cocina al aire libre')+' · Comida preparada: '+world.food+'/'+k.capacity+' · Asientos reservados: '+k.reservations.size+'/'+k.seats.length+' · '+(k.service?.phase==='serving'?'Sirviendo lote':'Preparando lote')+(world.food>k.capacity?' · Consumiendo excedente de la partida anterior':'')+' · Platos en servicio: '+((k.service?.carrying.size??0)+(k.service?.served.size??0))+' · Cocineros: '+world.villagers.filter(v=>v.job==='cocinero'&&v.ageYears>=18).length:'Construye una cocina y asigna un cocinero';kitchenStock.textContent='Carne cruda: '+quantity(spatial.depot.inventory,'carne')+' · Fruta: '+quantity(spatial.depot.inventory,'fruta')+' · Peces: '+quantity(spatial.depot.inventory,'peces')+' · Reservas del río: '+(spatial.fishing?.sites.reduce((n,s)=>n+s.stock,0)??0);stats.textContent='Habitantes: '+world.villagers.length+' · Comida: '+world.food+' · Crudos: '+rawFood(spatial.depot.inventory)+' · Tiempo: '+world.tick;world.villagers.forEach((v,i)=>{labels[i]!.select.disabled=v.ageYears<18;labels[i]!.select.value=v.job;labels[i]!.name.textContent=(chief.id===v.id?'Líder · ':'')+v.name+' · '+v.ageYears+' años';labels[i]!.status.textContent=activityLabel(v)+' · Hambre '+v.hunger+' · Energía '+v.energy+(spatial.wellbeing&&v.ageYears>=3?' · Sed '+(v.thirst??0)+' · Salud '+(v.health??100):'')+(gatheringJob(v)?' · Carga por vuelta '+gatheringBatch(v)+'/15':'')+' · Trabajo '+v.work;});updateDetail();syncBuildings();syncWorkshop();syncArchery();syncMace();syncFauna();syncFarm();syncPen();syncChief();syncTerritory();}hud();
 let last=performance.now(),acc=0,elapsed=0,frameSample=createFrameSample();
 let resetFrameClock=false;document.addEventListener('visibilitychange',()=>{resetFrameClock=true;frameSample=createFrameSample();});
-renderer.setAnimationLoop(now=>{if(document.hidden){last=now;return;}const rawDelta=resetFrameClock?0:Math.max(0,(now-last)/1000);resetFrameClock=false;const delta=Math.min(rawDelta,.25);last=now;let tickMs=0,tickCount=0;if(!paused){acc+=delta;elapsed+=delta;while(acc>=1){const before=spatial.territory?.history.length;const tickStart=performance.now();stepSpatial(world,spatial,chief);reconcileChief(world,chief);tickMs+=performance.now()-tickStart;tickCount++;if(before!==spatial.territory?.history.length)offeringMessage.textContent='Ceremonia completada. Nuevo territorio disponible.';acc-=1;hud();void maybeAutosave();}avatars.forEach((m,i)=>{
+renderer.setAnimationLoop(now=>{if(document.hidden){last=now;return;}const rawDelta=resetFrameClock?0:Math.max(0,(now-last)/1000);resetFrameClock=false;const delta=Math.min(rawDelta,.25);last=now;let tickMs=0,tickCount=0;if(!paused){acc+=delta;elapsed+=delta;while(acc>=1){const before=spatial.territory?.history.length;const tickStart=performance.now();stepSpatial(world,spatial,chief,true);reconcileChief(world,chief);tickMs+=performance.now()-tickStart;tickCount++;if(before!==spatial.territory?.history.length)offeringMessage.textContent='Ceremonia completada. Nuevo territorio disponible.';acc-=1;hud();void maybeAutosave();}avatars.forEach((m,i)=>{
  const v=world.villagers[i]!,g=m.root,a=spatial.agents.get(v.id)!;
  const p=displayPosition(a,acc);
  if(v.ageYears<3){const nursery=spatial.families?nurseryFor(spatial.families,v.id):undefined,b=spatial.buildings.find(b=>b.id===nursery?.buildingId);g.position.set(p.x,terrainHeight(b?.center.x??p.x,b?.center.z??p.z)+(b?.level===undefined?0:.48),p.z);g.rotation.y=(b?.rotation??0)*Math.PI/2;return;}
