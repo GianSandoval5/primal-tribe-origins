@@ -8,7 +8,7 @@ export const managementCategories=[
  {id:'technology',label:'Tecnologías',description:'Investigación y metalurgia',panels:['technology-panel','copper-panel']},
  {id:'family',label:'Familias y generaciones',description:'Genealogía y población',panels:['life-panel','genealogy-panel']},
  {id:'saves',label:'Cuenta y partidas',description:'Guardar, recuperar e iniciar sesión',panels:['account-panel','save-panel']},
- {id:'graphics',label:'Configuración gráfica',description:'Calidad y rendimiento',panels:['graphics-panel']}
+ {id:'graphics',label:'Configuración gráfica',description:'Calidad, rendimiento y sonido',panels:['graphics-panel','audio-panel']}
 ] as const;
 export type ManagementCategory=typeof managementCategories[number]['id'];
 export type ManagementView={kind:'category';id:ManagementCategory}|{kind:'villager'}|{kind:'building'}|{kind:'facility';panel:string};
