@@ -84,7 +84,7 @@ import {bondStage,romanceStage,COURTSHIP_ENCOUNTERS} from './simulation/social.t
 import {homeOf} from './simulation/homes.ts';
 import {bedCapacity,lodgingSlots} from './simulation/bed-slots.ts';
 import {familySleeping,lodgingSleeping} from './render/home-view.ts';
-import {nurseryFor,GESTATION_TICKS} from './simulation/families.ts';
+import {nurseryFor,GESTATION_TICKS,dependentCapacity,dependentChildren,familyFoodTarget} from './simulation/families.ts';
 import {familyTree,peopleIndex,type Relative} from './simulation/genealogy.ts';
 import {IndexedDbSaveRepository,SAVE_SLOTS,validSlot,type SaveRepository,type SaveSummary} from './persistence/repository.ts';
 import {captureSnapshot,restoreSnapshot} from './persistence/snapshot.ts';
@@ -440,7 +440,7 @@ function syncBuildings(){
   if(v.finished&&!isServiceBuilding(b.kind)&&b.kind!=='armería'&&b.kind!=='escuela'&&!isWellbeingBuilding(b.kind)&&!isFortification(b.kind)&&b.kind!=='corral'&&b.kind!=='torre de vigilancia'){
    const owner=spatial.beds.get(b.id),occupancy=document.createElement('small');
    occupancy.textContent=b.kind==='almacén'?'Punto adicional de entrega de madera y piedra · Depósito compartido sin límite':b.kind==='casa del jefe'?'Residencia del líder · '+(owner?'Ocupada por '+(world.villagers.find(v=>v.id===owner)?.name??owner):'Disponible para el jefe'):home?'Hogar familiar · 2 camas · '+home.members.map(id=>world.villagers.find(v=>v.id===id)?.name??id).join(' y '):owner?'Cama reservada: '+(world.villagers.find(v=>v.id===owner)?.name??owner):b.level>=2?'Disponible para familia · 1 cama individual hasta asignar hogar':'Cama disponible · 1 plaza';
-   if(home&&b.level>=3||nursery){const familyRow=document.createElement('small');familyRow.textContent=nursery?'Cuna ocupada: '+(world.villagers.find(v=>v.id===nursery.childId)?.name??nursery.childId):pregnancy?'Gestación: '+pregnancy.progress+'/'+GESTATION_TICKS+' · Nacimiento al regresar al hogar':'Cuna disponible · 1 plaza infantil';row.append(familyRow);}
+   if(home&&b.level>=3||nursery){const familyRow=document.createElement('small');familyRow.textContent=nursery?'Cuna ocupada: '+(world.villagers.find(v=>v.id===nursery.childId)?.name??nursery.childId):pregnancy?'Gestación: '+Math.floor(pregnancy.progress/GESTATION_TICKS*100)+'% · '+(pregnancy.progress>=GESTATION_TICKS?'Preparando el regreso al hogar':'En curso'):'Cuna disponible · Hijos dependientes: '+(home?dependentChildren(world,home.members):0)+'/'+dependentCapacity(b)+' · Reserva familiar objetivo: '+familyFoodTarget(world.villagers.length);row.append(familyRow);}
    const roof=document.createElement('button');roof.type='button';roof.textContent=openedHuts.has(b.id)?'Techo automático':'Ver interior';roof.setAttribute('aria-pressed',String(openedHuts.has(b.id)));
    roof.onclick=()=>{if(openedHuts.has(b.id))openedHuts.delete(b.id);else openedHuts.add(b.id);syncBuildings();};
    if(b.kind==='cabaña'&&bedCapacity(b)>=2){const slots=lodgingSlots(b),reserved=slots.filter(slot=>spatial.beds.has(slot.key)).length;occupancy.textContent=home?'Hogar familiar · '+bedCapacity(b)+' camas · 2 para padres · '+reserved+' adicionales reservadas':bedCapacity(b)+' camas · '+reserved+' reservadas · '+(bedCapacity(b)-reserved)+' libres';}
