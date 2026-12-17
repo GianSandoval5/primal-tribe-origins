@@ -1,7 +1,7 @@
 # PRIMAL TRIBE: Origins — Game Design Document
 Documento vivo de requisitos; no implica que las funcionalidades estén implementadas. Autor: Gian Sandoval. Interfaz inicial en español.
 ## Visión y principios
-Simulador de civilización prehistórica ficticia en 3D low-poly estilizado. Estrategia, supervivencia, construcción, vida familiar y generaciones. Web escritorio y móvil, PWA futura. Modo individual primero. Ocho adultos fundadores (hombres y mujeres sin parentesco), recursos básicos y ninguna vivienda terminada. No sustituir acciones por barras o teletransporte: ver desplazamiento, herramientas, transporte, trabajo, resultados y uso real de edificios.
+Simulador de civilización prehistórica ficticia en 3D low-poly estilizado. Estrategia, supervivencia, construcción, vida familiar y generaciones. Web escritorio y móvil, PWA futura. Modo individual primero. Catorce adultos fundadores (siete hombres y siete mujeres sin parentesco), recursos básicos y ninguna vivienda terminada. No sustituir acciones por barras o teletransporte: ver desplazamiento, herramientas, transporte, trabajo, resultados y uso real de edificios.
 ## Mundo y control
 Cámara orbitable, zoom, selección individual en mapa, grupos, seguimiento de personaje/familia/edificio, minimapa, HUD de recursos, misiones, inventario, tecnologías, alertas, pausa/velocidad normal/acelerada. Bosque, pradera, río, montaña, cuevas; después desierto, nieve y volcanes. Exploración, niebla, caminos por uso y construibles, día/noche, lluvia, tormentas, estaciones, sequía, vegetación y ecosistemas.
 ## Habitantes e IA
@@ -25,3 +25,6 @@ Requisito solicitado por Gian: al crecer la población, la tribu debe ampliar su
 ## Presentación y calidad
 Modelos humanos diferenciados y animados por edad/apariencia, caminar/correr/cargar/talar/martillar/comer/beber/dormir/cocinar/entrenar/cuidar/socializar. Sonido espacial, fuego, humo, clima, pasos, naturaleza y trabajo. Activos propios o licenciados con atribución. Firma: Designed & Developed by Gian Sandoval.
 Prueba integral de aceptación: ordenar construir, transportar madera, iniciar obra, interrumpir por hambre, caminar a asiento, comer, regresar, terminar, usar y mejorar visiblemente el edificio. Guardar y recargar durante cada etapa. Optimizar con instancias, LOD, culling, ticks escalonados y reutilización de animaciones; medir rendimiento antes de prometer cientos de habitantes. 
+
+## Mejora posterior al lanzamiento — Gestión contextual
+Nuevas partidas con 14 habitantes; partidas existentes intactas. Gestión abre un menú de diez categorías. Seleccionar habitante o edificio muestra solo su ficha, con acciones existentes, y permite volver al menú. Instalaciones comunales seleccionables muestran el panel asociado. No cambia la propiedad de datos ni se crean nuevas mecánicas.
