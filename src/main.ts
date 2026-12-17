@@ -40,6 +40,7 @@ import {farmClimate} from './simulation/farm.ts';
 import {graphicsSettings,graphicsModes,createFrameSample,addFrame,frameReport,type GraphicsMode} from './render/performance.ts';
 import {mountManagement,type ManagementView,type ManagementCategory} from './render/management.ts';
 import {createFoundingWorld} from './simulation/world.ts';
+import {enableFounderResidence} from './simulation/spatial.ts';
 import {cameraPreset,cameraModes,type CameraMode} from './render/scene-view.ts';
 import {enableModelShadows,createLighting} from './render/lighting.ts';
 import {createEnvironmentScene} from './render/environment.ts';
@@ -134,11 +135,13 @@ enableLifecycle(spatial);
 }
 if(spatial.kitchen)enableTableService(spatial.kitchen,world.food);
 if(!spatial.fishing)enableFishing(spatial);
+if(!restored)enableFounderResidence(spatial);
 function activityLabel(v:Villager):string {
  const a=spatial.agents.get(v.id);
  if(!a)return 'Sin destino';
  const notice=resourceNotice(v,world,spatial);if(notice)return notice;
  if(v.ageYears<3)return 'Descansando en la cuna';
+ if(a.chiefLeisure)return {rocking:'Descansando en su mecedora',hammock:'Relajándose en su hamaca',pool:'Disfrutando su piscina',fire:'Junto a su fogata privada'}[a.chiefLeisure];
  if(a.tableAction)return {collecting:'Recogiendo ingredientes o plato',cooking:'Preparando platos',waiting:'Sentado esperando comensales',carrying:'Llevando plato a la mesa',serving:'Sirviendo plato', 'waiting-meal':'Esperando su plato',eating:'Comiendo en su mesa'}[a.tableAction];
  if(readyForDefense(v,spatial)&&v.activity==='descansar')return 'Apto para defender la tribu · Nv. 9';
  if(a.educationAction)return {'to-school':'Hacia la escuela',studying:'Aprendiendo','to-teach':'Hacia el aula',teaching:'Enseñando'}[a.educationAction];
@@ -926,7 +929,8 @@ renderer.setAnimationLoop(now=>{if(document.hidden){last=now;return;}const rawDe
  const action=kitchenAction(spatial.kitchen,v,a,moving);
  if(action==='dining'||action==='waiting')g.rotation.y=spatial.kitchen?.buildingId?Math.atan2(spatial.kitchen.hearth.x-p.x,spatial.kitchen.hearth.z-p.z):diningYaw(a.position);
  if(action==='cooking')g.rotation.y=Math.PI;
- animateVillager(m,a.executing?v:{...v,activity:'descansar'},moving,elapsed+i*.25,action);
+ animateVillager(m,a.executing?v:{...v,activity:'descansar'},moving,elapsed+i*.25,a.chiefLeisure&&!moving?'waiting':action);
+ if(a.chiefLeisure&&!moving){if(a.chiefLeisure==='rocking')m.body.rotation.x=.09*Math.sin(elapsed*2.2);if(a.chiefLeisure==='hammock')m.body.rotation.z=.10*Math.sin(elapsed*1.7);if(a.chiefLeisure==='pool'){m.body.position.y=-.30;m.rightArm.rotation.x=-1.1;}}
  const elderlyWalk=v.ageYears>=60&&moving&&v.activity==='descansar'&&!a.infantCare&&!a.socialAction&&spatial.territory?.ritual?.chiefId!==v.id;
  m.staff.visible=elderlyWalk;
  if(a.patrolAction==='watching'&&a.executing&&!moving){g.rotation.y+=Math.sin(acc*Math.PI*2)*.035;m.leftArm.rotation.x=-.12;m.rightArm.rotation.x=-.25;}

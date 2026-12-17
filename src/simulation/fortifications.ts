@@ -20,7 +20,7 @@ export function gateStep(b:Building,from:Point,to:Point):boolean{
 }
 // Hostile travellers cannot use the friendly gate corridor or occupy refuge interiors.
 export function hostileGrid(grid:Grid,buildings:readonly Building[]):Grid{
- const blocked=buildings.filter(b=>completed(b)&&(b.kind==='puerta defensiva'||b.kind==='refugio'));
+ const blocked=buildings.filter(b=>completed(b)&&(b.kind==='puerta defensiva'||b.kind==='refugio'||b.kind==='casa del jefe'));
  return {...grid,walkable:p=>grid.walkable(p)&&!blocked.some(b=>b.footprint.some(q=>same(p,q)))};
 }
 export function canShelter(v:Villager):boolean{return v.ageYears>=3&&!['guardia','arquero','guerrero de mazo'].includes(v.job)&&(v.activity==='trabajar'||v.activity==='descansar');}

@@ -15,7 +15,7 @@ const producesFood = (job: Job) => job === 'cazador' || job === 'recolector';
 export function createWorld(count:8|14=8): World {
  const names = ['Akar','Naira','Tarek','Amara','Kiran','Luna','Doran','Maya','Rukan','Sira','Ilan','Yara','Kano','Ayla'];
  const foundingJobs:Job[]=[...jobs.slice(0,8),'recolector','cocinero','agricultor','constructor','leñador','pescador'];
- return {tick:0,food:count===14?20:60,villagers:names.slice(0,count).map((name,i)=>({id:'v'+i,name,...founderIdentity(i),job:foundingJobs[i]!,activity:'descansar',hunger:0,energy:100,work:0,inventory:createInventory(12)}))};
+ return {tick:0,food:count===14?20:60,villagers:names.slice(0,count).map((name,i)=>({id:'v'+i,name,...founderIdentity(i),job:count===14&&i===0?'sin asignar':foundingJobs[i]!,activity:'descansar',hunger:0,energy:100,work:0,inventory:createInventory(12)}))};
 }
 export const createFoundingWorld=():World=>createWorld(14);
 // Work assignment is persistent; the activity is only the current action.
