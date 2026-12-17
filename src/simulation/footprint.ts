@@ -10,6 +10,7 @@ type Dimensions={minX:number;maxX:number;minZ:number;maxZ:number};
 const rect=(minX:number,maxX:number,minZ:number,maxZ:number):Dimensions=>({minX,maxX,minZ,maxZ});
 const serviceDimensions:Partial<Record<BuildingKind,Record<HutLevel,Dimensions>>>={
  'casa del jefe':{1:rect(-1,1,-1,1),2:rect(-2,1,-1,1),3:rect(-2,2,-1,1),4:rect(-2,2,-2,1),5:rect(-2,2,-3,1)},
+ 'guardería':{1:rect(-1,1,-1,1),2:rect(-1,2,-1,1),3:rect(-2,2,-1,1),4:rect(-2,2,-2,1),5:rect(-2,2,-3,1)},
  escuela:{1:rect(-1,1,-1,1),2:rect(-1,2,-1,1),3:rect(-2,2,-1,1),4:rect(-2,2,-2,1),5:rect(-2,2,-3,1)},
  'clínica':{1:rect(-1,1,-1,1),2:rect(-1,2,-1,1),3:rect(-2,2,-1,1),4:rect(-2,2,-2,1),5:rect(-2,2,-3,1)},
  cocina:{1:rect(-1,1,-1,1),2:rect(-2,1,-1,1),3:rect(-2,2,-1,1),4:rect(-2,2,-2,1),5:rect(-2,2,-3,1)},
