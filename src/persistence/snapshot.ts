@@ -1,4 +1,5 @@
 import {validTrails} from '../simulation/trails.ts';
+import {validHistory} from '../simulation/history.ts';
 import {createSpatialWorld,type SpatialWorld} from '../simulation/spatial.ts';
 import {MAX_NIGHTCLUBS} from '../simulation/nightclub.ts';
 import {MAX_DAYCARES} from '../simulation/daycare.ts';
@@ -53,6 +54,7 @@ export function captureSnapshot(world:World,spatial:SpatialWorld,chief:ChiefStat
 export function validateSnapshot(s:Snapshot):void{
  check(s&&s.version===SAVE_VERSION&&s.terrain==='default-42','versión o terreno no compatible');
  const {world:w,chief,spatial:d}=s;check(w&&d&&chief&&integer(w.tick)&&integer(w.food)&&Array.isArray(w.villagers)&&w.villagers.length<=1000,'mundo');
+ check(validHistory(w.history,w.tick),'historial económico y demográfico');
  check(validTechnologies(w.technologies),'tecnologías');check(validCouncil(w.council),'consejo tribal');
  w.villagers.forEach(person);unique(w.villagers.map(v=>v.id),'IDs de habitantes');const ids=new Set(w.villagers.map(v=>v.id));
  check(d.agents instanceof Map&&d.slots instanceof Map&&d.hauling instanceof Map&&d.beds instanceof Map&&d.crews instanceof Map,'mapas espaciales');
