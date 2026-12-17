@@ -12,7 +12,7 @@ export const weaponRecipes:Readonly<Record<Weapon,Recipe>>={
  'lanza de piedra':{tier:'piedra',level:1,cost:[['madera',2],['piedra',1]],work:3},
  'mazo de piedra':{tier:'piedra',level:1,cost:[['madera',2],['piedra',2]],work:4},
  'arco de madera':{tier:'piedra',level:2,cost:[['madera',3]],work:4},
- 'red de pesca':{tier:'piedra',level:1,cost:[['madera',2],['hierbas',1]],work:3},
+ 'red de pesca':{tier:'piedra',level:1,cost:[['madera',3]],work:3},
  'lanza de cobre':{tier:'cobre',level:2,cost:[['madera',2],['cobre',2]],work:4},
  'mazo de cobre':{tier:'cobre',level:2,cost:[['madera',2],['cobre',3]],work:5},
  'lanza de bronce':{tier:'bronce',level:3,cost:[['madera',2],['bronce',2]],work:5},
