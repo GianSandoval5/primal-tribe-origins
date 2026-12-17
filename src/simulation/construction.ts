@@ -69,8 +69,8 @@ export const kitchenStages=[
 export const practiceStages=[
  {name:'marcado',madera:0,piedra:0,work:1},{name:'base',madera:0,piedra:2,work:2},{name:'postes',madera:2,piedra:0,work:3},{name:'puesto',madera:3,piedra:0,work:3},{name:'objetivo',madera:3,piedra:2,work:3},{name:'acabado',madera:2,piedra:0,work:2}
 ] as const;
-export type BuildingKind='cabaña'|'casa del jefe'|'corral'|'almacén'|'torre de vigilancia'|'muralla'|'puerta defensiva'|'refugio'|'pozo'|'clínica'|'escuela'|'cocina'|'campo de tiro'|'campo de mazo'|'armería';
-export function buildingStages(kind:BuildingKind){return kind==='armería'?kitchenStages:kind==='cocina'?kitchenStages:kind==='campo de tiro'||kind==='campo de mazo'?practiceStages:kind==='escuela'?schoolStages:kind==='pozo'?wellStages:kind==='clínica'?clinicStages:kind==='muralla'?wallStages:kind==='puerta defensiva'?gateStages:kind==='refugio'?refugeStages:kind==='torre de vigilancia'?watchtowerStages:kind==='almacén'?storageStages:kind==='corral'?penStages:kind==='casa del jefe'?chiefHouseStages:hutStages;}
+export type BuildingKind='cabaña'|'casa del jefe'|'corral'|'almacén'|'torre de vigilancia'|'muralla'|'puerta defensiva'|'refugio'|'pozo'|'clínica'|'escuela'|'cocina'|'campo de tiro'|'campo de mazo'|'armería'|'guardería';
+export function buildingStages(kind:BuildingKind){return kind==='armería'?kitchenStages:kind==='cocina'?kitchenStages:kind==='campo de tiro'||kind==='campo de mazo'?practiceStages:kind==='escuela'||kind==='guardería'?schoolStages:kind==='pozo'?wellStages:kind==='clínica'?clinicStages:kind==='muralla'?wallStages:kind==='puerta defensiva'?gateStages:kind==='refugio'?refugeStages:kind==='torre de vigilancia'?watchtowerStages:kind==='almacén'?storageStages:kind==='corral'?penStages:kind==='casa del jefe'?chiefHouseStages:hutStages;}
 export function buildingCost(kind:BuildingKind){return buildingStages(kind).reduce((total,s)=>({madera:total.madera+s.madera,piedra:total.piedra+s.piedra,work:total.work+s.work}),{madera:0,piedra:0,work:0});}
 export type HutLevel=1|2|3|4|5;
 export const hutUpgrades={2:{madera:4,piedra:2,work:4},3:{madera:6,piedra:3,work:6},4:{madera:8,piedra:4,work:8},5:{madera:12,piedra:6,work:10}} as const;
@@ -81,7 +81,7 @@ export function placeHut(buildings:Building[],grid:Grid,id:string,center:Point,r
  return placeBuilding(buildings,grid,id,'cabaña',center,rotation,protectedCells);
 }
 export function placeBuilding(buildings:Building[],grid:Grid,id:string,kind:BuildingKind,center:Point,rotation:Rotation,protectedCells:readonly Point[]=[]):Building|null {
- if(kind!=='cabaña'&&kind!=='casa del jefe'&&kind!=='corral'&&kind!=='almacén'&&kind!=='torre de vigilancia'&&kind!=='muralla'&&kind!=='puerta defensiva'&&kind!=='refugio'&&kind!=='pozo'&&kind!=='clínica'&&kind!=='escuela'&&kind!=='cocina'&&kind!=='campo de tiro'&&kind!=='campo de mazo'&&kind!=='armería')return null;
+ if(kind!=='cabaña'&&kind!=='casa del jefe'&&kind!=='corral'&&kind!=='almacén'&&kind!=='torre de vigilancia'&&kind!=='muralla'&&kind!=='puerta defensiva'&&kind!=='refugio'&&kind!=='pozo'&&kind!=='clínica'&&kind!=='escuela'&&kind!=='cocina'&&kind!=='campo de tiro'&&kind!=='campo de mazo'&&kind!=='armería'&&kind!=='guardería')return null;
  if((kind==='casa del jefe'||kind==='cocina'||kind==='armería')&&buildings.some(b=>b.kind===kind))return null;
  if(!id||buildings.some(b=>b.id===id)||!Number.isInteger(center.x)||!Number.isInteger(center.z)||![0,1,2,3].includes(rotation))return null;
  const footprint:Point[]=[];
