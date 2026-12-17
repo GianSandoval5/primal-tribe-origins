@@ -4,7 +4,9 @@ import {farmResearchBonus,harvestResearchBonus,hasTechnology} from './technology
 import {createWorldGrid,findPath,advanceRoute,type Grid,type Point} from '../world/navigation.ts';
 import {createDepot,createHaulState,interruptHaul,tickHaul,type Depot,type HaulState} from './haul.ts';
 import {createResourceNodes,releaseReservation,type ResourceNode,type HarvestResource} from './resources.ts';
-import {placeBuilding,completed,sleepBonus,type Building,type BuildingKind,type Rotation,type BuildAction} from './construction.ts';
+import {homeFootprint,sameCell} from './footprint.ts';
+import {terrainHeight} from '../world/terrain.ts';
+import {placeBuilding,completed,sleepBonus,requestUpgrade,type Building,type BuildingKind,type Rotation,type BuildAction} from './construction.ts';
 import {buildingGrid,reserveBed,releaseBed,reserveChiefResidence,reconcileResidenceBeds} from './interiors.ts';
 import {createKitchen,reserveSeat,releaseSeat,planFoodWork,executeFoodWork,type Kitchen} from './kitchen.ts';
 import {createWorkshop,toolPower,readyTool,collectTool,planCraft,executeCraft,type Workshop} from './workshop.ts';
@@ -222,6 +224,29 @@ export function placeSpatialBuilding(spatial:SpatialWorld,id:string,kind:Buildin
  const proposed=buildingGrid(spatial.grid,[candidate]);
  if(!findPath(proposed,spatial.depot.position,candidate.access))return null;
  spatial.buildings.push(candidate);return candidate;
+}
+export function requestSpatialUpgrade(spatial:SpatialWorld,b:Building):{ok:boolean;reason:string}{
+ if(!spatial.buildings.includes(b)||!completed(b)||b.upgrade!==null||b.level===5)return {ok:false,reason:'Mejora no disponible'};
+ if(b.kind!=='cabaña')return {ok:requestUpgrade(b),reason:'Mejora no disponible'};
+ const next=(b.level+1) as 2|3|4|5,target=homeFootprint(b.center,b.rotation,next);
+ const extra=target.filter(p=>!b.footprint.some(q=>sameCell(p,q)));
+ const protectedCells=faunaProtected(spatial);
+ for(const a of spatial.agents.values())protectedCells.push(a.previous);
+ for(const slot of spatial.slots.values())for(const activity of ['comer','dormir','descansar','esperar alimento'] as const)protectedCells.push(destinationFor(activity,'sin asignar',slot));
+ protectedCells.push(...[...spatial.crews.values()].map(s=>s.point));
+ if(spatial.trade)protectedCells.push(spatial.trade.position,spatial.trade.previous);
+ if(spatial.raids?.active){protectedCells.push(spatial.raids.active.position);const w=spatial.raids.active.warrior;if(w)protectedCells.push(w.position,w.previous);}
+ if(spatial.fauna)protectedCells.push(...spatial.fauna.animals.filter(a=>a.meat>0).flatMap(a=>[a.position,a.previous]));
+ if(extra.some(p=>spatial.territory&&!owns(spatial.territory,p)))return {ok:false,reason:'Necesitas conquistar el terreno de la ampliación'};
+ if(extra.some(p=>p.x<spatial.grid.min||p.x>spatial.grid.max||p.z<spatial.grid.min||p.z>spatial.grid.max||!spatial.grid.walkable(p)||protectedCells.some(q=>sameCell(p,q))||spatial.nodes.some(n=>n.remaining>0&&Math.hypot(n.position.x-p.x,n.position.z-p.z)<1)||Math.abs(terrainHeight(p.x,p.z)-terrainHeight(b.center.x,b.center.z))>.5))return {ok:false,reason:'Falta terreno libre y nivelado para ampliar la cabaña'};
+ const blocked=(p:Point)=>extra.some(q=>sameCell(p,q));
+ const proposed:Grid={...spatial.grid,walkable:p=>!blocked(p)&&spatial.grid.walkable(p)};
+ const access=[...spatial.buildings.map(h=>h.access),...[...spatial.agents.values()].map(a=>a.position)];
+ if(access.some(p=>findPath(spatial.grid,spatial.depot.position,p)&&!findPath(proposed,spatial.depot.position,p)))return {ok:false,reason:'La ampliación bloquearía un acceso'};
+ if(!requestUpgrade(b))return {ok:false,reason:'Mejora no disponible'};
+ b.previousFootprint=b.footprint.map(p=>({...p}));b.footprint=target;
+ for(const [id,a] of spatial.agents){if(a.route?.some(blocked)){a.route=null;a.nextIndex=0;}const haul=spatial.hauling.get(id);if(haul?.route?.some(blocked))interruptHaul(haul,id,spatial.nodes);}
+ return {ok:true,reason:''};
 }
 export function enableFounderResidence(spatial:SpatialWorld):Building|null{return foundChiefResidence(spatial,(id,p,r)=>placeSpatialBuilding(spatial,id,'casa del jefe',p,r));}
 function harvestJob(job:Job):HarvestResource|null {return job==='leñador'?'madera':job==='cantero'?'piedra':null;}

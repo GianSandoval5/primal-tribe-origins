@@ -3,6 +3,7 @@ import type {Building} from '../simulation/construction.ts';
 import {constructionView,roofVisible} from './construction-view.ts';
 import {createChiefVisual,updateChiefConstruction,type ChiefVisual} from './chief-premium.ts';
 import {createFamilyHomeVisual,updateFamilyConstruction,type FamilyHomeVisual} from './family-home.ts';
+import {builtHomeLevel,homeDimensions} from '../simulation/footprint.ts';
 import {terrainHeight} from '../world/terrain.ts';
 
 const wood=0x8d633e,stone=0x8e8d80,wall=0xc1a077,thatch=0xbea064;
@@ -13,7 +14,8 @@ function box(group:THREE.Group,color:number,x:number,y:number,z:number,w:number,
 export interface HutModel {root:THREE.Group;stages:THREE.Group[];woodStock:THREE.Group;stoneStock:THREE.Group;outline:THREE.Mesh; improvements:THREE.Group[];singleBed:THREE.Group;familyBeds:THREE.Group;singleCover:THREE.Mesh;cradle:THREE.Group;chiefVisual?:ChiefVisual;familyVisual?:FamilyHomeVisual}
 export function createHutModel(b:Building):HutModel {
  const root=new THREE.Group();root.position.set(b.center.x,terrainHeight(b.center.x,b.center.z),b.center.z);root.rotation.y=b.rotation*Math.PI/2;
- const outline=new THREE.Mesh(new THREE.PlaneGeometry(3,3),new THREE.MeshBasicMaterial({color:0xe6cb7a,transparent:true,opacity:.25,side:THREE.DoubleSide,depthWrite:false}));outline.rotation.x=-Math.PI/2;outline.position.y=.06;root.add(outline);
+ const dims=homeDimensions[b.kind==='cabaña'?builtHomeLevel({ ...b,footprint:b.footprint, ...(b.previousFootprint?{previousFootprint:b.footprint}:{}) }):1];
+ const outline=new THREE.Mesh(new THREE.PlaneGeometry(dims.maxX-dims.minX+1,dims.maxZ-dims.minZ+1),new THREE.MeshBasicMaterial({color:0xe6cb7a,transparent:true,opacity:.25,side:THREE.DoubleSide,depthWrite:false}));outline.rotation.x=-Math.PI/2;outline.position.set((dims.minX+dims.maxX)/2,.06,(dims.minZ+dims.maxZ)/2);root.add(outline);
  const stages=Array.from({length:6},()=>{const g=new THREE.Group();root.add(g);return g;});
  const [mark,base,posts,walls,roof,finish]=stages;
  const chiefHouse=b.kind==='casa del jefe',wallColor=chiefHouse?0xad7650:wall,roofColor=chiefHouse?0x9d5238:thatch;

@@ -73,7 +73,7 @@ export function buildingStages(kind:BuildingKind){return kind==='armería'?kitch
 export function buildingCost(kind:BuildingKind){return buildingStages(kind).reduce((total,s)=>({madera:total.madera+s.madera,piedra:total.piedra+s.piedra,work:total.work+s.work}),{madera:0,piedra:0,work:0});}
 export type HutLevel=1|2|3|4|5;
 export const hutUpgrades={2:{madera:4,piedra:2,work:4},3:{madera:6,piedra:3,work:6},4:{madera:8,piedra:4,work:8},5:{madera:12,piedra:6,work:10}} as const;
-export interface Building {level:HutLevel; upgrade:2|3|4|5|null;id:string;kind:BuildingKind;center:Point;rotation:Rotation;footprint:Point[];access:Point;stage:number;work:number;materials:Inventory}
+export interface Building {level:HutLevel; upgrade:2|3|4|5|null;id:string;kind:BuildingKind;center:Point;rotation:Rotation;footprint:Point[];access:Point;stage:number;work:number;materials:Inventory;previousFootprint?:Point[]}
 const same=(a:Point,b:Point)=>a.x===b.x&&a.z===b.z;
 export function completed(b:Building):boolean {return b.stage>=buildingStages(b.kind).length;}
 export function placeHut(buildings:Building[],grid:Grid,id:string,center:Point,rotation:Rotation,protectedCells:readonly Point[]=[]):Building|null {
@@ -126,7 +126,7 @@ export function executeBuild(b:Building,bag:Inventory,depot:{position:Point;inve
  b.work+=workRate;
  if(b.work>=stage.work){
   for(const r of materials)if(stage[r]>0)withdraw(b.materials,r,stage[r]);
-  if(b.upgrade!==null){b.level=b.upgrade;b.upgrade=null;}else b.stage++;
+  if(b.upgrade!==null){b.level=b.upgrade;b.upgrade=null;delete b.previousFootprint;}else b.stage++;
   b.work=0;
  }
  return true;
