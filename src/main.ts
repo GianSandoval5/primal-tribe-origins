@@ -8,6 +8,7 @@ import {createVillagerModel,animateVillager,applyJointMotion} from './render/vil
 import {isSelectionTap} from './render/pose.ts';
 import {assignJob} from './simulation/orders.ts';
 import {lifeStage} from './simulation/identity.ts';
+import {createVegetation} from './render/vegetation.ts';
 import {createLandscape} from './render/landscape.ts';
 import {terrainHeight,WORLD_SIZE,riverCenter} from './world/terrain.ts';
 import {createSpatialWorld,stepSpatial,displayPosition,placeSpatialBuilding} from './simulation/spatial.ts';
@@ -242,7 +243,8 @@ const resetCamera=document.querySelector<HTMLButtonElement>('#reset-camera')!;re
 const sun=createLighting(scene,quality.shadowSize);
 const graphicsPanel=document.createElement('section');graphicsPanel.id='graphics-panel';graphicsPanel.innerHTML='<h2>Rendimiento gráfico</h2><label>Calidad <select aria-label="Calidad gráfica"></select></label><p data-frame-report>FPS y tiempo de simulación pendientes.</p><small>El modo ahorro desactiva sombras y reduce la densidad de píxeles; no altera las reglas del juego.</small>';management.prepend(graphicsPanel);const graphicsSelect=graphicsPanel.querySelector<HTMLSelectElement>('select')!,frameLabel=graphicsPanel.querySelector<HTMLElement>('[data-frame-report]')!;for(const mode of graphicsModes){const option=document.createElement('option');option.value=mode;option.textContent=mode==='auto'?'Automática':mode==='ahorro'?'Ahorro': 'Alta';graphicsSelect.append(option);}graphicsSelect.value=graphicsMode;graphicsSelect.onchange=()=>{graphicsMode=graphicsSelect.value as GraphicsMode;resize();};
 function mesh(geo:THREE.BufferGeometry,color:number,x:number,y:number,z:number,parent:THREE.Object3D=scene){const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color}));m.position.set(x,y,z);parent.add(m);return m;}
-const landscape=createLandscape();scene.add(landscape);const ground=landscape.children[0]!;
+const landscape=createLandscape();const vegetation=createVegetation();landscape.add(vegetation.root);scene.add(landscape);const ground=landscape.children[0]!;
+function syncVegetation(){const cells=[...spatial.buildings.flatMap(b=>[...b.footprint,b.access]),spatial.depot.position,...spatial.nodes.map(n=>n.position),...(spatial.wildFruit?.sources.map(s=>s.position)??[]),...(spatial.kitchen?[spatial.kitchen.hearth,...spatial.kitchen.seats]:[]),...(spatial.farm?.plots.map(p=>p.position)??[]),...(spatial.pen?.cells??[])];vegetation.update(cells,graphicsMode==='ahorro'||graphicsMode==='auto'&&window.innerWidth<=650);}
 const hearth=spatial.kitchen?.hearth;const atmosphere=createEnvironmentScene(scene,sun,landscape,hearth?new THREE.Vector3(hearth.x,terrainHeight(hearth.x,hearth.z)+1.1,hearth.z-.72):null);
 const environmentStatus=document.querySelector<HTMLElement>('#environment-status')!;
 const territoryModel=createTerritoryModel();scene.add(territoryModel.root);
@@ -409,6 +411,7 @@ function insideHut(b:typeof spatial.buildings[number],p:Point){const d=footprint
  const hutVisualKeys=new Map<string,string>();
  const facilityVisualKeys=new Map<string,string>();
 function syncBuildings(){
+ syncVegetation();
  const rows:HTMLElement[]=[];
  for(const b of spatial.buildings){
   if(b.kind==='corral'){let model=corralModels.get(b.id);if(!model){model=createCorralModel(b);corralModels.set(b.id,model);scene.add(model.root);enableModelShadows(model.root);}updateCorralModel(model,b);}
@@ -748,8 +751,8 @@ renderer.domElement.addEventListener('pointerup',e=>{
  selectVillager(null);selectedBuildingId=null;if(managementView.kind==='building'||managementView.kind==='facility')setPanelOpen(false);
 });
 let paused=false;const pause=document.querySelector<HTMLButtonElement>('#pause')!;pause.onclick=()=>{paused=!paused;pause.textContent=paused?'Continuar':'Pausar';};
-function resize(){const w=view.clientWidth,h=view.clientHeight;if(w<=0||h<=0)return;const settings=graphicsSettings(w,devicePixelRatio,graphicsMode);if(renderer.getPixelRatio()!==settings.pixelRatio)renderer.setPixelRatio(settings.pixelRatio);renderer.shadowMap.enabled=settings.shadows;sun.castShadow=settings.shadows;if(sun.shadow.mapSize.x!==settings.shadowSize){sun.shadow.map?.dispose();sun.shadow.map=null;sun.shadow.mapSize.set(settings.shadowSize,settings.shadowSize);sun.shadow.needsUpdate=true;}renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}new ResizeObserver(resize).observe(view);resize();
-enableModelShadows(scene);if(ground instanceof THREE.Mesh)ground.castShadow=false;
+function resize(){syncVegetation();const w=view.clientWidth,h=view.clientHeight;if(w<=0||h<=0)return;const settings=graphicsSettings(w,devicePixelRatio,graphicsMode);if(renderer.getPixelRatio()!==settings.pixelRatio)renderer.setPixelRatio(settings.pixelRatio);renderer.shadowMap.enabled=settings.shadows;sun.castShadow=settings.shadows;if(sun.shadow.mapSize.x!==settings.shadowSize){sun.shadow.map?.dispose();sun.shadow.map=null;sun.shadow.mapSize.set(settings.shadowSize,settings.shadowSize);sun.shadow.needsUpdate=true;}renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}new ResizeObserver(resize).observe(view);resize();
+enableModelShadows(scene);if(ground instanceof THREE.Mesh)ground.castShadow=false;syncVegetation();
 const stats=document.querySelector<HTMLElement>('#stats')!;
 const saveSlot=document.querySelector<HTMLSelectElement>('#save-slot')!;
 const saveButton=document.querySelector<HTMLButtonElement>('#save-game')!;
