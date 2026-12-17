@@ -38,10 +38,11 @@ import {createSocial,planMeeting,availableForMeeting,recordConversation,type Soc
 import {homeOf,reconcileHomes,familySleep,type Homes} from './homes.ts';
 import {createFamilies,tickFamilies,planInfantCare,careDuty,feedInfant,nurseryFor,type Families} from './families.ts';
 import {createLifecycle,advanceAges,archiveDeath,recordLearning,type Lifecycle} from './lifecycle.ts';
-export interface AgentTravel { position:Point; previous:Point; destination:Point; route:Point[]|null; nextIndex:number; blocked:boolean; executing:boolean; crafting?:boolean; archeryAction?:ArcheryAction|null; maceAction?:MaceAction|null; huntAction?:'capture'|'collect'|null; farmAction?:FarmAction['kind']|null; tameAction?:TameAction['kind']|null; careAction?:CareAction['kind']|null; ritualAction?:RitualAction|null; buildAction?:Exclude<BuildAction['kind'],'wait'>|null; buildTarget?:string|null; socialPartner?:string|null; socialAction?:'walking'|'waiting'|'talking'|null; infantCare?:'walking'|'feeding'|null; fishingAction?:FishingAction['kind']|null; patrolAction?:'walking'|'watching'|null; refugeAction?:'walking'|'sheltered'|null; wellbeingAction?:'water'|'drinking'|'clinic'|'patient'|'supply'|'healing'|null }
+import {canPlaceSchool,canStudy,canTeach,schoolGoal,recordLessons,specialtyBonus,type EducationAction} from './education.ts';
+export interface AgentTravel { position:Point; previous:Point; destination:Point; route:Point[]|null; nextIndex:number; blocked:boolean; executing:boolean; crafting?:boolean; archeryAction?:ArcheryAction|null; maceAction?:MaceAction|null; huntAction?:'capture'|'collect'|null; farmAction?:FarmAction['kind']|null; tameAction?:TameAction['kind']|null; careAction?:CareAction['kind']|null; ritualAction?:RitualAction|null; buildAction?:Exclude<BuildAction['kind'],'wait'>|null; buildTarget?:string|null; socialPartner?:string|null; socialAction?:'walking'|'waiting'|'talking'|null; infantCare?:'walking'|'feeding'|null; fishingAction?:FishingAction['kind']|null; patrolAction?:'walking'|'watching'|null; refugeAction?:'walking'|'sheltered'|null; wellbeingAction?:'water'|'drinking'|'clinic'|'patient'|'supply'|'healing'|null; educationAction?:EducationAction|null }
 export interface SpatialWorld { grid:Grid; agents:Map<string,AgentTravel>; slots:Map<string,number>; nodes:ResourceNode[]; depot:Depot; hauling:Map<string,HaulState>; buildings:Building[]; beds:Map<string,string>; kitchen:Kitchen|null; workshop:Workshop|null; archery:ArcheryRange|null; mace:MaceField|null; fauna:Fauna|null; farm:Farm|null; pen:Pen|null; territory:Territory|null; crews:Crews; social:Social|null; homes:Homes|null; families:Families|null; lifecycle:Lifecycle|null; fishing?:Fishery; raids?:RaidState; trade?:TradeJourney; copper?:CopperWorks; wellbeing?:Wellbeing }
 const directions:Point[]=[{x:1,z:0},{x:1,z:1},{x:0,z:1},{x:-1,z:1},{x:-1,z:0},{x:-1,z:-1},{x:0,z:-1},{x:1,z:-1}];
-const radii:Record<Job,number>={recolector:8,cazador:7,constructor:5,cocinero:4,guardia:6,'sin asignar':3,leñador:8,cantero:8,artesano:4,arquero:8,'guerrero de mazo':8,agricultor:7,domador:8,pescador:8,minero:8,fundidor:4,curandero:4};
+const radii:Record<Job,number>={recolector:8,cazador:7,constructor:5,cocinero:4,guardia:6,'sin asignar':3,leñador:8,cantero:8,artesano:4,arquero:8,'guerrero de mazo':8,agricultor:7,domador:8,pescador:8,minero:8,fundidor:4,curandero:4,maestro:4};
 const same=(a:Point,b:Point)=>a.x===b.x&&a.z===b.z;
 export function destinationFor(activity:Activity,job:Job,slot:number):Point {
  const d=directions[slot%directions.length]!;
@@ -180,6 +181,7 @@ export function placeSpatialBuilding(spatial:SpatialWorld,id:string,kind:Buildin
  if(kind==='torre de vigilancia'&&(!spatial.territory||!canPlaceWatchtower(spatial.buildings)))return null;
  if(isFortification(kind)&&(!spatial.territory||!canPlaceFortification(spatial.buildings,kind)))return null;
  if(isWellbeingBuilding(kind)&&(!spatial.territory||!canPlaceWellbeing(spatial.buildings,kind)))return null;
+ if(kind==='escuela'&&(!spatial.territory||!spatial.lifecycle||!canPlaceSchool(spatial.buildings)))return null;
  const protectedCells=[spatial.depot.position,...[...spatial.agents.values()].flatMap(a=>[a.position,a.previous]),...[...spatial.crews.values()].map(s=>s.point)];
  for(const slot of spatial.slots.values())for(const activity of ['comer','dormir','descansar','esperar alimento'] as const)protectedCells.push(destinationFor(activity,'sin asignar',slot));
  if(spatial.workshop)protectedCells.push(spatial.workshop.position);
@@ -208,6 +210,7 @@ function arrive(world:World,spatial:SpatialWorld,v:Villager,chief?:ChiefState):b
  if(!a||slot===undefined)return false;
  const previousPatrol=a.patrolAction;
  if(spatial.wellbeing||a.wellbeingAction!==undefined)a.wellbeingAction=null;
+ if(a.educationAction!==undefined)a.educationAction=null;
  const previousRefuge=a.refugeAction;if(spatial.raids?.active||previousRefuge!==undefined)a.refugeAction=null;
  if(spatial.territory||previousPatrol!==undefined)a.patrolAction=null;
  a.previous={...a.position};a.executing=false;a.crafting=false;a.archeryAction=null;a.maceAction=null;a.huntAction=null;a.farmAction=null;a.tameAction=null;a.careAction=null;a.ritualAction=null;a.buildAction=null;a.buildTarget=null;a.socialPartner=null;a.socialAction=null;a.infantCare=null;if(spatial.fishing||a.fishingAction!==undefined)a.fishingAction=null;
@@ -299,12 +302,31 @@ function arrive(world:World,spatial:SpatialWorld,v:Villager,chief?:ChiefState):b
    a.route=null;a.blocked=true;return false;
   }
  }
+ const life=spatial.lifecycle;
+ if(life&&!spatial.raids?.active){
+  const travelSchool=(goal:Point,walking:EducationAction,arrived:EducationAction):boolean=>{
+   if(state)interruptHaul(state,v.id,spatial.nodes);releaseCrew(spatial.crews,v.id);releaseBed(spatial.beds,v.id);if(kitchen)releaseSeat(kitchen,v.id);if(spatial.fishing)releaseFishing(spatial.fishing,v.id);if(spatial.farm)releasePlot(spatial.farm,v.id);if(spatial.archery)releaseLane(spatial.archery,v.id);if(spatial.mace)releaseStation(spatial.mace,v.id);if(spatial.pen&&spatial.fauna)releaseTame(spatial.pen,spatial.fauna,v.id);if(spatial.fauna)releaseAnimal(spatial.fauna,v.id);
+   a.destination={...goal};a.route=findPath(spatial.grid,a.position,goal);a.nextIndex=1;a.blocked=!a.route;a.educationAction=walking;
+   if(!a.route)return false;if(same(a.position,goal)){a.educationAction=arrived;a.executing=true;return true;}
+   const travel=advanceRoute(a.position,a.route,1,1);a.position=travel.position;a.nextIndex=travel.nextIndex;return false;
+  };
+  const reserved=[...spatial.agents.entries()].filter(([id])=>id!==v.id).flatMap(([,other])=>other.educationAction?[other.position,other.destination]:[other.position]);
+  if(canStudy(v,life)&&world.villagers.some(t=>t.ageYears>=18&&t.job==='maestro')){
+   const school=schoolGoal(spatial.buildings,spatial.grid,a.position,reserved);if(school){v.activity='descansar';return travelSchool(school.center,'to-school','studying');}
+  }
+  if(v.job==='maestro'&&v.activity==='trabajar'){
+   const school=canTeach(v)?schoolGoal(spatial.buildings,spatial.grid,a.position,reserved,true,b=>world.villagers.some(p=>{const student=spatial.agents.get(p.id);return canStudy(p,life)&&student?.educationAction==='studying'&&same(student.position,b.center);})):null;
+   if(school)return travelSchool(school.access,'to-teach','teaching');
+   a.blocked=true;a.route=null;return false;
+  }
+ }
+ if(v.job==='maestro'&&v.activity==='trabajar'){a.blocked=true;a.route=null;return false;}
  const collection=workshop&&v.activity==='trabajar'?readyTool(workshop,v.id,v.job):undefined;
  if(resource && v.activity==='trabajar'&&!collection){
   if(!state){state=createHaulState();spatial.hauling.set(v.id,state);}
   const agent={id:v.id,position:a.position,inventory:v.inventory};
   const power=toolPower(workshop,v.id,v.job),equipped=power>1;
-  const amount=tickHaul(state,agent,spatial.grid,spatial.nodes,spatial.depot,resource,Math.max(4,power+2),power+harvestResearchBonus(world,equipped),deliveryPoints(spatial.buildings));
+  const amount=tickHaul(state,agent,spatial.grid,spatial.nodes,spatial.depot,resource,Math.max(4,power+2+specialtyBonus(v)),power+harvestResearchBonus(world,equipped)+specialtyBonus(v),deliveryPoints(spatial.buildings));
   a.position=agent.position;a.route=null;a.nextIndex=0;
   a.destination=state.destination??state.target?.approach??a.position;
   a.blocked=state.phase==='blocked'||state.phase==='storage-full';a.executing=amount>0;
@@ -376,7 +398,7 @@ function arrive(world:World,spatial:SpatialWorld,v:Villager,chief?:ChiefState):b
   if(pen&&fauna&&tameAction){a.executing=executeTame(pen,fauna,v,a.position,spatial.depot,tameAction);a.tameAction=a.executing?tameAction.kind:null;return a.executing;}
   if(farm&&farmAction){a.executing=executeFarm(farm,v,a.position,spatial.depot,farmAction);a.farmAction=a.executing?farmAction.kind:null;return a.executing;}
   if(prey&&fauna){const wasAlive=prey.alive;a.executing=collectMeat(fauna,prey,v.id,a.position,v.inventory);a.huntAction=a.executing?(wasAlive?'capture':'collect'):null;return a.executing;}
-  a.archeryAction=range&&lane?executeTraining(range,lane,v,a.position):null;a.maceAction=field&&station?executeMace(field,station,v,a.position):null;a.executing=station?a.maceAction!==null:lane?a.archeryAction!==null:collection&&workshop?collectTool(workshop,v.id,v.job,a.position):craft&&order&&workshop?executeCraft(workshop,order,v.inventory,spatial.depot,a.position,craft):foodAction&&kitchen?executeFoodWork(kitchen,world,v,source,spatial.depot,a.position,foodAction):building&&action?executeCrew(spatial.crews,building,v,spatial.depot,a.position,action,toolPower(workshop,v.id,v.job)):true;a.crafting=a.executing&&craft?.kind==='craft';a.buildAction=a.executing&&action?action.kind:null;if(bed&&a.executing)v.energy=Math.min(100,v.energy+sleepBonus(bed));return a.executing;}
+  a.archeryAction=range&&lane?executeTraining(range,lane,v,a.position):null;a.maceAction=field&&station?executeMace(field,station,v,a.position):null;a.executing=station?a.maceAction!==null:lane?a.archeryAction!==null:collection&&workshop?collectTool(workshop,v.id,v.job,a.position):craft&&order&&workshop?executeCraft(workshop,order,v.inventory,spatial.depot,a.position,craft):foodAction&&kitchen?executeFoodWork(kitchen,world,v,source,spatial.depot,a.position,foodAction):building&&action?executeCrew(spatial.crews,building,v,spatial.depot,a.position,action,toolPower(workshop,v.id,v.job)+specialtyBonus(v)):true;a.crafting=a.executing&&craft?.kind==='craft';a.buildAction=a.executing&&action?action.kind:null;if(bed&&a.executing)v.energy=Math.min(100,v.energy+sleepBonus(bed));return a.executing;}
  const travel=advanceRoute(a.position,a.route!,a.nextIndex,1);
  if(pen&&fauna&&tameAction?.kind==='escort')followTame(pen,fauna,v.id,a.position,travel.position);
  a.position=travel.position;a.nextIndex=travel.nextIndex;
@@ -418,6 +440,7 @@ export function stepSpatial(world:World,spatial:SpatialWorld,chief?:ChiefState):
   if(recordConversation(spatial.social,world,ready,spatial.lifecycle?.deceased))for(const id of ids)spatial.agents.get(id)!.socialAction='talking';}
  if(spatial.lifecycle){
   const life=spatial.lifecycle;
+  if(!spatial.raids?.active)recordLessons(life,world,spatial.buildings,spatial.agents);
   recordLearning(life,world,new Map([...spatial.agents].map(([id,a])=>[id,a.position])),new Set(world.villagers.filter(v=>v.activity==='descansar'&&spatial.agents.get(v.id)?.executing).map(v=>v.id)));
   for(const v of advanceAges(life,world)){
    const id=v.id,a=spatial.agents.get(id),workshop=spatial.workshop;

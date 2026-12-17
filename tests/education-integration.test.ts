@@ -1,0 +1,12 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createWorld} from '../src/simulation/world.ts';
+import {createChief} from '../src/simulation/chief.ts';
+import {createSpatialWorld,placeSpatialBuilding,stepSpatial,enableLifecycle} from '../src/simulation/spatial.ts';
+import {createTerritory} from '../src/simulation/territory.ts';
+import {specialize,specialtyBonus} from '../src/simulation/education.ts';
+import {captureSnapshot,restoreSnapshot} from '../src/persistence/snapshot.ts';
+import {exportBackup} from '../src/persistence/backup.ts';
+import {importBackup} from '../src/persistence/import.ts';
+const grid={min:-47,max:47,walkable:()=>true};
+test('teacher and adult student meet at school, specialize and persist without changing job',()=>{const w=createWorld();w.villagers=w.villagers.slice(0,2);const teacher=w.villagers[0]!,pupil=w.villagers[1]!,chief=createChief(w),s=createSpatialWorld(w,grid,[]);s.territory=createTerritory(s.grid,[])!;assert.equal(placeSpatialBuilding(s,'school','escuela',{x:-5,z:0},3),null);assert.ok(enableLifecycle(s));const school=placeSpatialBuilding(s,'school','escuela',{x:-5,z:0},3);assert.ok(school);school.stage=6;teacher.job='maestro';pupil.job='constructor';pupil.enrolled=true;s.lifecycle!.learning.set(pupil.id,57);for(const [v,p] of [[teacher,school.access],[pupil,school.center]] as const){const a=s.agents.get(v.id)!;a.position={...p};a.previous={...p};a.destination={...p};a.route=null;}for(let i=0;i<4&&(s.lifecycle!.learning.get(pupil.id)??0)<60;i++)stepSpatial(w,s,chief);assert.ok((s.lifecycle!.learning.get(pupil.id)??0)>=60);assert.ok(specialize(pupil,s.lifecycle));assert.equal(pupil.job,'constructor');assert.equal(specialtyBonus(pupil),1);const snap=captureSnapshot(w,s,chief),r=restoreSnapshot(importBackup(exportBackup(snap)),grid);assert.deepEqual(captureSnapshot(r.world,r.spatial,r.chief),snap);});
