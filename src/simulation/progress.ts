@@ -2,7 +2,7 @@ import {completed} from './construction.ts';
 import {hasTechnology} from './technology.ts';
 import {relation} from './diplomacy.ts';
 import {adjacentSectors,sectorAt,type Territory} from './territory.ts';
-import {findPath,type Grid,type Point} from '../world/navigation.ts';
+import {reachableCells,type Grid,type Point} from '../world/navigation.ts';
 import type {World,Villager} from './world.ts';
 import type {SpatialWorld} from './spatial.ts';
 export const milestones=[
@@ -30,10 +30,11 @@ export function expeditionTarget(t:Territory,grid:Grid,from:Point,depot:Point,se
  const sector=adjacentSectors(t).find(s=>s.id===sectorId);
  if(!sector||t.rivals?.some(c=>c.sectorId===sectorId))return null;
  const g=expeditionGrid(t,grid,sectorId),cells:Point[]=[];
+ const outward=reachableCells(g,depot),returnable=reachableCells(g,depot,true),actor=reachableCells(g,from);
  for(let x=sector.minX;x<=sector.maxX;x++)for(let z=sector.minZ;z<=sector.maxZ;z++)if(g.walkable({x,z}))cells.push({x,z});
  const distance=(p:Point)=>Math.abs(p.x-depot.x)+Math.abs(p.z-depot.z);
  cells.sort((a,b)=>distance(a)-distance(b)||a.x-b.x||a.z-b.z);
- for(const p of cells)if(findPath(g,depot,p)&&findPath(g,from,p))return p;
+ for(const p of cells){const key=p.x+','+p.z;if(outward.has(key)&&returnable.has(key)&&actor.has(key))return p;}
  return null;
 }
 export function planExpedition(w:World,s:SpatialWorld,sectorId:string):Expedition|null{

@@ -1,0 +1,5 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {graphicsSettings,createFrameSample,addFrame,frameReport} from '../src/render/performance.ts';
+test('graphics modes preserve auto caps, lower mobile rendering cost and bound invalid pixel ratios',()=>{assert.deepEqual(graphicsSettings(390,3,'auto'),{pixelRatio:1.25,shadowSize:1024,shadows:true});assert.deepEqual(graphicsSettings(390,3,'ahorro'),{pixelRatio:1,shadowSize:512,shadows:false});assert.deepEqual(graphicsSettings(1400,4,'alta'),{pixelRatio:2,shadowSize:2048,shadows:true});assert.equal(graphicsSettings(390,NaN,'auto').pixelRatio,1);});
+test('frame report measures actual samples, ignores suspended gaps and reports absent simulation',()=>{const s=createFrameSample();assert.deepEqual(frameReport(s),{fps:0,tickMs:null});for(let i=0;i<60;i++)addFrame(s,1/60,i===0?8:0,i===0?1:0);addFrame(s,8,1000,1);addFrame(s,NaN,0,0);assert.deepEqual(frameReport(s),{fps:60,tickMs:8});assert.deepEqual(frameReport(createFrameSample()),{fps:0,tickMs:null});});
