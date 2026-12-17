@@ -115,7 +115,8 @@ export function enableIron(world:World,spatial:SpatialWorld):boolean {
  const position=cells.find(p=>findPath(spatial.grid,spatial.depot.position,p));if(!position)return false;c.iron={position,remaining:IRON_STOCK};return true;
 }
 export function enableFishing(spatial:SpatialWorld):boolean {
- if(spatial.fishing||!spatial.kitchen)return false;
+ // Raw fish can be gathered and stored before any kitchen exists.
+ if(spatial.fishing)return false;
  const excluded=faunaProtected(spatial);
  if(spatial.fauna)excluded.push(...spatial.fauna.animals.filter(a=>a.meat>0).map(a=>a.position));
  const f=locateFishing(spatial.grid,spatial.depot.position,excluded);if(!f)return false;spatial.fishing=f;return true;
