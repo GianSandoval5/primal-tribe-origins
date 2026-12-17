@@ -7,7 +7,8 @@ import {createResourceNodes,releaseReservation,type ResourceNode,type HarvestRes
 import {homeFootprint,sameCell} from './footprint.ts';
 import {terrainHeight} from '../world/terrain.ts';
 import {placeBuilding,completed,sleepBonus,requestUpgrade,type Building,type BuildingKind,type Rotation,type BuildAction} from './construction.ts';
-import {buildingGrid,reserveBed,releaseBed,reserveChiefResidence,reconcileResidenceBeds} from './interiors.ts';
+import {reserveLodging} from './bed-slots.ts';
+import {buildingGrid,releaseBed,reserveChiefResidence,reconcileResidenceBeds} from './interiors.ts';
 import {createKitchen,reserveSeat,releaseSeat,planFoodWork,executeFoodWork,type Kitchen} from './kitchen.ts';
 import {createWorkshop,toolPower,readyTool,collectTool,planCraft,executeCraft,type Workshop} from './workshop.ts';
 import {createArcheryRange,canTrain,reserveLane,releaseLane,trainingGoal,executeTraining,type ArcheryRange,type ArcheryAction} from './archery.ts';
@@ -426,7 +427,8 @@ function arriveAgent(world:World,spatial:SpatialWorld,v:Villager,chief?:ChiefSta
  const family=v.activity==='dormir'&&spatial.homes?familySleep(spatial.homes,spatial.buildings,spatial.grid,v.id,a.position,occupied):null;
  if(home)releaseBed(spatial.beds,v.id);
  const residence=v.activity==='dormir'?reserveChiefResidence(spatial.buildings,spatial.beds,spatial.grid,chief?.id??null,v.id,a.position,occupied):null;
- const bed=v.activity==='dormir'?(residence??(home?family?.building??null:reserveBed(spatial.buildings.filter(b=>b.kind==='cabaña'&&!spatial.homes?.has(b.id)&&!spatial.families?.nurseries.has(b.id)),spatial.beds,spatial.grid,v.id,a.position,occupied))):null;
+ const lodging=v.activity==='dormir'&&!residence&&!home?reserveLodging(spatial.buildings,spatial.beds,spatial.homes,v,spatial.grid,a.position,occupied,new Set(spatial.families?.nurseries.keys()??[])):null;
+ const bed=v.activity==='dormir'?(residence??family?.building??lodging?.building??null):null;
  const privateHouse=spatial.buildings.find(b=>b.kind==='casa del jefe');
  if(chiefRest(privateHouse,v,chief?.id)){const leisure=chiefLeisureGoal(privateHouse!,world.tick);a.destination=leisure.point;a.route=findPath(spatial.grid,a.position,leisure.point);a.nextIndex=1;a.blocked=!a.route;if(!a.route)return false;if(same(a.position,leisure.point)){a.chiefLeisure=leisure.action;a.executing=true;return true;}const travel=advanceRoute(a.position,a.route,1,1);a.position=travel.position;a.nextIndex=travel.nextIndex;return false;}
  if(kitchen?.service){const table=tableServiceTurn(kitchen,world,spatial,v,a,settlement);if(table!==undefined)return table;}
@@ -464,7 +466,7 @@ function arriveAgent(world:World,spatial:SpatialWorld,v:Villager,chief?:ChiefSta
  const careAction=pen&&fauna&&taming?planCare(pen,fauna,spatial.grid,v,a.position,spatial.depot):null;
  const tameAction=pen&&fauna&&taming&&!careAction?planTame(pen,fauna,spatial.grid,v,a.position,spatial.depot):null;
  if(taming&&!tameAction&&!careAction){a.blocked=true;a.route=null;return false;}
- const goal=fishAction?fishAction.goal:careAction?careAction.goal:tameAction?tameAction.goal:farmAction?farmAction.goal:huntPoint?huntPoint:station?maceGoal(station):lane?trainingGoal(lane):collection&&workshop?workshop.position:craft?.goal??seat??foodAction?.goal??(bed?bed.kind==='casa del jefe'?bed.center:family?.point??bed.center:action?action.goal:destinationFor(v.activity,v.job,slot));
+ const goal=fishAction?fishAction.goal:careAction?careAction.goal:tameAction?tameAction.goal:farmAction?farmAction.goal:huntPoint?huntPoint:station?maceGoal(station):lane?trainingGoal(lane):collection&&workshop?workshop.position:craft?.goal??seat??foodAction?.goal??(bed?bed.kind==='casa del jefe'?bed.center:family?.point??lodging?.point??bed.center:action?action.goal:destinationFor(v.activity,v.job,slot));
  if(!same(a.destination,goal)||a.route===null||!spatial.grid.walkable(a.route[a.nextIndex]??goal)){
   a.destination=goal;a.route=findPath(spatial.grid,a.position,goal);a.nextIndex=1;
  }
