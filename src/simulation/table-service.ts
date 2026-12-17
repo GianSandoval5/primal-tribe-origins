@@ -21,7 +21,7 @@ export function reconcileTableService(k:Kitchen,w:World,s:SpatialWorld):void{
  }
  if(service.phase==='serving'&&totalPlates(k,w)===0)service.phase='filling';
  const supplies=rawFood(s.depot.inventory)+w.villagers.filter(v=>v.job==='cocinero'&&v.ageYears>=18).reduce((n,v)=>n+rawFood(v.inventory),0);
- if(service.phase==='filling'&&(w.food>=k.capacity||w.food>0&&supplies===0))service.phase='serving';
+ if(service.phase==='filling'&&(totalPlates(k,w)>=k.capacity||totalPlates(k,w)>0&&supplies===0))service.phase='serving';
 }
 function go(s:SpatialWorld,a:AgentTravel,goal:Point,action:TableAction,arrive:()=>boolean):boolean{
  a.destination={...goal};a.route=findPath(s.grid,a.position,goal);a.nextIndex=1;a.blocked=!a.route;a.tableAction=action;

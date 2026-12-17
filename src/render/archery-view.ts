@@ -11,7 +11,7 @@ export function practiceView(range:ArcheryRange|null,v:Villager,a:AgentTravel,mo
 }
 export function skillView(range:ArcheryRange,id:string){
  const xp=range.experience.get(id)??0,level=archeryLevel(range,id);
- return {xp,level,percent:level===10?100:(xp%10)*10};
+ return {xp,level,percent:level===9?100:(xp%10)*10};
 }
 export function laneView(lane:ArcheryLane){
  return {occupied:lane.owner!==null,arrows:lane.arrows,label:lane.owner===null?'Libre':lane.arrows===3?'Recuperando ronda':'En práctica'};

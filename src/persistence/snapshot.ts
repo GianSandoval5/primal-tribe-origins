@@ -17,6 +17,7 @@ import {validTrade,tradeOffers,MARKET_LIMIT} from '../simulation/trade.ts';
 import {validProgress} from '../simulation/progress.ts';
 import {gatheringJobs,MAX_GATHERING_XP} from '../simulation/gathering.ts';
 import {isServiceBuilding,MAX_PRACTICE_FIELDS,validServices} from '../simulation/services.ts';
+import {validTableService} from '../simulation/table-service.ts';
 import {MAX_WATCHTOWERS} from '../simulation/watchtower.ts';
 import {isFortification,MAX_WALLS,MAX_GATES,MAX_REFUGES} from '../simulation/fortifications.ts';
 import {isWellbeingBuilding,MAX_WELLS,MAX_CLINICS,validWellbeing} from '../simulation/wellbeing.ts';
@@ -49,7 +50,7 @@ export function validateSnapshot(s:Snapshot):void{
  w.villagers.forEach(person);unique(w.villagers.map(v=>v.id),'IDs de habitantes');const ids=new Set(w.villagers.map(v=>v.id));
  check(d.agents instanceof Map&&d.slots instanceof Map&&d.hauling instanceof Map&&d.beds instanceof Map&&d.crews instanceof Map,'mapas espaciales');
  check(d.agents.size===ids.size&&d.slots.size===ids.size&&new Set(d.slots.values()).size===ids.size,'registro espacial');
- for(const [id,a] of d.agents){check(ids.has(id)&&integer(d.slots.get(id))&&point(a.position)&&point(a.previous)&&point(a.destination)&&typeof a.blocked==='boolean'&&typeof a.executing==='boolean','agente');route(a.route,a.nextIndex);check(a.patrolAction===undefined||a.patrolAction===null||a.patrolAction==='walking'||a.patrolAction==='watching','patrulla');check(a.refugeAction===undefined||a.refugeAction===null||a.refugeAction==='walking'||a.refugeAction==='sheltered','refugio');check(a.wellbeingAction===undefined||a.wellbeingAction===null||['water','drinking','clinic','patient','supply','healing'].includes(a.wellbeingAction),'actividad de bienestar');check(a.educationAction===undefined||a.educationAction===null||['to-school','studying','to-teach','teaching'].includes(a.educationAction),'actividad educativa');}
+ for(const [id,a] of d.agents){check(ids.has(id)&&integer(d.slots.get(id))&&point(a.position)&&point(a.previous)&&point(a.destination)&&typeof a.blocked==='boolean'&&typeof a.executing==='boolean','agente');route(a.route,a.nextIndex);check(a.patrolAction===undefined||a.patrolAction===null||a.patrolAction==='walking'||a.patrolAction==='watching','patrulla');check(a.refugeAction===undefined||a.refugeAction===null||a.refugeAction==='walking'||a.refugeAction==='sheltered','refugio');check(a.wellbeingAction===undefined||a.wellbeingAction===null||['water','drinking','clinic','patient','supply','healing'].includes(a.wellbeingAction),'actividad de bienestar');check(a.educationAction===undefined||a.educationAction===null||['to-school','studying','to-teach','teaching'].includes(a.educationAction),'actividad educativa');check(a.tableAction===undefined||a.tableAction===null||['collecting','cooking','waiting','carrying','serving','waiting-meal','eating'].includes(a.tableAction),'servicio de mesa');}
  for(const [id,h] of d.hauling){check(ids.has(id)&&(!h.destination||point(h.destination)),'transporte');route(h.route,h.nextIndex);}
  check(d.depot&&point(d.depot.position),'almacén');inventory(d.depot.inventory);if(hasTechnology(w,'almacenaje'))check(d.depot.inventory.capacity>=STORAGE_BONUS,'capacidad de tecnología');
  check(Array.isArray(d.nodes)&&Array.isArray(d.buildings),'recursos y edificios');unique(d.nodes.map(n=>n.id),'IDs de recursos');unique(d.buildings.map(b=>b.id),'IDs de edificios');
@@ -76,7 +77,7 @@ export function validateSnapshot(s:Snapshot):void{
  if(d.kitchen)check(d.kitchen.reservations instanceof Map&&Array.isArray(d.kitchen.seats),'cocina');
  if(d.archery)check(d.archery.experience instanceof Map&&Array.isArray(d.archery.lanes),'arquería');
  if(d.mace)check(d.mace.experience instanceof Map&&Array.isArray(d.mace.stations),'mazo');
- check(validServices(d),'instalaciones activadas');
+ check(validServices(d),'instalaciones activadas');if(d.kitchen)check(validTableService(d.kitchen,w),'servicio de mesa');
  if(d.pen)check(d.pen.tasks instanceof Map&&Array.isArray(d.pen.slots),'corral');
  if(d.fishing){const sites=d.fishing.sites;check(Array.isArray(sites)&&sites.length>0&&sites.length<=MAX_FISH_SITES,'pesca');const owners=new Set<string>();const positions=new Set<string>();for(const s of sites){check(point(s.position)&&riverFishingCell(s.position)&&integer(s.stock,0,FISH_STOCK)&&(s.owner===null||w.villagers.some(v=>v.id===s.owner&&v.job==='pescador'))&&!d.buildings.some(b=>b.footprint.some(p=>same(p,s.position))||same(b.access,s.position)),'puesto de pesca');const key=s.position.x+','+s.position.z;check(!positions.has(key),'puesto de pesca duplicado');positions.add(key);if(s.owner!==null){check(!owners.has(s.owner),'reserva de pesca duplicada');owners.add(s.owner);}}}
  if(d.progress!==undefined)check(validProgress(d.progress,w,d),'progreso y expediciones');

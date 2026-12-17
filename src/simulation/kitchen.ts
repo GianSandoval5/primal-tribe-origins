@@ -31,7 +31,7 @@ export function planFoodWork(k:Kitchen,v:Villager,source:Point,depot:{position:P
   if(carried)return rawSpace(depot.inventory)>0?{kind:'store',resource:carried,goal:depot.position}:null;
   if(freeCapacity(v.inventory)>0&&rawSpace(depot.inventory)>0)return {kind:'gather',resource,goal:source};
  }
- if(v.job==='cocinero'&&food<k.capacity&&(!k.service||k.service.phase==='filling')){
+ if(v.job==='cocinero'&&food+(k.service?.carrying.size??0)+(k.service?.served.size??0)<k.capacity&&(!k.service||k.service.phase==='filling')){
   const carried=raw.find(r=>quantity(v.inventory,r)>0);
   if(carried)return {kind:'cook',resource:carried,goal:k.hearth};
   const available=[...raw].sort((a,b)=>quantity(depot.inventory,b)-quantity(depot.inventory,a)||Number(b==='peces')-Number(a==='peces')).find(r=>quantity(depot.inventory,r)>0);
@@ -45,7 +45,7 @@ export function executeFoodWork(k:Kitchen,w:World,v:Villager,source:Point,depot:
  switch(current.kind){
   case 'gather':{if(v.job==='recolector')prepareGatherer(v);return deposit(v.inventory,current.resource,Math.min(v.job==='recolector'?gatheringBatch(v):4,freeCapacity(v.inventory)));}
   case 'store':{const before=quantity(v.inventory,current.resource);const ok=transfer(v.inventory,depot.inventory,current.resource,Math.min(before,rawSpace(depot.inventory)));if(ok&&v.job==='recolector'&&current.resource==='fruta'&&before>0&&quantity(v.inventory,'fruta')===0)recordGatherDelivery(v);return ok;}
-  case 'pickup':{if(!k.service)return transfer(depot.inventory,v.inventory,current.resource,Math.min(8,quantity(depot.inventory,current.resource),freeCapacity(v.inventory)));v.inventory.capacity=Math.max(v.inventory.capacity,PLATE_CAPACITY);let left=Math.min(k.capacity-w.food-rawFood(v.inventory),freeCapacity(v.inventory)),moved=0;for(const r of [current.resource,...raw.filter(r=>r!==current.resource)]){const amount=Math.min(left,quantity(depot.inventory,r));if(amount>0&&transfer(depot.inventory,v.inventory,r,amount)){left-=amount;moved+=amount;}}return moved>0;}
-  case 'cook':{if(!k.service){if(!withdraw(v.inventory,current.resource,1))return false;w.food++;return true;}let left=Math.min(COOK_BATCH,k.capacity-w.food,rawFood(v.inventory)),cooked=0;for(const r of raw){const amount=Math.min(left,quantity(v.inventory,r));if(amount>0&&withdraw(v.inventory,r,amount)){left-=amount;cooked+=amount;}}w.food+=cooked;if(w.food>=k.capacity)k.service.phase='serving';return cooked>0;}
+  case 'pickup':{if(!k.service)return transfer(depot.inventory,v.inventory,current.resource,Math.min(8,quantity(depot.inventory,current.resource),freeCapacity(v.inventory)));v.inventory.capacity=Math.max(v.inventory.capacity,PLATE_CAPACITY);let left=Math.min(k.capacity-w.food-k.service.carrying.size-k.service.served.size-rawFood(v.inventory),freeCapacity(v.inventory)),moved=0;for(const r of [current.resource,...raw.filter(r=>r!==current.resource)]){const amount=Math.min(left,quantity(depot.inventory,r));if(amount>0&&transfer(depot.inventory,v.inventory,r,amount)){left-=amount;moved+=amount;}}return moved>0;}
+  case 'cook':{if(!k.service){if(!withdraw(v.inventory,current.resource,1))return false;w.food++;return true;}let left=Math.min(COOK_BATCH,k.capacity-w.food-k.service.carrying.size-k.service.served.size,rawFood(v.inventory)),cooked=0;for(const r of raw){const amount=Math.min(left,quantity(v.inventory,r));if(amount>0&&withdraw(v.inventory,r,amount)){left-=amount;cooked+=amount;}}w.food+=cooked;if(w.food+k.service.carrying.size+k.service.served.size>=k.capacity)k.service.phase='serving';return cooked>0;}
  }
 }
