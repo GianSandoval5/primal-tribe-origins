@@ -1,0 +1,12 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createWorld} from '../src/simulation/world.ts';
+import {createChief} from '../src/simulation/chief.ts';
+import {createSpatialWorld,stepSpatial} from '../src/simulation/spatial.ts';
+import {createTerritory} from '../src/simulation/territory.ts';
+import {dispatchExpedition} from '../src/simulation/progress.ts';
+import {captureSnapshot,restoreSnapshot} from '../src/persistence/snapshot.ts';
+import {exportBackup} from '../src/persistence/backup.ts';
+import {importBackup} from '../src/persistence/import.ts';
+const grid={min:-47,max:47,walkable:()=>true};
+test('explorer completes an actual return journey after restoring a backup',()=>{const w=createWorld();w.villagers=w.villagers.slice(0,1);const v=w.villagers[0]!,chief=createChief(w),s=createSpatialWorld(w,grid,[]);s.territory=createTerritory(s.grid,[])!;v.job='explorador';assert.ok(dispatchExpedition(w,s,'sector:-1,0'));const before={...s.agents.get(v.id)!.position};stepSpatial(w,s,chief);assert.notDeepEqual(s.agents.get(v.id)!.position,before);const snap=captureSnapshot(w,s,chief),r=restoreSnapshot(importBackup(exportBackup(snap)),grid);assert.deepEqual(captureSnapshot(r.world,r.spatial,r.chief),snap);for(let i=0;i<150&&r.spatial.progress!.expedition;i++){r.world.food=60;const actor=r.world.villagers[0]!;actor.hunger=0;actor.energy=100;stepSpatial(r.world,r.spatial,r.chief);}assert.equal(r.spatial.progress!.expedition,null);assert.deepEqual(r.spatial.progress!.explored,['sector:-1,0']);assert.deepEqual(r.spatial.agents.get(v.id)!.position,r.spatial.depot.position);assert.ok(r.spatial.progress!.earned.explore!==undefined);assert.equal(r.spatial.territory!.owned.length,1);});

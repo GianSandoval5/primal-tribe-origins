@@ -122,3 +122,6 @@ Tipos pozo/clínica construibles, nivel único, territorio propio, límites 10/1
 
 ## Educación (PR #84 candidato)
 Tipo escuela de seis etapas, nivel único y máximo 10, requiere territorio y ciclo de vida. Se reutiliza Lifecycle.learning (0–100). Villager.enrolled y specialty son opcionales; especialidad adulta leñador/cantero/constructor exige aprendizaje >=60. AgentTravel.educationAction opcional conserva estado de desplazamiento/lección. No se crean lecciones al restaurar ni se guarda un contador paralelo. Los binarios anteriores pueden rechazar nuevos campos.
+
+## Exploración y crónica (PR #85 candidato)
+`SpatialWorld.progress` opcional: sectores explorados únicos, mapa de diez logros con tick de obtención y expedición opcional/nula (actor explorador adulto, sector, objetivo, fase ida/regreso). Se conserva profesión y ruta del agente existente; no se completa el viaje al restaurar. Se valida identidad, sector, tick y fase. Ausencia conserva el comportamiento anterior. Exploración no equivale a posesión ni concede recursos; cancelar no reembolsa porque no cuesta recursos. Sin cambios de versión ni de envoltorio Firestore.

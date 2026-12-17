@@ -52,6 +52,7 @@ import {growthView,careView} from './render/husbandry-view.ts';
 import {createChief,currentChief,eligibleChief,chooseChief,renameChief,reconcileChief} from './simulation/chief.ts';
 import {createChiefEmblem} from './render/chief.ts';
 import {quoteExpansion,essentialReserve,owns} from './simulation/territory.ts';
+import {milestones,createProgress,planExpedition,dispatchExpedition,recordMilestones} from './simulation/progress.ts';
 import {sectorRows,sectorState,sectorLabel,expansionLabels} from './render/territory-view.ts';
 import {createTerritoryModel,updateTerritoryModel,createAltarModel} from './render/territory.ts';
 import {startRitual,cancelRitual,offeringTotal} from './simulation/ritual.ts';
@@ -128,6 +129,7 @@ function activityLabel(v:Villager):string {
  if(a.educationAction)return {'to-school':'Hacia la escuela',studying:'Aprendiendo','to-teach':'Hacia el aula',teaching:'Enseñando'}[a.educationAction];
  if(a.wellbeingAction)return {water:'Hacia el pozo',drinking:'Bebiendo agua',clinic:'Hacia la clínica',patient:'Esperando atención',supply:'Buscando insumos',healing:'Atendiendo paciente'}[a.wellbeingAction];
  if(spatial.raids?.active&&a.refugeAction)return a.refugeAction==='sheltered'?'En refugio':'En camino al refugio';
+ if(v.job==='explorador'&&v.activity==='trabajar'){const trip=spatial.progress?.expedition;return trip?.actorId===v.id?(a.blocked?'Expedición en espera':trip.phase==='outbound'?'Explorando sector':'Regresando de expedición'):'Esperando expedición';}
  if((v.job==='minero'||v.job==='fundidor')&&v.activity==='trabajar')return a.blocked?'Metalurgia: esperando insumos, ruta o espacio':a.executing?(v.job==='minero'?'Extrayendo o entregando mineral':'Fundiendo o transportando cobre'):'Transportando o buscando insumos';
  if(v.job==='pescador'&&v.activity==='trabajar')return a.blocked?'Esperando pesca o espacio':a.fishingAction==='catch'?'Pescando':a.fishingAction==='store'?'Entregando peces':quantity(v.inventory,'peces')>0?'Llevando peces al depósito':'Caminando a la ribera';
  if(a.infantCare==='feeding')return 'Alimentando al bebé';
@@ -487,6 +489,23 @@ const cancelOffering=document.querySelector<HTMLButtonElement>('#cancel-offering
 const ritualStatus=document.querySelector<HTMLElement>('#ritual-status')!;
 const ritualProgress=document.querySelector<HTMLProgressElement>('#ritual-progress')!;
 let selectedSector:string|null=null,sectorGridKey='';
+const progressPanel=document.createElement('section');progressPanel.id='progress-panel';progressPanel.innerHTML='<h2>Crónica de la tribu</h2><p>Completa objetivos de desarrollo y registra expediciones.</p><button type="button" data-progress-enable>Activar objetivos</button><p data-expedition-status role="status"></p><button type="button" data-expedition-start hidden>Explorar sector seleccionado</button><button type="button" data-expedition-focus hidden>Ver explorador</button><button type="button" data-expedition-cancel hidden>Cancelar expedición</button><p data-progress-count></p><div data-milestones></div>';management.prepend(progressPanel);
+const progressEnable=progressPanel.querySelector<HTMLButtonElement>('[data-progress-enable]')!,expeditionStatus=progressPanel.querySelector<HTMLElement>('[data-expedition-status]')!,expeditionStart=progressPanel.querySelector<HTMLButtonElement>('[data-expedition-start]')!,expeditionFocus=progressPanel.querySelector<HTMLButtonElement>('[data-expedition-focus]')!,expeditionCancel=progressPanel.querySelector<HTMLButtonElement>('[data-expedition-cancel]')!,progressCount=progressPanel.querySelector<HTMLElement>('[data-progress-count]')!,milestoneList=progressPanel.querySelector<HTMLElement>('[data-milestones]')!;
+progressEnable.onclick=()=>{spatial.progress??=createProgress();recordMilestones(world,spatial);hud();};
+expeditionStart.onclick=()=>{if(selectedSector&&dispatchExpedition(world,spatial,selectedSector))hud();};
+expeditionFocus.onclick=()=>{const trip=spatial.progress?.expedition,a=trip&&spatial.agents.get(trip.actorId);if(a)moveTerritoryCamera(a.position.x,a.position.z);};
+expeditionCancel.onclick=()=>{if(spatial.progress){spatial.progress.expedition=null;hud();}};
+let progressKey='',expeditionQuoteKey='',expeditionAvailable=false;
+function syncProgress(){
+ const p=spatial.progress,trip=p?.expedition;progressEnable.hidden=!!p;expeditionStart.hidden=!p||!!trip;expeditionFocus.hidden=expeditionCancel.hidden=!trip;
+ const t=spatial.territory,actor=world.villagers.find(v=>v.job==='explorador'&&v.ageYears>=18);
+ const a=actor&&spatial.agents.get(actor.id);
+ const quoteKey=JSON.stringify([selectedSector,t?.owned,t?.rivals?.map(c=>c.sectorId),p?.explored,trip?.actorId,!!spatial.raids?.active,actor?.id,a?.position,spatial.buildings.map(b=>[b.id,b.stage])]);
+ if(quoteKey!==expeditionQuoteKey){expeditionQuoteKey=quoteKey;expeditionAvailable=!!p&&!!selectedSector&&!!planExpedition(world,spatial,selectedSector);}
+ expeditionStart.disabled=!expeditionAvailable;expeditionStatus.textContent=!p?'Los objetivos son opcionales y no cambian las reglas de supervivencia.':trip?(world.villagers.find(v=>v.id===trip.actorId)?.name??'Explorador')+' · '+(trip.phase==='outbound'?'Hacia '+trip.sectorId:'Regresando al depósito')+' · Las necesidades pueden interrumpir el viaje.':!actor?'Asigna a un adulto el oficio explorador.':!selectedSector?'Selecciona un sector contiguo en el mapa territorial.':expeditionAvailable?'Ruta disponible.':'Sector ya explorado, ocupado, no contiguo o sin ruta; espera también si hay incursión.';
+ const earned=p?.earned??{},key=JSON.stringify([!!p,earned]);if(key!==progressKey){progressKey=key;progressCount.textContent=p?Object.keys(earned).length+'/'+milestones.length+' logros · '+p.explored.length+' expediciones completadas':'';milestoneList.replaceChildren(...(p?milestones.map(m=>{const row=document.createElement('div');row.className='milestone-row';const title=document.createElement('strong');title.textContent=(earned[m.id]===undefined?'○ ':'✓ ')+m.title;const info=document.createElement('small');info.textContent=m.description+(earned[m.id]===undefined?'':' · Tiempo '+earned[m.id]);row.append(title,info);return row;}):[]));}
+ if(p)progressCount.textContent=Object.keys(earned).length+'/'+milestones.length+' logros · '+p.explored.length+' sectores explorados';
+}
 function moveTerritoryCamera(x:number,z:number){setFollowing(false);const target=new THREE.Vector3(x,terrainHeight(x,z)+.5,z);const shift=target.clone().sub(controls.target);controls.target.copy(target);camera.position.add(shift);controls.update();}
 focusSector.onclick=()=>{const s=spatial.territory?.sectors.find(s=>s.id===selectedSector);if(s)moveTerritoryCamera((s.minX+s.maxX)/2,(s.minZ+s.maxZ)/2);};
 focusAltar.onclick=()=>{const p=spatial.territory?.altar;if(p)moveTerritoryCamera(p.x,p.z);};
@@ -525,16 +544,16 @@ const raidWarriorModel=createWarriorModel();scene.add(raidWarriorModel.model.roo
 raidButton.onclick=()=>{if(window.confirm('Activar incursiones periódicas. Una defensa fallida puede costar hasta 4 madera y 3 porciones, sin tocar reservas esenciales.')){enableRaids(world,spatial);hud();}};
 function syncRaids(){const r=spatial.raids,a=r?.active;raidWarriorModel.model.root.visible=!!a?.warrior;raidButton.hidden=!!r;raidButton.disabled=!spatial.territory;raidDefense.hidden=!a;raidDefense.max=DEFENSE_TARGET;raidDefense.value=a?.defense??0;raidMarker.visible=!!a;if(a){raidMarker.position.set(a.position.x,terrainHeight(a.position.x,a.position.z)+1.1,a.position.z);const source=spatial.territory?.rivals?.find(c=>c.id===a.rivalId);raidStatus.textContent='¡Incursión fronteriza'+(source?' de '+rivalName(source):'')+'! '+(a.warrior?(sameRaidPoint(a.warrior.position,a.position)?'Guerrero en frontera · ':'Guerrero aproximándose · '):'')+Math.max(0,a.deadline-world.tick)+' ticks restantes · Defensa '+a.defense+'/'+DEFENSE_TARGET+' · Apoyo de torres: '+towerSupport(spatial.buildings,a.position,world.villagers.flatMap(v=>{const g=spatial.agents.get(v.id);return v.job==='guardia'&&g?.patrolAction==='watching'&&g.executing?[g.position]:[];}));}else raidStatus.textContent=r?'Rechazadas: '+r.repelled+' · Brechas: '+r.breached+' · Próxima revisión en '+Math.max(0,r.nextTick-world.tick)+' ticks.':'Incursiones desactivadas.';}
 function syncTerritory(){
- syncRivals();syncDiplomacy();syncTrade();syncRaids();
+ syncRivals();syncDiplomacy();syncTrade();syncRaids();syncProgress();
  const guards=world.villagers.filter(v=>v.job==='guardia'&&v.ageYears>=18);const active=guards.filter(v=>!!spatial.agents.get(v.id)?.patrolAction).length;
  document.querySelector<HTMLElement>('#patrol-status')!.textContent='Guardias: '+active+'/'+guards.length+' en patrulla · '+patrolSites(spatial).length+' puntos fronterizos transitables';
  const t=spatial.territory;
  if(!t){territoryStatus.textContent='Territorio no disponible';claimButton.disabled=true;focusSector.disabled=true;focusAltar.disabled=true;return;}
  const count=t.owned.length;
- territoryStatus.textContent='Sectores propios: '+count+'/'+t.sectors.length+' · Habitantes: '+world.villagers.length+' · Camas: '+spatial.buildings.filter(b=>constructionView(b).finished).reduce((n,b)=>n+(spatial.homes?.has(b.id)?2:1),0);
- const key=t.owned.join('|')+';'+selectedSector+';'+(t.rivals?.map(c=>c.sectorId).join('|')??'');
+ territoryStatus.textContent='Sectores propios: '+count+'/'+t.sectors.length+' · Habitantes: '+world.villagers.length+' · Camas: '+spatial.buildings.filter(b=>constructionView(b).finished&&(b.kind==='cabaña'||b.kind==='casa del jefe')).reduce((n,b)=>n+(spatial.homes?.has(b.id)?2:1),0);
+ const key=t.owned.join('|')+';'+selectedSector+';'+(t.rivals?.map(c=>c.sectorId).join('|')??'')+';'+(spatial.progress?.explored.join('|')??'');
  if(key!==sectorGridKey){sectorGridKey=key;const rows=sectorRows(t);sectorGrid.style.gridTemplateColumns='repeat('+Math.max(...rows.map(r=>r.length))+',minmax(0,1fr))';
-  sectorGrid.replaceChildren(...rows.flatMap(row=>row.map(s=>{const button=document.createElement('button');const state=sectorState(t,s);button.type='button';button.className='sector-cell '+state;button.textContent=s.id===t.founderId?'Inicio':s.x+','+s.z;button.setAttribute('aria-label',sectorLabel(s)+' · '+(state==='owned'?'Propio':state==='rival'?'Rival':state==='available'?'Contiguo':'Lejano'));button.setAttribute('aria-pressed',String(s.id===selectedSector));button.onclick=()=>{selectedSector=s.id;offeringMessage.textContent='';syncTerritory();};return button;})));
+  sectorGrid.replaceChildren(...rows.flatMap(row=>row.map(s=>{const button=document.createElement('button');const state=sectorState(t,s);button.type='button';const explored=spatial.progress?.explored.includes(s.id);button.className='sector-cell '+state+(explored?' explored':'');button.textContent=(s.id===t.founderId?'Inicio':s.x+','+s.z)+(explored?' ✓':'');button.setAttribute('aria-label',sectorLabel(s)+' · '+(state==='owned'?'Propio':state==='rival'?'Rival':state==='available'?'Contiguo':'Lejano'));button.setAttribute('aria-pressed',String(s.id===selectedSector));button.onclick=()=>{selectedSector=s.id;offeringMessage.textContent='';syncTerritory();};return button;})));
  }
  updateTerritoryModel(territoryModel,t,selectedSector);
  focusSector.disabled=!selectedSector;focusAltar.disabled=!t.altar;
