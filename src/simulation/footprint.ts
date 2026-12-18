@@ -54,7 +54,7 @@ export function validFootprint(b:Building){
  const target=b.upgrade??b.level;
  const exact=footprintMatches(b.footprint,buildingFootprint(b.kind,b.center,b.rotation,target));
  if(b.previousFootprint!==undefined)return b.upgrade!==null&&exact&&[1,b.level].some(level=>footprintMatches(b.previousFootprint!,buildingFootprint(b.kind,b.center,b.rotation,level as HutLevel)))&&b.previousFootprint.length<b.footprint.length;
- return footprintMatches(b.footprint,legacy)||exact;
+ return footprintMatches(b.footprint,legacy)||exact||(b.kind==='casa del jefe'&&b.level===1&&b.upgrade===null&&footprintMatches(b.footprint,buildingFootprint(b.kind,b.center,b.rotation,3)));
 }
 export function footprintBounds(b:Building,built=true){
  const cells=built?builtCells(b):b.footprint;

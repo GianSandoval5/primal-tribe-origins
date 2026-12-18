@@ -25,4 +25,5 @@ test('healer treats a patient in an annex bed only with actual supplies',()=>{
  const b=make('clínica'),w=createWorld(),healer=w.villagers[0]!,patient=w.villagers[1]!;healer.job='curandero';healer.activity='trabajar';patient.health=50;deposit(healer.inventory,'fruta',1);
  assert.ok(treatPatient(b,healer,patient,b.access,institutionSlots(b)[4]!));assert.equal(patient.health,65);assert.equal(treatPatient(b,healer,patient,b.access,institutionSlots(b)[4]!),false);
 });
-test('chief residence upgrades retain one private home and improve rest',()=>{const b=make('casa del jefe',1);assert.equal(sleepBonus(b),6);assert.ok(requestUpgrade(b));b.upgrade=null;b.level=5;b.footprint=buildingFootprint(b.kind,b.center,b.rotation,5);assert.ok(validFootprint(b));assert.equal(sleepBonus(b),14);});
+test('chief residence is private, large from the start, and never requests an upgrade',()=>{const b=placeBuilding([],base,'chief','casa del jefe',{x:10,z:0},0)!;b.stage=6;assert.equal(sleepBonus(b),6);assert.equal(requestUpgrade(b),false);assert.equal(b.footprint.length,15);assert.ok(validFootprint(b));b.level=5;b.footprint=buildingFootprint(b.kind,b.center,b.rotation,5);assert.ok(validFootprint(b),'legacy estate remains readable');assert.equal(sleepBonus(b),6);});
+

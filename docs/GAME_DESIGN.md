@@ -31,3 +31,7 @@ Nuevas partidas con 14 habitantes; partidas existentes intactas. Gestión abre u
 
 ## Residencia y armería
 Nueva tribu de 14: residencia privada terminada del jefe, descanso y ocio; armería por etapas y niveles, armas y equipo físico con traslado y asignación desde depósito. Caza/ pesca requieren el equipo correspondiente. Los objetos guardados no son recompensas infinitas; cada fabricación consume recursos. El combate individual sigue fuera de este incremento.
+
+
+### Gestión de edificios
+Al tocar una construcción, su ficha permite trasladar (selección de terreno, giro, confirmación) o demoler (confirmación; se recupera solo acopio sin usar). El traslado mantiene avance, nivel e identidad; los edificios ocupados, corrales con animales/plazas reservadas y hogares con cuna o gestación deben quedar libres. La casa del jefe es una residencia exclusiva de 5×3 desde el inicio, sin árbol de mejoras. Las construcciones históricas no se expanden automáticamente en partidas antiguas.
