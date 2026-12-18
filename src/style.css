@@ -75,3 +75,11 @@
 
 /* Persistent civilization history */
 .history-chart{display:block;width:100%;height:auto;max-height:170px;background:#273b2d;border:1px solid #82936d;border-radius:6px;margin:6px 0;box-sizing:border-box}#overview-panel details .history-chart+small{display:block;line-height:1.4;overflow-wrap:anywhere}
+
+/* Touch-friendly, in-game selector: never invoke the native mobile select popup. */
+.armory-picker,.building-actions{display:grid;gap:6px;margin-top:6px}
+.armory-choices:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:5px}
+.armory-choices button,.building-actions button,.armory-picker>button{min-height:44px;white-space:normal;text-align:center}
+.armory-choices button[aria-pressed="true"]{outline:2px solid #d9b66d;outline-offset:-2px}
+.building-actions{grid-template-columns:repeat(auto-fit,minmax(128px,1fr))}
+.building-actions .demolish-building{background:#763f36;color:#fff4e4}

@@ -19,6 +19,8 @@ export function chiefLeisureGoal(b:Building,tick:number):{action:ChiefLeisure;po
 export function foundChiefResidence(s:SpatialWorld,place:(id:string,center:Point,rotation:Rotation)=>Building|null):Building|null{
  const existing=s.buildings.find(b=>b.kind==='casa del jefe');if(existing)return existing;
  if(!s.territory)return null;
+ // Prefer the western residential plot, away from the founding work routes.
+ const preferred=place('chief-founder',{x:-6,z:-4},0);if(preferred){preferred.stage=buildingStages(preferred.kind).length;return preferred;}
  for(let r=5;r<=11;r++)for(let x=-r;x<=r;x++)for(let z=-r;z<=r;z++){
   if(Math.max(Math.abs(x),Math.abs(z))!==r)continue;
   for(const rotation of [0,1,2,3] as const){const b=place('chief-founder', {x,z},rotation);if(!b)continue;b.stage=buildingStages(b.kind).length;return b;}

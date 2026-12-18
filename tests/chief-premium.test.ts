@@ -13,7 +13,7 @@ test('chief premium cutaway preserves furniture, floor, low walls and constructi
  assert.equal(c.roof.visible,false);assert.equal(c.upperWalls.visible,false);assert.equal(c.upperPosts.visible,false);assert.equal(c.finish.visible,true);assert.equal(m.stages[3]!.visible,true);
  updateChiefCutaway(c,.2,false);assert.equal(c.roof.visible,true);assert.equal(c.upperWalls.visible,true);
  updateHutModel(m,b,true,false);updateChiefCutaway(c,.2,false);assert.equal(c.roof.visible,false);
- assert.equal(b.footprint.length,9);assert.equal(b.access.z,2);
+ assert.equal(b.footprint.length,15);assert.equal(b.access.z,2);
 });
 test('cutaway activates for selected, occupied and overhead views',()=>{
  assert.equal(chiefCutaway(.3,false,false),false);
@@ -30,3 +30,4 @@ test('leisure animation follows the chief and night lighting follows daylight',(
 test('ordinary huts retain the original model',()=>{
  const b=placeBuilding([],grid,'hut','cabaña',{x:4,z:0},0)!;const m=createHutModel(b);assert.equal(m.chiefVisual,undefined);
 });
+

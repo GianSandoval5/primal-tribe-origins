@@ -20,6 +20,7 @@ import {preparePlayableCamp} from './simulation/settlement.ts';
 import {gridPoint,type Point} from './world/navigation.ts';
 import {institutionSlots} from './simulation/institution-slots.ts';
 import {requestSpatialUpgrade} from './simulation/spatial.ts';
+import {buildingEditBlock,previewRelocation,relocateBuilding,demolishBuilding} from './simulation/building-management.ts';
 import {footprintBounds,builtCells} from './simulation/footprint.ts';
 import {buildingCost,type BuildingKind,type Rotation} from './simulation/construction.ts';
 import {reconcileResidenceBeds} from './simulation/interiors.ts';
@@ -389,35 +390,60 @@ let selectedBuildingId:string|null=null;
 const buildingDetail=document.createElement('section');buildingDetail.id='building-detail';buildingDetail.setAttribute('aria-label','Construcción seleccionada');management.append(buildingDetail);
 const materialStats=document.querySelector<HTMLElement>('#materials')!;
 let placing=false,rotation:Rotation=0,buildPoint:Point|null=null;
+let movingId:string|null=null,armoryPickerId:string|null=null,editFeedback='';
+let nextBuildingSerial=Math.max(0,...spatial.buildings.map(b=>Number(b.id.match(/^hut-(\d+)$/)?.[1]??0)))+1;
+function clearBuildingModel(id:string){
+ for(const models of [hutModels,storageModels,corralModels,watchtowerModels,fortificationModels,wellbeingModels,nightclubModels,schoolModels,serviceModels]){const model=models.get(id);if(model){disposeModel(model.root);models.delete(id);}}
+ facilityVisualKeys.delete(id);hutVisualKeys.delete(id);archeryModelCount=-1;maceModelCount=-1;
+}
+function beginMove(id:string){
+ armoryPickerId=null;const b=spatial.buildings.find(b=>b.id===id);if(!b)return;
+ const reason=buildingEditBlock(spatial,b);if(reason){editFeedback=reason;syncBuildings();return;}
+ armoryPickerId=null;movingId=id;rotation=b.rotation;buildKind.value=b.kind;refreshBuildCost();setFollowing(false);showManagement({kind:'category',id:'construction'});setPlacement(true);
+}
+function removeBuilding(id:string){
+ armoryPickerId=null;const b=spatial.buildings.find(b=>b.id===id);if(!b)return;
+ const reason=buildingEditBlock(spatial,b,true);if(reason){editFeedback=reason;syncBuildings();return;}
+ if(!window.confirm('¿Demoler '+b.kind+'? Se recuperará el acopio sin usar, pero no los materiales ya invertidos. El trabajo de fabricación sin terminar se perderá.'))return;
+ const result=demolishBuilding(world,spatial,b);
+ if(!result.ok){editFeedback=result.reason;syncBuildings();return;}
+ clearBuildingModel(id);openedHuts.delete(id);armoryPickerId=null;selectedBuildingId=null;editFeedback='';openCategory('construction');buildMessage.textContent='Construcción demolida. Terreno liberado.';
+}
 function refreshPreview(){
  preview.visible=false;previewDoor.visible=false;confirmButton.disabled=true;
  if(!placing||!buildPoint)return;
- const candidate=placeSpatialBuilding({...spatial,buildings:[...spatial.buildings]},'preview-hut',selectedKind(),buildPoint,rotation);
+ const moving=spatial.buildings.find(b=>b.id===movingId);
+ const result=moving?previewRelocation(spatial,moving,buildPoint,rotation):null;
+ const candidate=result?(result.ok?result.building:null):placeSpatialBuilding({...spatial,buildings:[...spatial.buildings]},'preview-hut',selectedKind(),buildPoint,rotation);
  const p=buildPoint;
- preview.position.set(p.x,terrainHeight(p.x,p.z)+.09,p.z);
+ const bounds=candidate?footprintBounds(candidate,false):moving?footprintBounds(moving,false):null;
+ preview.scale.set(bounds?(bounds.maxX-bounds.minX)/3:1,bounds?(bounds.maxZ-bounds.minZ)/3:1,1);
+ preview.position.set(candidate&&bounds?(bounds.minX+bounds.maxX)/2:p.x,terrainHeight(p.x,p.z)+.09,candidate&&bounds?(bounds.minZ+bounds.maxZ)/2:p.z);
  preview.material.color.setHex(candidate?0x8ad08a:0xe17863);
  preview.visible=true;
  const offsets=[{x:0,z:2},{x:2,z:0},{x:0,z:-2},{x:-2,z:0}];
- const d=offsets[rotation]!,x=p.x+d.x,z=p.z+d.z;
+ const d=offsets[rotation]!,x=candidate?.access.x??p.x+d.x,z=candidate?.access.z??p.z+d.z;
  previewDoor.position.set(x,terrainHeight(x,z)+.09,z);previewDoor.visible=true;
  confirmButton.disabled=!candidate;
+ if(result){buildMessage.textContent=result.ok?'Terreno disponible. Confirma el traslado.':result.reason;return;}
  const cells=[{x,z}];for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)cells.push({x:p.x+dx,z:p.z+dz});
  const outside=spatial.territory&&cells.some(cell=>!owns(spatial.territory!,cell));
  buildMessage.textContent=candidate?'Terreno disponible. Confirma el plano.':selectedKind()==='armería'&&(!spatial.territory||spatial.buildings.some(b=>b.kind==='armería'))?'Se requiere territorio y una sola armería.':isServiceBuilding(selectedKind())&&(!spatial.territory||!canPlaceService(spatial.buildings,selectedKind()))?'Se requiere territorio y respetar el límite de instalaciones.':selectedKind()==='escuela'&&(!spatial.territory||!spatial.lifecycle||!canPlaceSchool(spatial.buildings))?'Se requiere territorio, ciclo de vida y espacio para otra escuela.':isWellbeingBuilding(selectedKind())&&(!spatial.territory||!canPlaceWellbeing(spatial.buildings,selectedKind()))?'Se requiere territorio y respetar el límite de pozos o clínicas.':isFortification(selectedKind())&&(!spatial.territory||!canPlaceFortification(spatial.buildings,selectedKind()))?'Se requiere territorio y respetar el límite de construcción.':selectedKind()==='torre de vigilancia'&&(!spatial.territory||!canPlaceWatchtower(spatial.buildings))?'Se requiere territorio y un máximo de diez torres.':selectedKind()==='almacén'&&!canPlaceStorage(spatial.buildings)?'Límite de almacenes alcanzado.':selectedKind()==='corral'&&(!spatial.fauna||!canPlacePenExtension(spatial.pen,spatial.buildings))?'Corral fundador no disponible o límite de ampliación alcanzado.':selectedKind()==='casa del jefe'&&spatial.buildings.some(b=>b.kind==='casa del jefe')?'Ya existe una casa del jefe o un plano en curso.':outside?'Fuera de tu territorio. Reclama el sector antes de construir.':'Zona no disponible. Elige otro terreno.';
 }
 function setPlacement(active:boolean){
- placing=active;buildPoint=null;buildKind.disabled=active;buildButton.textContent=active?'Cancelar plano':'Colocar '+selectedKind();
+ placing=active;if(!active)movingId=null;buildPoint=null;buildKind.disabled=active;buildButton.textContent=active?(movingId?'Cancelar traslado':'Cancelar plano'):'Colocar '+selectedKind();confirmButton.textContent=movingId?'Mover aquí':'Confirmar';
  buildButton.setAttribute('aria-pressed',String(active));rotateButton.disabled=!active;
- buildMessage.textContent=active?'Toca un punto del terreno.':'Selecciona un plano para comenzar.';
+ buildMessage.textContent=active?(movingId?'Toca el nuevo terreno para mover la construcción.':'Toca un punto del terreno.'):'Selecciona un plano para comenzar.';
  refreshPreview();
 }
 buildButton.onclick=()=>{setFollowing(false);setPlacement(!placing);};
 rotateButton.onclick=()=>{rotation=((rotation+1)%4) as Rotation;refreshPreview();};
 confirmButton.onclick=()=>{
  if(!placing||!buildPoint)return;
- const b=placeSpatialBuilding(spatial,'hut-'+(spatial.buildings.length+1),selectedKind(),buildPoint,rotation);
+ if(movingId){const b=spatial.buildings.find(b=>b.id===movingId);if(!b){setPlacement(false);return;}const result=relocateBuilding(world,spatial,b,buildPoint,rotation);if(!result.ok){buildMessage.textContent=result.reason;return;}clearBuildingModel(b.id);setPlacement(false);selectBuilding(b.id);editFeedback='Construcción trasladada.';hud();return;}
+ const b=placeSpatialBuilding(spatial,'hut-'+nextBuildingSerial,selectedKind(),buildPoint,rotation);
  if(!b){refreshPreview();return;}
- setPlacement(false);buildMessage.textContent='Plano colocado. Asigna constructores, leñadores y canteros.';hud();
+ nextBuildingSerial++;setPlacement(false);buildMessage.textContent='Plano colocado. Asigna constructores, leñadores y canteros.';hud();
 };
 const boundsCache=new WeakMap<typeof spatial.buildings[number],{cells:Point[];bounds:ReturnType<typeof footprintBounds>}>();
 function insideHut(b:typeof spatial.buildings[number],p:Point){const cells=builtCells(b);let cached=boundsCache.get(b);if(!cached||cached.cells!==cells){cached={cells,bounds:footprintBounds(b)};boundsCache.set(b,cached);}const d=cached.bounds;return p.x>d.minX&&p.x<d.maxX&&p.z>d.minZ&&p.z<d.maxZ;}
@@ -451,7 +477,9 @@ function syncBuildings(){
   if(v.finished&&b.kind==='torre de vigilancia'){const info=document.createElement('small');const guarded=world.villagers.some(v=>{const a=spatial.agents.get(v.id);return v.job==='guardia'&&a?.patrolAction==='watching'&&a.position.x===b.access.x&&a.position.z===b.access.z;});info.textContent=guarded?'Puesto ocupado · Apoyo de defensa':'Puesto disponible · Bonificación solo con guardia presente';row.append(info);}
   if(v.finished&&isFortification(b.kind)){const info=document.createElement('small');info.textContent=b.kind==='muralla'?'Bloquea el paso':b.kind==='puerta defensiva'?'Paso aliado · Bloqueada para rivales':([ ...spatial.agents.values()].some(a=>a.refugeAction==='sheltered'&&a.position.x===b.center.x&&a.position.z===b.center.z)?'Refugio ocupado (1/1)':'Refugio disponible (0/1)');row.append(info);}
   if(v.finished&&isWellbeingBuilding(b.kind)){const info=document.createElement('small');info.textContent=b.kind==='pozo'?'Agua: '+(spatial.wellbeing?.stock.get(b.id)??WELL_CAPACITY)+'/'+WELL_CAPACITY:'Pacientes: '+[...spatial.agents.values()].filter(a=>a.wellbeingAction==='patient'&&institutionSlots(b).some(p=>p.x===a.position.x&&p.z===a.position.z)).length+'/'+institutionSlots(b).length;row.append(info);}
-  if(v.finished&&b.kind==='armería'){const a=spatial.arsenal!,info=document.createElement('small'),select=document.createElement('select');info.textContent='Nivel '+b.level+' · '+(a.order?a.order.weapon+' '+a.order.progress+'/'+weaponRecipes[a.order.weapon].work:'Sin pedido activo')+' · Armeros: '+world.villagers.filter(v=>v.job==='armero').length;select.setAttribute('aria-label','Arma a fabricar');for(const weapon of weapons){const option=document.createElement('option');option.value=weapon;option.textContent=weapon+' · Nv. '+weaponRecipes[weapon].level;option.disabled=!weaponAvailable(world,b,weapon);select.append(option);}select.value=a.selected;select.onchange=()=>{selectProduction(a,world,b,select.value as Weapon);};row.append(info,select);if(upgrade.canRequest&&upgrade.next){const button=document.createElement('button');button.type='button';button.textContent='Mejorar armería a Nv. '+(b.level+1)+' · '+upgrade.next.madera+' madera / '+upgrade.next.piedra+' piedra';button.onclick=()=>{const result=requestSpatialUpgrade(spatial,b);if(result.ok)hud();else button.textContent=result.reason+' · Reintentar';};row.append(button);}}
+  if(v.finished&&b.kind==='armería'){const a=spatial.arsenal!,info=document.createElement('small');info.textContent='Nivel '+b.level+' · '+(a.order?a.order.weapon+' '+a.order.progress+'/'+weaponRecipes[a.order.weapon].work:'Sin pedido activo')+' · Armeros: '+world.villagers.filter(v=>v.job==='armero').length;row.append(info);
+   if(managementView.kind==='building'&&selectedBuildingId===b.id){const picker=document.createElement('div');picker.className='armory-picker';const trigger=document.createElement('button');trigger.type='button';trigger.textContent='Arma a fabricar: '+a.selected;trigger.setAttribute('aria-expanded','false');const choices=document.createElement('div');choices.className='armory-choices';choices.hidden=true;for(const weapon of weapons){const option=document.createElement('button');option.type='button';option.textContent=weapon+' · Nv. '+weaponRecipes[weapon].level;option.disabled=!weaponAvailable(world,b,weapon);option.setAttribute('aria-pressed',String(a.selected===weapon));option.onclick=()=>{if(selectProduction(a,world,b,weapon)){armoryPickerId=null;hud();}};choices.append(option);}trigger.onclick=()=>{const open=choices.hidden;choices.hidden=!open;trigger.setAttribute('aria-expanded',String(open));armoryPickerId=open?b.id:null;if(!open)syncBuildings();};picker.append(trigger,choices);row.append(picker);}
+   if(upgrade.canRequest&&upgrade.next){const button=document.createElement('button');button.type='button';button.textContent='Mejorar armería a Nv. '+(b.level+1)+' · '+upgrade.next.madera+' madera / '+upgrade.next.piedra+' piedra';button.onclick=()=>{const result=requestSpatialUpgrade(spatial,b);if(result.ok)hud();else button.textContent=result.reason+' · Reintentar';};row.append(button);}}
   if(v.finished&&b.kind==='almacén'){const button=document.createElement('button');button.type='button';button.textContent='Ver armas y recursos del almacén';button.onclick=()=>selectFacility('depot-panel');row.append(button);}
   if(v.finished&&isServiceBuilding(b.kind)){const info=document.createElement('small');const k=spatial.kitchen;info.textContent=b.kind==='cocina'?'Nv. '+b.level+' · '+kitchenSeats(b).length+' plazas · '+(k?.reservations.size??0)+' reservadas · '+world.food+'/'+kitchenCapacity(b)+' platos disponibles · '+(k?.service?.phase==='serving'?'Sirviendo':'Preparando lote')+' · '+rawFood(spatial.depot.inventory)+' ingredientes crudos':b.kind==='campo de tiro'?'Nv. '+b.level+' · '+practiceLanes(b).length+' puestos · '+practiceLanes(b).filter(p=>spatial.archery?.lanes.some(l=>l.id===p.id&&l.owner!==null)).length+' ocupados':'Nv. '+b.level+' · '+practiceStations(b).length+' puestos · '+practiceStations(b).filter(p=>spatial.mace?.stations.some(l=>l.id===p.id&&l.owner!==null)).length+' ocupados';row.append(info);if(upgrade.canRequest&&upgrade.next){const button=document.createElement('button');button.type='button';button.textContent='Ampliar '+b.kind+' a Nv. '+(b.level+1)+' · Más puestos/plazas · '+upgrade.next.madera+' madera / '+upgrade.next.piedra+' piedra';button.onclick=()=>{const result=requestSpatialUpgrade(spatial,b);if(result.ok)hud();else button.textContent=result.reason+' · Reintentar';};row.append(button);}}
   if(v.finished&&b.kind==='discoteca'){const info=document.createElement('small'),slots=clubSlots(b),visitors=[...spatial.agents.values()].filter(a=>(a.clubAction==='dancing'||a.clubAction==='swimming')&&slots.some(s=>s.point.x===a.position.x&&s.point.z===a.position.z)).length;info.textContent='Visitantes: '+visitors+'/'+slots.length+' · '+(staffedClub(b,world,spatial.agents)?'DJ presente':clubOpen(world.tick)?'Esperando DJ':'Cerrada · 19:00–01:00');row.append(info);}
@@ -460,7 +488,7 @@ function syncBuildings(){
   if(v.finished&&(b.kind==='escuela'||b.kind==='clínica'||b.kind==='guardería'||b.kind==='discoteca')&&upgrade.canRequest&&upgrade.next){const button=document.createElement('button');button.type='button';button.textContent='Ampliar a Nv. '+(b.level+1)+' · '+upgrade.next.madera+' madera / '+upgrade.next.piedra+' piedra';button.onclick=()=>{const result=requestSpatialUpgrade(spatial,b);if(result.ok)hud();else button.textContent=result.reason+' · Reintentar';};row.append(button);}
   if(v.finished&&!isServiceBuilding(b.kind)&&b.kind!=='armería'&&b.kind!=='escuela'&&b.kind!=='guardería'&&b.kind!=='discoteca'&&!isWellbeingBuilding(b.kind)&&!isFortification(b.kind)&&b.kind!=='corral'&&b.kind!=='torre de vigilancia'){
    const owner=spatial.beds.get(b.id),occupancy=document.createElement('small');
-   occupancy.textContent=b.kind==='almacén'?'Punto adicional de entrega de madera y piedra · Depósito compartido sin límite':b.kind==='casa del jefe'?'Residencia del líder · '+(owner?'Ocupada por '+(world.villagers.find(v=>v.id===owner)?.name??owner):'Disponible para el jefe'):home?'Hogar familiar · 2 camas · '+home.members.map(id=>world.villagers.find(v=>v.id===id)?.name??id).join(' y '):owner?'Cama reservada: '+(world.villagers.find(v=>v.id===owner)?.name??owner):b.level>=2?'Disponible para familia · 1 cama individual hasta asignar hogar':'Cama disponible · 1 plaza';
+   occupancy.textContent=b.kind==='almacén'?'Punto adicional de entrega de madera y piedra · Depósito compartido sin límite':b.kind==='casa del jefe'?'Residencia exclusiva del líder · Sin mejoras · '+(owner?'Ocupada por '+(world.villagers.find(v=>v.id===owner)?.name??owner):'Disponible para el jefe'):home?'Hogar familiar · 2 camas · '+home.members.map(id=>world.villagers.find(v=>v.id===id)?.name??id).join(' y '):owner?'Cama reservada: '+(world.villagers.find(v=>v.id===owner)?.name??owner):b.level>=2?'Disponible para familia · 1 cama individual hasta asignar hogar':'Cama disponible · 1 plaza';
    if(home&&b.level>=3||nursery){const familyRow=document.createElement('small');familyRow.textContent=nursery?'Cuna ocupada: '+(world.villagers.find(v=>v.id===nursery.childId)?.name??nursery.childId):pregnancy?'Gestación: '+Math.floor(pregnancy.progress/GESTATION_TICKS*100)+'% · '+(pregnancy.progress>=GESTATION_TICKS?'Preparando el regreso al hogar':'En curso'):'Cuna disponible · Hijos dependientes: '+(home?dependentChildren(world,home.members):0)+'/'+dependentCapacity(b)+' · Reserva familiar objetivo: '+familyFoodTarget(world.villagers.length);row.append(familyRow);}
    const roof=document.createElement('button');roof.type='button';roof.textContent=openedHuts.has(b.id)?'Techo automático':'Ver interior';roof.setAttribute('aria-pressed',String(openedHuts.has(b.id)));
    roof.onclick=()=>{if(openedHuts.has(b.id))openedHuts.delete(b.id);else openedHuts.add(b.id);syncBuildings();};
@@ -468,7 +496,10 @@ function syncBuildings(){
    row.append(occupancy,roof);if(b.kind==='cabaña'){const area=document.createElement('small');area.textContent='Superficie: '+builtCells(b).length+' celdas'+(b.previousFootprint?' · Ampliación reservada: '+b.footprint.length+' celdas':'');row.append(area);}
    if(upgrade.canRequest&&upgrade.next){const button=document.createElement('button');button.type='button';button.textContent='Mejorar a Nv. '+(b.level+1)+' · '+upgrade.next.madera+' madera / '+upgrade.next.piedra+' piedra';button.onclick=()=>{const result=requestSpatialUpgrade(spatial,b);if(result.ok)hud();else button.textContent=result.reason+' · Reintentar';};row.append(button);}
   }
-  if(managementView.kind==='building'&&selectedBuildingId===b.id){buildingDetail.replaceChildren(row);}
+  if(managementView.kind==='building'&&selectedBuildingId===b.id){
+   const actions=document.createElement('div');actions.className='building-actions';const move=document.createElement('button'),destroy=document.createElement('button');move.type=destroy.type='button';move.textContent='Mover construcción';destroy.textContent='Demoler construcción';destroy.className='demolish-building';move.onclick=()=>beginMove(b.id);destroy.onclick=()=>removeBuilding(b.id);actions.append(move,destroy);row.append(actions);if(editFeedback){const feedback=document.createElement('small');feedback.setAttribute('role','status');feedback.textContent=editFeedback;row.append(feedback);}
+   if((armoryPickerId!==b.id||!buildingDetail.firstElementChild)&&buildingDetail.firstElementChild?.innerHTML!==row.innerHTML)buildingDetail.replaceChildren(row);
+  }
   else{const inspect=document.createElement('button');inspect.type='button';inspect.textContent='Ver ficha';inspect.onclick=()=>selectBuilding(b.id);row.append(inspect);rows.push(row);}
  }
  if(!selectedBuildingId)buildingDetail.replaceChildren();
@@ -477,7 +508,7 @@ function syncBuildings(){
  materialStats.textContent='Madera: '+wood+' · Piedra: '+stone+' · Almacén comunal: '+usedCapacity(spatial.depot.inventory)+' unidades · Sin límite';
  depotModel.woodPile.children.forEach((m,i)=>{m.visible=i<Math.min(6,Math.ceil(wood/4));});
  depotModel.stonePile.children.forEach((m,i)=>{m.visible=i<Math.min(6,Math.ceil(stone/4));});
- if(placing)refreshPreview();
+ if(placing&&!movingId)refreshPreview();
 }
 function createAvatar(v:Villager){
  const stage=lifeStage(v.ageYears);
@@ -658,13 +689,13 @@ focusChief.onclick=()=>{const leader=currentChief(world,chief);if(leader){select
 appointChief.onclick=()=>{if(selectedId&&chooseChief(world,chief,selectedId)){reconcileResidenceBeds(spatial.buildings,spatial.beds,chief.id);chiefMessage.textContent='Líder elegido';hud();}};
 function setFollowing(value:boolean){following=value;followButton.textContent=value?'Dejar de seguir':'Seguir con cámara';followButton.setAttribute('aria-pressed',String(value));}
 function selectVillager(id:string|null){
- selectedId=id;setFollowing(false);if(id){selectedBuildingId=null;if(placing)setPlacement(false);showManagement({kind:'villager'});}else if(managementView.kind==='villager'){setPanelOpen(false);}
+ selectedId=id;setFollowing(false);if(id){armoryPickerId=null;editFeedback='';selectedBuildingId=null;if(placing)setPlacement(false);showManagement({kind:'villager'});}else if(managementView.kind==='villager'){setPanelOpen(false);}
  avatars.forEach(m=>{m.ring.visible=m.root.userData.villagerId===id;});
  labels.forEach(l=>{const active=l.id===id;l.row.classList.toggle('selected',active);l.name.setAttribute('aria-pressed',String(active));});
  updateDetail();
 }
-function selectBuilding(id:string){if(!spatial.buildings.some(b=>b.id===id))return;selectVillager(null);selectedBuildingId=id;if(placing)setPlacement(false);showManagement({kind:'building'});syncBuildings();}
-function selectFacility(panel:string){selectVillager(null);selectedBuildingId=null;setFollowing(false);if(placing)setPlacement(false);showManagement({kind:'facility',panel});}
+function selectBuilding(id:string){if(!spatial.buildings.some(b=>b.id===id))return;armoryPickerId=null;editFeedback='';selectVillager(null);selectedBuildingId=id;if(placing)setPlacement(false);showManagement({kind:'building'});syncBuildings();}
+function selectFacility(panel:string){armoryPickerId=null;editFeedback='';selectVillager(null);selectedBuildingId=null;setFollowing(false);if(placing)setPlacement(false);showManagement({kind:'facility',panel});}
 const socialStatus=document.querySelector<HTMLElement>('#social-status')!;
 const detailJobLabel=document.createElement('label'),detailJob=document.createElement('select');detailJobLabel.textContent='Profesión';detailJob.setAttribute('aria-label','Profesión del habitante seleccionado');for(const job of jobs){const option=document.createElement('option');option.value=job;option.textContent=job;detailJob.append(option);}detailJobLabel.append(detailJob);detailStatus.after(detailJobLabel);detailJob.onchange=()=>{if(selectedId)assignJob(world,[selectedId],detailJob.value as Job);hud();};
 const learningStatus=document.createElement('p'),enrollButton=document.createElement('button'),specialtyButton=document.createElement('button');enrollButton.type=specialtyButton.type='button';socialStatus.after(learningStatus,enrollButton,specialtyButton);
@@ -939,8 +970,8 @@ const depotPanel=document.createElement('section');depotPanel.id='depot-panel';d
 let weaponPanelKey='';function syncWeaponStock(){const a=spatial.arsenal!;const available=weapons.filter(weapon=>(a.stock.get(weapon)??0)>0),people=world.villagers.filter(v=>v.ageYears>=18&&!a.equipment.has(v.id)&&!a.pending.has(v.id));const key=JSON.stringify([available.map(w=>[w,a.stock.get(w)]),people.map(v=>[v.id,v.name,v.job])]);if(key===weaponPanelKey)return;weaponPanelKey=key;const oldWeapon=weaponChoice.value,oldPerson=weaponPerson.value;weaponStock.textContent=available.length?available.map(w=>w+': '+a.stock.get(w)).join(' · '):'Sin armas disponibles. Construye una armería y asigna un armero.';weaponChoice.replaceChildren(...available.map(w=>{const o=document.createElement('option');o.value=w;o.textContent=w+' ('+a.stock.get(w)+')';return o;}));weaponPerson.replaceChildren(...people.map(v=>{const o=document.createElement('option');o.value=v.id;o.textContent=v.name+' · '+v.job;return o;}));if(available.includes(oldWeapon as Weapon))weaponChoice.value=oldWeapon;if(people.some(v=>v.id===oldPerson))weaponPerson.value=oldPerson;weaponAssign.disabled=!available.length||!people.length;}
 weaponAssign.onclick=()=>{const v=world.villagers.find(v=>v.id===weaponPerson.value);if(v&&assignWeapon(spatial.arsenal!,v,weaponChoice.value as Weapon)){weaponMessage.textContent=v.name+' irá al almacén para recoger su equipo.';hud();}else weaponMessage.textContent='No se pudo asignar; revisa disponibilidad.';};
 for(const child of [...management.children])if(!child.id)child.remove();
-function openCategory(id:ManagementCategory){if(placing&&id!=='construction')setPlacement(false);selectVillager(null);selectedBuildingId=null;showManagement({kind:'category',id});hud();}
-const managementUI=mountManagement(management,toggleManagement,openCategory,()=>{if(placing)setPlacement(false);selectVillager(null);selectedBuildingId=null;setPanelOpen(false);});
+function openCategory(id:ManagementCategory){armoryPickerId=null;editFeedback='';if(placing&&id!=='construction')setPlacement(false);selectVillager(null);selectedBuildingId=null;showManagement({kind:'category',id});hud();}
+const managementUI=mountManagement(management,toggleManagement,openCategory,()=>{armoryPickerId=null;editFeedback='';if(placing)setPlacement(false);selectVillager(null);selectedBuildingId=null;setPanelOpen(false);});
 function syncManagementSummary(){dashboard.update();syncWeaponStock();overviewStatus.textContent='Habitantes: '+world.villagers.length+' · Alimento: '+world.food+' · Construcciones: '+spatial.buildings.length+' · Tiempo: '+world.tick;depotStock.textContent='Existencias '+usedCapacity(spatial.depot.inventory)+' · Sin límite'+' · '+Object.entries(spatial.depot.inventory.items).map(([r,n])=>r+': '+n).join(' · ');}
 function hud(){syncKitchenModel();syncManagementSummary();syncWellbeing();refreshTechnology();syncCopper();refreshCouncil();syncFishing();syncFruit();syncPopulation();syncLife();syncGenealogy();const k=spatial.kitchen;kitchenStatus.textContent=k?(k.buildingId?'Cocina construida':'Cocina al aire libre')+' · Comida preparada: '+world.food+'/'+k.capacity+' · Asientos reservados: '+k.reservations.size+'/'+k.seats.length+' · '+(k.service?.phase==='serving'?'Sirviendo lote':'Preparando lote')+(world.food>k.capacity?' · Consumiendo excedente de la partida anterior':'')+' · Platos en servicio: '+((k.service?.carrying.size??0)+(k.service?.served.size??0))+' · Cocineros: '+world.villagers.filter(v=>v.job==='cocinero'&&v.ageYears>=18).length:'Construye una cocina y asigna un cocinero';kitchenStock.textContent='Carne cruda: '+quantity(spatial.depot.inventory,'carne')+' · Fruta: '+quantity(spatial.depot.inventory,'fruta')+' · Peces: '+quantity(spatial.depot.inventory,'peces')+' · Reservas del río: '+(spatial.fishing?.sites.reduce((n,s)=>n+s.stock,0)??0);stats.textContent='Habitantes: '+world.villagers.length+' · Comida: '+world.food+' · Crudos: '+rawFood(spatial.depot.inventory)+' · Tiempo: '+world.tick;world.villagers.forEach((v,i)=>{labels[i]!.select.disabled=v.ageYears<18;labels[i]!.select.value=v.job;labels[i]!.name.textContent=(chief.id===v.id?'Líder · ':'')+v.name+' · '+v.ageYears+' años';labels[i]!.status.textContent=activityLabel(v)+' · Hambre '+v.hunger+' · Energía '+v.energy+(spatial.wellbeing&&v.ageYears>=3?' · Sed '+(v.thirst??0)+' · Salud '+(v.health??100):'')+(gatheringJob(v)?' · Carga por vuelta '+gatheringBatch(v)+'/15':'')+' · Trabajo '+v.work;});updateDetail();syncBuildings();syncWorkshop();syncArchery();syncMace();syncFauna();syncFarm();syncPen();syncChief();syncTerritory();}hud();
 let last=performance.now(),acc=0,elapsed=0,frameSample=createFrameSample();

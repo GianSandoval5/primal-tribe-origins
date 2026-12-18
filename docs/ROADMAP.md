@@ -448,3 +448,10 @@ Game CI #49941100175 falló en `npm run check` con TS2339 en tests/progress.test
 
 ### Corrección de CI #117
 - Game CI #50187206087 falló en npm run check (TS2339): assert.equal(spatial.kitchen,null) estrechaba la propiedad mutable a null incluso después de stepSpatial. La misma aserción se realiza sobre una copia superficial; se preservan todas las comprobaciones y la lógica. Prueba local repetida con Node 24.24.0: 1/1, 720 ciclos y métricas idénticas. CI completo y nuevo flujo de emuladores pendientes.
+
+
+## PR #118 — Gestión de construcciones y selector móvil
+- Corrección del selector nativo de armería: el HUD reconstruía su DOM cada ciclo, cerrando el menú de iOS. Botones táctiles integrados; la ficha se conserva mientras el selector permanece abierto. Prueba iPhone/Brave posterior al despliegue pendiente.
+- Traslado y demolición desde la ficha 3D, previsualización de huella/entrada, validación de suelo propio y libre, conectividad y ocupantes. Traslado conserva ID, acopio, etapa y nivel; demolición requiere confirmación y devuelve acopio no consumido, libera camas/cuadrillas, capacidad y geometría de servicios. Corrales con animales/reservas y hogares con cuna/gestación protegidos. Armería conserva pedidos al mover; al demoler conserva armas terminadas y cancela trabajos no terminados. Sin alterar Firebase, esquema v1 o publicar automáticamente.
+- Casa del jefe nueva de 5×3, exclusiva y sin mejoras; legado se lee sin migrar automáticamente. Al trasladar casa compacta de Nv.1 adopta huella nueva. Nueva parcela fundadora preferida (-6,-4), con fallback validado; prueba Alpha de 720 ciclos conserva cocina en ciclo 155, 14 reducciones de hambre, pico 88 y 14 habitantes.
+- Evidencia local Node 24.24.0: 36/36 pruebas en building-management, chief-house, chief-house-view, institution-expansion, alpha-playthrough, chief-house-integration, construction, settlement, founding-world y snapshot. No se pudo ejecutar TypeScript/Vite ni pruebas Three.js localmente por dependencias ausentes; CI obligatorio pendiente. 

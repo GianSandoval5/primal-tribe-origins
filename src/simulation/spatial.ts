@@ -199,17 +199,7 @@ export function enableKitchen(spatial:SpatialWorld):boolean {
 export function placeSpatialHut(spatial:SpatialWorld,id:string,center:Point,rotation:Rotation):Building|null {
  return placeSpatialBuilding(spatial,id,'cabaña',center,rotation);
 }
-export function placeSpatialBuilding(spatial:SpatialWorld,id:string,kind:BuildingKind,center:Point,rotation:Rotation):Building|null {
- if(kind==='corral'&&(!spatial.fauna||!canPlacePenExtension(spatial.pen,spatial.buildings)))return null;
- if(kind==='almacén'&&!canPlaceStorage(spatial.buildings))return null;
- if(kind==='torre de vigilancia'&&(!spatial.territory||!canPlaceWatchtower(spatial.buildings)))return null;
- if(isFortification(kind)&&(!spatial.territory||!canPlaceFortification(spatial.buildings,kind)))return null;
- if(isWellbeingBuilding(kind)&&(!spatial.territory||!canPlaceWellbeing(spatial.buildings,kind)))return null;
- if(kind==='escuela'&&(!spatial.territory||!spatial.lifecycle||!canPlaceSchool(spatial.buildings)))return null;
- if(kind==='discoteca'&&(!spatial.territory||!canPlaceNightclub(spatial.buildings)))return null;
- if(kind==='guardería'&&(!spatial.territory||!spatial.lifecycle||!canPlaceDaycare(spatial.buildings)))return null;
- if(kind==='armería'&&(!spatial.territory||spatial.buildings.some(b=>b.kind==='armería')))return null;
- if(isServiceBuilding(kind)&&(!spatial.territory||!canPlaceService(spatial.buildings,kind)))return null;
+export function placementProtectedCells(spatial:SpatialWorld):Point[]{
  const protectedCells=[spatial.depot.position,...[...spatial.agents.values()].flatMap(a=>[a.position,a.previous]),...[...spatial.crews.values()].map(s=>s.point)];
  for(const slot of spatial.slots.values())for(const activity of ['comer','dormir','descansar','esperar alimento'] as const)protectedCells.push(destinationFor(activity,'sin asignar',slot));
  if(spatial.workshop)protectedCells.push(spatial.workshop.position);
@@ -226,6 +216,20 @@ export function placeSpatialBuilding(spatial:SpatialWorld,id:string,kind:Buildin
  for(const meeting of activeMeetings(spatial.social))protectedCells.push(...meeting.points);
  if(spatial.territory?.altar)protectedCells.push(spatial.territory.altar);
  if(spatial.fauna)protectedCells.push(...spatial.fauna.animals.filter(a=>a.meat>0).flatMap(a=>[a.position,a.previous]));
+ return protectedCells;
+}
+export function placeSpatialBuilding(spatial:SpatialWorld,id:string,kind:BuildingKind,center:Point,rotation:Rotation):Building|null {
+ if(kind==='corral'&&(!spatial.fauna||!canPlacePenExtension(spatial.pen,spatial.buildings)))return null;
+ if(kind==='almacén'&&!canPlaceStorage(spatial.buildings))return null;
+ if(kind==='torre de vigilancia'&&(!spatial.territory||!canPlaceWatchtower(spatial.buildings)))return null;
+ if(isFortification(kind)&&(!spatial.territory||!canPlaceFortification(spatial.buildings,kind)))return null;
+ if(isWellbeingBuilding(kind)&&(!spatial.territory||!canPlaceWellbeing(spatial.buildings,kind)))return null;
+ if(kind==='escuela'&&(!spatial.territory||!spatial.lifecycle||!canPlaceSchool(spatial.buildings)))return null;
+ if(kind==='discoteca'&&(!spatial.territory||!canPlaceNightclub(spatial.buildings)))return null;
+ if(kind==='guardería'&&(!spatial.territory||!spatial.lifecycle||!canPlaceDaycare(spatial.buildings)))return null;
+ if(kind==='armería'&&(!spatial.territory||spatial.buildings.some(b=>b.kind==='armería')))return null;
+ if(isServiceBuilding(kind)&&(!spatial.territory||!canPlaceService(spatial.buildings,kind)))return null;
+ const protectedCells=placementProtectedCells(spatial);
  const candidate=placeBuilding([...spatial.buildings],spatial.grid,id,kind,center,rotation,protectedCells);
  if(!candidate)return null;
  if(spatial.territory&&[...candidate.footprint,candidate.access].some(p=>!owns(spatial.territory!,p)))return null;
@@ -234,7 +238,7 @@ export function placeSpatialBuilding(spatial:SpatialWorld,id:string,kind:Buildin
  spatial.buildings.push(candidate);return candidate;
 }
 export function requestSpatialUpgrade(spatial:SpatialWorld,b:Building):{ok:boolean;reason:string}{
- if(!spatial.buildings.includes(b)||!completed(b)||b.upgrade!==null||b.level===5)return {ok:false,reason:'Mejora no disponible'};
+ if(!spatial.buildings.includes(b)||b.kind==='casa del jefe'||!completed(b)||b.upgrade!==null||b.level===5)return {ok:false,reason:'Mejora no disponible'};
  if(!supportsExpansion(b.kind))return {ok:requestUpgrade(b),reason:'Mejora no disponible'};
  const next=(b.level+1) as 2|3|4|5,target=buildingFootprint(b.kind,b.center,b.rotation,next);
  const extra=target.filter(p=>!b.footprint.some(q=>sameCell(p,q)));
